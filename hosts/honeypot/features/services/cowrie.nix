@@ -4,7 +4,7 @@ let
   uid = "999"; # the image's `cowrie` user
 in {
   virtualisation.oci-containers.containers.cowrie = {
-    image = "docker.io/cowrie/cowrie:3.1.7@sha256:e7c4b4fe5fbb874e682c6c0c7a1daf1c3183c622d5cc2d281f453c1c4d9f97ac";
+    image = "docker.io/cowrie/cowrie:3.1.8@sha256:115ed9b682dce64a112d6185dcd64c94969599e5b63f13c3e85927a9b2f0292f";
 
     environment = {
       COWRIE_HONEYPOT_HOSTNAME = "web01"; # the default `svr04` gives cowrie away
