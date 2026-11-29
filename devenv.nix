@@ -180,18 +180,31 @@
 
       onCreateCommand = ''sudo sh -c 'printf "accept-flake-config = true\n" >>/etc/nix/nix.conf' '';
 
-      customizations.vscode.extensions = [
-        # keep-sorted start
-        "EditorConfig.EditorConfig"
-        "charliermarsh.ruff"
-        "github.vscode-github-actions"
-        "jnoortheen.nix-ide"
-        "mkhl.direnv"
-        "ms-python.python"
-        "opentofu.vscode-opentofu"
-        "redhat.vscode-yaml"
-        # keep-sorted end
-      ];
+      customizations.vscode = {
+        extensions = [
+          # keep-sorted start
+          "EditorConfig.EditorConfig"
+          "charliermarsh.ruff"
+          "github.vscode-github-actions"
+          "jnoortheen.nix-ide"
+          "mkhl.direnv"
+          "ms-python.python"
+          "opentofu.vscode-opentofu"
+          "redhat.vscode-yaml"
+          # keep-sorted end
+        ];
+
+        # without a language server nix-ide only highlights syntax; `nil` comes from `languages.nix.lsp` through direnv
+        settings = {
+          "nix.enableLanguageServer" = true;
+          "nix.serverPath" = "nil";
+          "nix.serverSettings".nil = {
+            formatting.command = ["treefmt" "--stdin" "stdin.nix"]; # format with the devenv's `treefmt`; nil pipes only the content, and treefmt picks formatters by the `--stdin` path
+
+            nix.flake.autoArchive = true; # fetch missing flake inputs without asking
+          };
+        };
+      };
     };
   };
 

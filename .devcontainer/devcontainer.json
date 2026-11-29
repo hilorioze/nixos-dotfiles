@@ -10,7 +10,27 @@
         "ms-python.python",
         "opentofu.vscode-opentofu",
         "redhat.vscode-yaml"
-      ]
+      ],
+      "settings": {
+        "nix.enableLanguageServer": true,
+        "nix.serverPath": "nil",
+        "nix.serverSettings": {
+          "nil": {
+            "formatting": {
+              "command": [
+                "treefmt",
+                "--stdin",
+                "stdin.nix"
+              ]
+            },
+            "nix": {
+              "flake": {
+                "autoArchive": true
+              }
+            }
+          }
+        }
+      }
     },
     "zed": {
       "extensions": []
