@@ -170,14 +170,27 @@ def fetch_cameras() -> dict[str, str]:
     return {device["deviceId"]: device["deviceMac"] for device in devices}
 
 
+def write_file(path: Path, *, text: str) -> None:
+    # readers and a crash see the old file or the new one, never a partly written one
+    temporary_path: Path = path.with_name(f"{path.name}.tmp")
+    with temporary_path.open("w") as file:
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+
+    temporary_path.rename(path)
+
+    # the fsync of the file does not cover its new name in the folder
+    folder: int = os.open(path.parent, os.O_DIRECTORY)
+    os.fsync(folder)
+    os.close(folder)
+
+
 def export_cameras() -> None:
     # the notation of the router's hosts metrics, which the alerts join on
     macs: list[str] = [":".join(mac[index : index + 2] for index in range(0, len(mac), 2)).lower() for mac in cameras.values()]
 
-    # don't let node-exporter read a half-written file
-    temporary_path: Path = METRICS_PATH.with_suffix(".tmp")
-    temporary_path.write_text("".join(f'tapo_camera{{mac="{mac}"}} 1\n' for mac in macs))
-    temporary_path.rename(METRICS_PATH)
+    write_file(METRICS_PATH, text="".join(f'tapo_camera{{mac="{mac}"}} 1\n' for mac in macs))
 
 
 def register_push() -> None:
@@ -306,7 +319,7 @@ def save_recordings(mac: str) -> None:
     camera_path.mkdir(exist_ok=True)
     saved_path.mkdir(parents=True, exist_ok=True)
 
-    (camera_path / ".alias").write_text(latest[mac]["alias"])  # names the camera surveillance station adds for the folder
+    write_file(camera_path / ".alias", text=latest[mac]["alias"])  # names the camera surveillance station adds for the folder
 
     tapo: Tapo = Tapo(find_camera_host(mac), "admin", PASSWORD, PASSWORD)  # the camera's local admin takes the cloud account's password
     tapo.getUserID()  # the downloader reads it inside its event loop, where pytapo can't request it; cache it first
@@ -403,10 +416,10 @@ def report_detection(*, message_id: str, camera: dict[str, Any], title: str) -> 
 
     mac: str = cameras[camera["deviceId"]]
     latest[mac] = {"alias": camera["alias"], "detectedAt": int(camera["msgTime"])}
-    LATEST_PATH.write_text(json.dumps(latest))
+    write_file(LATEST_PATH, text=json.dumps(latest))
     start_saving(mac)
 
-    DETECTIONS_PATH.write_text(json.dumps(seen))
+    write_file(DETECTIONS_PATH, text=json.dumps(seen))
 
 
 # the tapo app's pushes are plain data messages, while the library handles only encrypted web pushes
@@ -430,7 +443,7 @@ async def read_history() -> None:
         if detected_at < newest - OVERLAP_MS:
             del seen[message_id]
 
-    DETECTIONS_PATH.write_text(json.dumps(seen))
+    write_file(DETECTIONS_PATH, text=json.dumps(seen))
 
 
 async def watch_detections() -> None:
