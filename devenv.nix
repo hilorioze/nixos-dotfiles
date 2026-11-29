@@ -189,6 +189,7 @@
         "mkhl.direnv"
         "ms-python.python"
         "opentofu.vscode-opentofu"
+        "redhat.vscode-yaml"
         # keep-sorted end
       ];
     };

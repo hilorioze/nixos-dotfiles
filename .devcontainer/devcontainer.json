@@ -8,7 +8,8 @@
         "jnoortheen.nix-ide",
         "mkhl.direnv",
         "ms-python.python",
-        "opentofu.vscode-opentofu"
+        "opentofu.vscode-opentofu",
+        "redhat.vscode-yaml"
       ]
     },
     "zed": {
