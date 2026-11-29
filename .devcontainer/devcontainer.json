@@ -3,6 +3,7 @@
     "vscode": {
       "extensions": [
         "EditorConfig.EditorConfig",
+        "charliermarsh.ruff",
         "jnoortheen.nix-ide",
         "mkhl.direnv",
         "ms-python.python",

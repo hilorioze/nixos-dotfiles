@@ -183,6 +183,7 @@
       customizations.vscode.extensions = [
         # keep-sorted start
         "EditorConfig.EditorConfig"
+        "charliermarsh.ruff"
         "jnoortheen.nix-ide"
         "mkhl.direnv"
         "ms-python.python"
