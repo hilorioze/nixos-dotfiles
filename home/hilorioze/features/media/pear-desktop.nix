@@ -12,7 +12,11 @@
     # pear-desktop keeps writing its window state and last url into the same file
     activation.writePearDesktopConfig = let
       settings = pkgs.writeText "pear-desktop-config.json" (builtins.toJSON {
-        options.removeUpgradeButton = true;
+        options = {
+          removeUpgradeButton = true;
+
+          themes = ["${pkgs.writeText "hide-av-toggle.css" "ytmusic-av-toggle { display: none !important; }"}"]; # hide the song/video switcher; video-toggle's `disabled` mode leaves it on the player page
+        };
 
         plugins = {
           # keep-sorted start
