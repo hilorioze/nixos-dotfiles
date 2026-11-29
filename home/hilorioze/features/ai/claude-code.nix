@@ -120,7 +120,7 @@ in {
         inputNeededNotifEnabled = true; # ping the phone on prompt (permission or question)
         agentPushNotifEnabled = true; # let claude ping me when it has something worth interrupting for
 
-        switchModelsOnFlag = true; # switch to the fallback model without asking when the safeguards flag a session
+        switchModelsOnFlag = false; # pause a session flagged by the safeguards instead of switching it to the fallback model; the default is `true`
 
         feedbackDrafts = "off"; # disable the "✻ Bug report drafted" card and the `SendFeedback` tool
 
