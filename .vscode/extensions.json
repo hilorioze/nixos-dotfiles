@@ -1,6 +1,7 @@
 {
   "recommendations": [
     "EditorConfig.EditorConfig",
+    "barsikus007.nix-injection",
     "charliermarsh.ruff",
     "github.vscode-github-actions",
     "jnoortheen.nix-ide",

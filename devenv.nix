@@ -183,6 +183,7 @@
         extensions = [
           # keep-sorted start
           "EditorConfig.EditorConfig"
+          "barsikus007.nix-injection" # highlights strings after `/* <language> */` and nvim-treesitter's automatic injections
           "charliermarsh.ruff"
           "github.vscode-github-actions"
           "jnoortheen.nix-ide"
