@@ -32,13 +32,15 @@ in {
 
         nativeBuildInputs = [pkgs.makeWrapper];
 
-        # `CLAUDE_CODE_GATEWAY=1` runs claude through the gateway, which adds the models of every cliproxyapi account to `/model`
+        # `CLAUDE_CODE_DIRECT=1` skips the gateway, which adds the models of every cliproxyapi account to `/model`
         postBuild = ''
           wrapProgram $out/bin/${pkgs.claude-code-with-node.meta.mainProgram} \
             --run ${lib.escapeShellArg ''
             picker=()
 
-            if [[ -n ''${CLAUDE_CODE_GATEWAY-} ]]; then
+            if [[ -n ''${CLAUDE_CODE_DIRECT-} ]]; then
+              unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CONFIG_DIR CLAUDE_CODE_GATEWAY_HINT_HEADERS CLAUDE_CODE_PROMPT_CACHE_TTL ENABLE_TOOL_SEARCH # a claude started from a gateway session inherits them
+            else
               export ANTHROPIC_BASE_URL=https://claude-code-gateway.${outputs.nixosConfigurations.de0.config.networking.fqdn} ANTHROPIC_AUTH_TOKEN=$(<${config.sops.secrets."apps/cliproxyapi/inference-key".path})
 
               export CLAUDE_CONFIG_DIR=${gatewayConfigDir}
@@ -57,8 +59,6 @@ in {
                   picker=(--settings "$settings")
                 fi
               fi
-            else
-              unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CONFIG_DIR CLAUDE_CODE_GATEWAY_HINT_HEADERS CLAUDE_CODE_PROMPT_CACHE_TTL ENABLE_TOOL_SEARCH # a claude started from a gateway session with `CLAUDE_CODE_GATEWAY=` still inherits them
             fi
           ''} \
             --add-flags '"''${picker[@]}"'
@@ -363,7 +363,11 @@ in {
 
         Unit.Description = "Claude daemon";
 
-        Service = daemonService;
+        Service = lib.mkMerge [
+          daemonService
+
+          {Environment = "CLAUDE_CODE_DIRECT=1";}
+        ];
       };
 
       # with `CLAUDE_CONFIG_DIR` claude looks for no unit and connects to whichever daemon serves that config dir; run one for the gateway's
@@ -372,11 +376,7 @@ in {
 
         Unit.After = ["sops-nix.service"];
 
-        Service = lib.mkMerge [
-          daemonService
-
-          {Environment = "CLAUDE_CODE_GATEWAY=1";}
-        ];
+        Service = daemonService;
       };
     };
   };
