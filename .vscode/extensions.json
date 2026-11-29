@@ -1,7 +1,12 @@
 {
   "recommendations": [
     "EditorConfig.EditorConfig",
+    "charliermarsh.ruff",
+    "github.vscode-github-actions",
+    "jnoortheen.nix-ide",
     "mkhl.direnv",
-    "jnoortheen.nix-ide"
+    "ms-python.python",
+    "opentofu.vscode-opentofu",
+    "redhat.vscode-yaml"
   ]
 }

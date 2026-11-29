@@ -1,5 +1,6 @@
 {
   # keep-sorted start
+  config,
   inputs,
   pkgs,
   # keep-sorted end
@@ -206,6 +207,13 @@
         };
       };
     };
+  };
+
+  # recommend the same extensions when the repository is opened outside the devcontainer
+  files.".vscode/extensions.json" = {
+    copyMode = "copy"; # tracked in git, where a symlink into the nix store would dangle
+
+    json.recommendations = config.devcontainer.settings.customizations.vscode.extensions;
   };
 
   # ensure generated files (like `.devcontainer/devcontainer.json`) exist before treefmt runs to prevent race conditions
