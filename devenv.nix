@@ -16,8 +16,6 @@
 
   languages = {
     # keep-sorted start block=yes newline_separated=yes
-    lua.enable = true;
-
     nix = {
       enable = true;
 
