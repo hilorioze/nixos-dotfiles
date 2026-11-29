@@ -19,10 +19,11 @@ from cliproxyapi_accounts import (
     WINDOW_LENGTHS,
     call_management,
     print_account_error,
+    read_key,
     send_provider_request,
 )
 
-LOW_PRIORITY_ACCOUNTS: dict[str, list[str]] = json.loads(os.environ["CLIPROXYAPI_LOW_PRIORITY_ACCOUNTS"])
+LOW_PRIORITY_ACCOUNTS: dict[str, list[str]] = json.loads(read_key("low-priority-accounts.json"))
 
 POLL_INTERVAL: float = 300  # banked and early resets come unannounced
 

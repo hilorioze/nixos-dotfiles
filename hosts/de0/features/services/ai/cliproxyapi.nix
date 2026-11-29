@@ -23,12 +23,28 @@
         # keep-sorted end
       ];
 
+      "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
+
       # keep-sorted start
       "services/cliproxyapi/users/claude-code-gateway/inference-key" = cliproxyapiSecret;
       "services/cliproxyapi/users/danil/inference-key" = cliproxyapiSecret;
       # keep-sorted end
     }
     // lib.mapAttrs' (name: _machine: lib.nameValuePair "services/cliproxyapi/users/hermes-${name}/inference-key" cliproxyapiSecret) config.virtualisation.agentbox.machines;
+
+  sops.templates."services/cliproxyapi/low-priority-accounts.json" = {
+    content = builtins.toJSON {
+      # in spending order, from priority `0` down, below dynamically ranked accounts
+      claude = [config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/zikkk"];
+
+      codex = [
+        "valerykiracofercykk@googlemail.com"
+        "montonoraadelle.sia@gmail.com"
+      ];
+    };
+
+    restartUnits = ["cliproxyapi-warmup.service"];
+  };
 
   services = {
     traefik.dynamicConfigOptions.http = {
@@ -125,16 +141,10 @@
       shared
 
       {
-        environment.CLIPROXYAPI_LOW_PRIORITY_ACCOUNTS = builtins.toJSON {
-          # in spending order, from priority `0` down, below dynamically ranked accounts
-          codex = [
-            "valerykiracofercykk@googlemail.com"
-            "montonoraadelle.sia@gmail.com"
-          ];
-        };
-
         serviceConfig = {
           StateDirectory = "cliproxyapi-warmup";
+
+          LoadCredential = ["low-priority-accounts.json:${config.sops.templates."services/cliproxyapi/low-priority-accounts.json".path}"];
 
           ExecStart = lib.getExe pkgs.cliproxyapi-warmup;
         };
