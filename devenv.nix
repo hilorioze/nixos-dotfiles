@@ -184,6 +184,7 @@
         # keep-sorted start
         "EditorConfig.EditorConfig"
         "charliermarsh.ruff"
+        "github.vscode-github-actions"
         "jnoortheen.nix-ide"
         "mkhl.direnv"
         "ms-python.python"
