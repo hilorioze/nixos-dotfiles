@@ -260,23 +260,28 @@ in {
   };
 
   systemd = {
-    timers.hilot-cleanup = {
-      wantedBy = ["timers.target"];
+    timers = lib.mkMerge [
+      {
+        hilot-cleanup = {
+          wantedBy = ["timers.target"];
 
-      timerConfig = {
-        OnCalendar = "daily";
-        Persistent = true; # a day the host was off is caught up after its boot
-      };
-    };
+          timerConfig = {
+            OnCalendar = "daily";
+            Persistent = true; # a day the host was off is caught up after its boot
+          };
+        };
+      }
 
-    timers.hilot-cookies-sync = {
-      wantedBy = ["timers.target"];
+      (lib.genAttrs' homeHosts (host:
+        lib.nameValuePair "hilot-cookies-sync-${host.config.networking.hostName}" {
+          wantedBy = ["timers.target"];
 
-      timerConfig = {
-        OnActiveSec = 0;
-        OnUnitActiveSec = "5min"; # google rotates its session cookies while the cookie browser has its pages open
-      };
-    };
+          timerConfig = {
+            OnActiveSec = 0;
+            OnUnitActiveSec = "5min"; # google rotates its session cookies while the cookie browser has its pages open
+          };
+        }))
+    ];
 
     services = let
       settingsFormat = pkgs.formats.toml {};
@@ -310,6 +315,8 @@ in {
           concurrency = 2;
 
           http = mkHttp httpPorts.hilot-downloader;
+
+          cookie_stores = map (host: host.config.networking.hostName) homeHosts; # retry a refused login with the next cookie browser, in the order of `homeHosts`
         };
 
         transcoder = {
@@ -477,6 +484,39 @@ in {
             ]))
           botPorts)
 
+        # take the logins of each cookie browser at home into its own store
+        (lib.genAttrs' homeHosts (host: let
+          store = host.config.networking.hostName;
+
+          unit = "hilot-cookies-sync-${store}";
+        in
+          lib.nameValuePair unit (lib.mkMerge [
+            credentials
+
+            database
+
+            {
+              environment.XDG_CONFIG_HOME = sharedConfigHome;
+
+              serviceConfig = {
+                Type = "oneshot";
+
+                RuntimeDirectory = unit;
+
+                LoadCredential = [
+                  "ENCRYPTION__KEYS:${config.sops.secrets."services/hilot/encryption-keys".path}"
+
+                  "curlrc:${config.sops.templates."services/cookie-browser/curlrc".path}"
+                ];
+
+                ExecStart = [
+                  "${lib.getExe pkgs.curl} --config=%d/curlrc --fail --silent --show-error --output=%t/${unit}/cookies.txt https://cookies.${host.config.networking.fqdn}"
+                  "${lib.getExe' pkgs.hilot "hilot-cookies"} --store ${store} --whole-browser %t/${unit}/cookies.txt"
+                ];
+              };
+            }
+          ])))
+
         {
           hilot-downloader = lib.mkMerge [
             credentials
@@ -639,34 +679,6 @@ in {
                 DynamicUser = true;
 
                 ExecStart = lib.getExe' pkgs.hilot "hilot-cleanup";
-              };
-            }
-          ];
-
-          # take the logins of the cookie browsers at home
-          hilot-cookies-sync = lib.mkMerge [
-            credentials
-
-            database
-
-            {
-              environment.XDG_CONFIG_HOME = sharedConfigHome;
-
-              serviceConfig = {
-                Type = "oneshot";
-
-                RuntimeDirectory = "hilot-cookies-sync";
-
-                LoadCredential = [
-                  "ENCRYPTION__KEYS:${config.sops.secrets."services/hilot/encryption-keys".path}"
-
-                  "curlrc:${config.sops.templates."services/cookie-browser/curlrc".path}"
-                ];
-
-                ExecStart = [
-                  "${lib.getExe pkgs.cookie-browser-fetch} %t/hilot-cookies-sync/cookies.txt %d/curlrc ${lib.concatMapStringsSep " " (host: host.config.networking.fqdn) homeHosts}"
-                  "${lib.getExe' pkgs.hilot "hilot-cookies"} --whole-browser %t/hilot-cookies-sync/cookies.txt"
-                ];
               };
             }
           ];
