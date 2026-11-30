@@ -42,9 +42,9 @@
         settings_file=${lib.escapeShellArg settings}
 
         if [[ -s $config_file ]]; then
-          run ${pkgs.runtimeShell} -c '${lib.getExe pkgs.jq} --slurp ".[0] * .[1]" $1 $2 | ${lib.getExe' pkgs.moreutils "sponge"} $1' -- $config_file $settings_file
+          run ${pkgs.runtimeShell} -c '${lib.getExe pkgs.jq} --slurp ".[0] * .[1]" "$1" "$2" | ${lib.getExe' pkgs.moreutils "sponge"} "$1"' -- "$config_file" $settings_file
         else
-          run ${lib.getExe' pkgs.coreutils "install"} -D --mode=600 $settings_file $config_file
+          run ${lib.getExe' pkgs.coreutils "install"} -D --mode=600 $settings_file "$config_file"
         fi
       '';
   };
