@@ -54,6 +54,11 @@ HELPERS: dict[str, str] = {
     "opencode-go": "opencode-go/hy4-flash-free",
 }
 
+# what each provider searches the web with where its helper can't: go ignores claude's server-side `web_search` tool and answers from memory
+SEARCHERS: dict[str, str] = {
+    "opencode-go": "codex/gpt-6-luna",
+}
+
 # picker names of the providers whose prefix doesn't read as one
 PROVIDER_NAMES: dict[str, str] = {
     "opencode-go": "OpenCode Go",
@@ -336,11 +341,11 @@ def escalate_quick_check(payload: dict[str, Any]) -> web.Response:
     })
 
 
-def route_request(session: str, body: bytes) -> bytes | web.Response:
+def route_request(session: str, *, body: bytes, request_class: str | None) -> bytes | web.Response:
     payload: dict[str, Any] = json.loads(body)
 
-    # the action under check comes from the answer to the session's latest request with tools
-    if payload.get("tools"):
+    # the action under check comes from the answer to the session's latest request with tools; web search is an auxiliary request with a tool of its own
+    if payload.get("tools") and request_class != "auxiliary":
         write_session(session, provider=split_model(payload["model"])[0])
 
         return body
@@ -352,7 +357,10 @@ def route_request(session: str, body: bytes) -> bytes | web.Response:
     # the check brings a prompt of its own; the user's text in claude's prompt never leads a block
     classifier: bool = any(block["text"].startswith(CLASSIFIER_PROMPT) for block in payload["system"])
 
-    model: str | None = REVIEWERS.get(provider) if classifier else resolve_helper(provider, payload["model"])
+    searching: bool = any(tool.get("type", "").startswith("web_search_") for tool in payload.get("tools", []))
+    searcher: str | None = SEARCHERS.get(provider) if searching else None
+
+    model: str | None = REVIEWERS.get(provider) if classifier else searcher or resolve_helper(provider, payload["model"])
     if model is None:
         return body
 
@@ -388,7 +396,7 @@ async def relay(request: web.Request) -> web.StreamResponse:
         session: str = request.headers["X-Claude-Code-Session-Id"]
         agent: str | None = request.headers.get("X-Claude-Code-Agent-Id")
 
-        routed: bytes | web.Response = route_request(f"{session}/{agent}" if agent else session, body)
+        routed: bytes | web.Response = route_request(f"{session}/{agent}" if agent else session, body=body, request_class=request.headers.get("X-Claude-Code-Request-Class"))
         if isinstance(routed, web.Response):
             return routed
 
