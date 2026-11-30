@@ -3,6 +3,7 @@ import datetime
 import json
 import os
 import time
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,7 @@ EFFORT_LEVELS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
 FRAMING_HEADERS: set[str] = {"connection", "content-length", "host", "transfer-encoding"}  # aiohttp frames both directions itself
 
 CLASSIFIER_PROMPT: str = "You are a security monitor for autonomous AI coding agents."  # auto mode's local check, sent when the api gives no verdict of its own
+QUICK_CHECK_STOP: str = "</block>"  # the check's first stage asks for a bare verdict in 64 tokens and stops at its closing tag; the reasoning second stage has no stop
 
 # what each agent checks its actions with: codex the auto-review model of its catalog
 REVIEWERS: dict[str, str] = {
@@ -314,7 +316,21 @@ def resolve_helper(provider: str, model: str) -> str | None:
     return None
 
 
-def route_request(session: str, body: bytes) -> bytes:
+def escalate_quick_check(payload: dict[str, Any]) -> web.Response:
+    # a foreign reviewer reasons before it answers, which outlasts the first stage's budget; claude retries the empty answer five times before the second stage, a block goes there at once
+    return web.json_response({
+        "id": f"msg_{uuid.uuid4().hex}",
+        "type": "message",
+        "role": "assistant",
+        "model": payload["model"],
+        "content": [{"type": "text", "text": "<block>yes"}],
+        "stop_reason": "stop_sequence",
+        "stop_sequence": QUICK_CHECK_STOP,
+        "usage": {"input_tokens": 0, "output_tokens": 0},
+    })
+
+
+def route_request(session: str, body: bytes) -> bytes | web.Response:
     payload: dict[str, Any] = json.loads(body)
 
     # the action under check comes from the answer to the session's latest request with tools
@@ -333,6 +349,9 @@ def route_request(session: str, body: bytes) -> bytes:
     model: str | None = REVIEWERS.get(provider) if classifier else resolve_helper(provider, payload["model"])
     if model is None:
         return body
+
+    if classifier and QUICK_CHECK_STOP in payload.get("stop_sequences", []):
+        return escalate_quick_check(payload)
 
     return json.dumps({**payload, "model": model}).encode()
 
@@ -363,7 +382,11 @@ async def relay(request: web.Request) -> web.StreamResponse:
         session: str = request.headers["X-Claude-Code-Session-Id"]
         agent: str | None = request.headers.get("X-Claude-Code-Agent-Id")
 
-        body = route_request(f"{session}/{agent}" if agent else session, body)
+        routed: bytes | web.Response = route_request(f"{session}/{agent}" if agent else session, body)
+        if isinstance(routed, web.Response):
+            return routed
+
+        body = routed
 
     headers: list[tuple[str, str]] = [(name, value) for name, value in request.headers.items() if name.lower() not in FRAMING_HEADERS]
 
