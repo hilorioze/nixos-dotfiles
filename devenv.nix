@@ -143,8 +143,6 @@
       settings.fix = true;
     };
 
-    flake-checker.enable = true;
-
     pre-commit-hook-ensure-sops = {
       enable = true;
 
