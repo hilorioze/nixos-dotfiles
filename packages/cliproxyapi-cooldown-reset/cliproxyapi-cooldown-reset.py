@@ -6,12 +6,13 @@ from typing import Any
 from cliproxyapi_accounts import (
     ACCOUNT_ERRORS,
     call_management,
-    fetch_claude_usage,
     fetch_codex_usage,
     print_account_error,
 )
 
 POLL_INTERVAL: float = 60
+
+cooling_disabled: set[str] = set()  # cliproxyapi lists no `disable_cooling` and rewrites the auth file on every patch; patch each account once
 
 
 def has_quota_cooldown(account: dict[str, Any]) -> bool:
@@ -19,14 +20,6 @@ def has_quota_cooldown(account: dict[str, Any]) -> bool:
 
     # shared usage does not establish recovery from model-level rate limits
     return any(cooldown["scope"] == "credential" and cooldown["reason"] == "credential_quota" and cooldown["remaining_seconds"] > 0 for cooldown in cooldowns)
-
-
-async def check_claude_quota(account: dict[str, Any]) -> bool:
-    usage: dict[str, Any] = await fetch_claude_usage(account)
-    windows: list[dict[str, Any]] = [window for key, window in usage.items() if (key.startswith(("five_hour", "seven_day")) or key == "iguana_necktie") and window is not None]
-    limits: list[dict[str, Any]] = usage.get("limits") or []
-
-    return bool(windows) and all(window["utilization"] is not None and window["utilization"] < 100 for window in windows) and all(limit["percent"] is not None and limit["percent"] < 100 for limit in limits if limit["is_active"])
 
 
 def check_codex_limit(limit: dict[str, Any]) -> bool:
@@ -53,16 +46,32 @@ async def check_codex_quota(account: dict[str, Any]) -> bool:
 
 
 CHECKERS: dict[str, Callable[[dict[str, Any]], Coroutine[Any, Any, bool]]] = {
-    "claude": check_claude_quota,
     "codex": check_codex_quota,
 }
 
 
-async def clear_stale_cooldowns() -> None:
-    listing: dict[str, Any] = await call_management(method="GET", path="/auth-files")
+async def disable_cooling(account: dict[str, Any]) -> None:
+    await call_management(method="PATCH", path="/auth-files/fields", payload={"name": account["name"], "disable_cooling": True})
 
-    for account in listing["files"]:
-        if account["disabled"] or not has_quota_cooldown(account):
+    cooling_disabled.add(account["name"])
+    print(f"{account['provider']} {account['label']}: disabled cooling", file=sys.stderr)
+
+
+# every request reaches anthropic, so the first one after a banked or early reset is served; a spent account costs one fast 429 before cliproxyapi falls over to the next one
+async def disable_claude_cooling(accounts: list[dict[str, Any]]) -> None:
+    for account in accounts:
+        if account["provider"] != "claude" or account["name"] in cooling_disabled:
+            continue
+
+        try:
+            await disable_cooling(account)
+        except ACCOUNT_ERRORS as error:
+            print_account_error(account, error=error)
+
+
+async def clear_stale_cooldowns(accounts: list[dict[str, Any]]) -> None:
+    for account in accounts:
+        if not has_quota_cooldown(account):
             continue
 
         checker: Callable[[dict[str, Any]], Coroutine[Any, Any, bool]] | None = CHECKERS.get(account["provider"])
@@ -81,10 +90,18 @@ async def clear_stale_cooldowns() -> None:
             print_account_error(account, error=error)
 
 
+async def poll() -> None:
+    listing: dict[str, Any] = await call_management(method="GET", path="/auth-files")
+    accounts: list[dict[str, Any]] = [account for account in listing["files"] if not account["disabled"]]
+
+    await disable_claude_cooling(accounts)
+    await clear_stale_cooldowns(accounts)
+
+
 async def run() -> None:
     while True:
         try:
-            await clear_stale_cooldowns()
+            await poll()
         except ACCOUNT_ERRORS as error:
             print(f"poll failed: {error}", file=sys.stderr)
 

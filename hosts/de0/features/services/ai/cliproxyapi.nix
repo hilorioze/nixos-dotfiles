@@ -129,7 +129,7 @@
       };
     };
   in {
-    # reopen accounts when their shared quota recovers before the cached reset
+    # keep claude accounts out of cooldowns; reopen the others when their shared quota recovers before the cached reset
     cliproxyapi-cooldown-reset = lib.mkMerge [
       shared
 
