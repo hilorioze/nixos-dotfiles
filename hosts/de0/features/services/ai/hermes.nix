@@ -124,7 +124,7 @@
             image_gen = {
               provider = "openai";
 
-              openai = cliproxyapi // {model = "codex/gpt-image-2.6";}; # through chatgpt, flare, sunburst and 2.5 come out the same as 2.6: same size, tokens and time
+              openai = cliproxyapi // {model = "codex/gpt-image-2";}; # the id codex itself sends; codex's image endpoint ignores the model, `size` and `quality` and picks them itself
             };
 
             # chatgpt's transcription isn't reachable through cliproxyapi; groq runs whisper for free
