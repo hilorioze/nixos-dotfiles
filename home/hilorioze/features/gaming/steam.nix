@@ -36,6 +36,7 @@
           ])}:$LD_LIBRARY_PATH";
 
           LD_PRELOAD = "${pkgs.pkgsi686Linux.cstrike-mod}/lib/libcstrike_mod.so:$LD_PRELOAD";
+          CSTRIKE_MOD_RELOAD_PATH = "${config.xdg.cacheHome}/cstrike-mod/live/lib/libcstrike_mod.so"; # a build linked here takes over the running mod within a second
 
           # the engine plays 22050 hz, and the default resampler of pipewire-pulse cuts it from 9.6 khz instead of 11 khz, which sounds muffled
           PULSE_PROP = "resample.quality=14";
