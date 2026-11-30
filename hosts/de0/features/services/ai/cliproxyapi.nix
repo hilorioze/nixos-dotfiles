@@ -25,8 +25,6 @@
 
       "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
 
-      "services/cliproxyapi/api-keys/opencode-go" = cliproxyapiSecret;
-
       # keep-sorted start
       "services/cliproxyapi/users/claude-code-gateway/inference-key" = cliproxyapiSecret;
       "services/cliproxyapi/users/danil/inference-key" = cliproxyapiSecret;
@@ -80,33 +78,6 @@
             # keep-sorted end
           ]
           ++ lib.mapAttrsToList (name: _machine: {_secret = config.sops.secrets."services/cliproxyapi/users/hermes-${name}/inference-key".path;}) config.virtualisation.agentbox.machines;
-
-        # opencode go translates anthropic messages for every model of its subscription
-        api-keys.claude = [
-          {
-            name = "opencode-go";
-            prefix = "opencode-go";
-
-            base-url = "https://opencode.ai/inference/go/anthropic";
-            headers.x-opencode-session = "$X-Claude-Code-Session-Id"; # go refuses requests without a session id and doesn't recognize claude's own header in what cliproxyapi sends
-
-            # cliproxyapi can't list go's models itself; take the ones worth their share of the allowance
-            models =
-              lib.mapAttrsToList (name: display-name: {
-                inherit name display-name;
-
-                is-compat = true; # keep go's thinking blocks, which come with empty signatures; cliproxyapi drops them from the history otherwise
-                thinking.levels = ["low" "medium" "high" "xhigh" "max"]; # pass every effort through: go fits it to the model, cliproxyapi rejects a level a model doesn't list
-              }) {
-                # keep-sorted start
-                "glm-5.3" = "GLM-5.3";
-                "kimi-k3.1-pro" = "Kimi K3.1 Pro";
-                # keep-sorted end
-              };
-
-            keys = [{api-key._secret = config.sops.secrets."services/cliproxyapi/api-keys/opencode-go".path;}];
-          }
-        ];
 
         management = {
           secret-key._secret = config.sops.secrets."services/cliproxyapi/management-key".path;

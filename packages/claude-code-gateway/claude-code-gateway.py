@@ -19,7 +19,6 @@ from cliproxyapi_accounts import (
     FETCHERS,
     call_management,
     format_window_length,
-    list_key_accounts,
     print_account_error,
     read_key,
 )
@@ -45,18 +44,11 @@ QUICK_CHECK_STOP: str = "</block>"  # the check's first stage asks for a bare ve
 # what each agent checks its actions with: codex the auto-review model of its catalog
 REVIEWERS: dict[str, str] = {
     "codex": "codex/codex-auto-review",
-    "opencode-go": "codex/codex-auto-review",  # go has no review model, and its own ones would spend the shared allowance
 }
 
-# what each provider runs auxiliary tasks (web search, web fetch extraction, session naming) with
+# what each provider runs auxiliary tasks (web fetch extraction, session naming) with
 HELPERS: dict[str, str] = {
     "codex": "codex/gpt-6-luna",
-    "opencode-go": "codex/gpt-6-luna",  # a go model would spend the shared allowance, and go ignores claude's server-side `web_search` tool and answers from memory
-}
-
-# picker names of the providers whose prefix doesn't read as one
-PROVIDER_NAMES: dict[str, str] = {
-    "opencode-go": "OpenCode Go",
 }
 
 QUOTA_MIN_AGE: float = 30  # the status line renders many times per turn
@@ -184,8 +176,8 @@ async def refresh_quota(account: dict[str, Any], started_at: float) -> None:
 
 
 async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
-    files, keys = await asyncio.gather(call_management(method="GET", path="/auth-files"), list_key_accounts())
-    accounts: list[dict[str, Any]] = [account for account in files["files"] if not account["disabled"]] + keys
+    files: list[dict[str, Any]] = (await call_management(method="GET", path="/auth-files"))["files"]
+    accounts: list[dict[str, Any]] = [account for account in files if not account["disabled"]]
 
     now: float = time.time()
 
@@ -250,18 +242,14 @@ async def read_catalog() -> list[dict[str, Any]]:
 
     models: list[dict[str, Any]] = catalog["data"]
 
-    # an api key provider's prefix is no cliproxyapi channel: it has no definitions, its models carry their levels in the config
-    api_keys: list[dict[str, Any]] = (await call_management(method="GET", path="/claude-api-key"))["claude-api-key"]
-    api_key_models: dict[str, list[dict[str, Any]]] = {key["prefix"]: [{**model, "id": model["alias"] or model["name"]} for model in key["models"]] for key in api_keys}
-
-    providers: list[str] = sorted({split_model(model["id"])[0] for model in models} - api_key_models.keys())
+    providers: list[str] = sorted({split_model(model["id"])[0] for model in models})
 
     # cliproxyapi's claude model list omits thinking support; read its full definitions
     definitions: list[dict[str, Any]] = await asyncio.gather(*(call_management(method="GET", path=f"/model-definitions/{provider}") for provider in providers))
 
     limits: dict[tuple[str, str], str] = {}
-    for provider, entries in [*((provider, definition["models"]) for provider, definition in zip(providers, definitions, strict=True)), *api_key_models.items()]:
-        for model in entries:
+    for provider, definition in zip(providers, definitions, strict=True):
+        for model in definition["models"]:
             levels: list[str] = [level for level in EFFORT_LEVELS if level in model.get("thinking", {}).get("levels", [])]
             if levels:
                 limits[provider, model["id"]] = levels[-1]
@@ -311,7 +299,7 @@ def order_models(*, catalog: list[dict[str, Any]], lineup: list[str] | None, quo
 def label_model(model: dict[str, Any]) -> str:
     provider, _ = split_model(model["id"])
 
-    return model["display_name"] if provider == "claude" else f"{PROVIDER_NAMES.get(provider, provider.capitalize())} · {model['display_name']}"
+    return model["display_name"] if provider == "claude" else f"{provider.capitalize()} · {model['display_name']}"
 
 
 def resolve_helper(provider: str, model: str) -> str | None:
@@ -336,11 +324,11 @@ def escalate_quick_check(payload: dict[str, Any]) -> web.Response:
     })
 
 
-def route_request(session: str, *, body: bytes, request_class: str | None) -> bytes | web.Response:
+def route_request(session: str, body: bytes) -> bytes | web.Response:
     payload: dict[str, Any] = json.loads(body)
 
-    # the action under check comes from the answer to the session's latest request with tools; web search is an auxiliary request with a tool of its own
-    if payload.get("tools") and request_class != "auxiliary":
+    # the action under check comes from the answer to the session's latest request with tools
+    if payload.get("tools"):
         write_session(session, provider=split_model(payload["model"])[0])
 
         return body
@@ -352,10 +340,7 @@ def route_request(session: str, *, body: bytes, request_class: str | None) -> by
     # the check brings a prompt of its own; the user's text in claude's prompt never leads a block
     classifier: bool = any(block["text"].startswith(CLASSIFIER_PROMPT) for block in payload["system"])
 
-    # claude searches with haiku, or with the session's model when a flag of its own is off
-    searching: bool = any(tool.get("type", "").startswith("web_search_") for tool in payload.get("tools", []))
-
-    model: str | None = REVIEWERS.get(provider) if classifier else HELPERS.get(provider) if searching else resolve_helper(provider, payload["model"])
+    model: str | None = REVIEWERS.get(provider) if classifier else resolve_helper(provider, payload["model"])
     if model is None:
         return body
 
@@ -391,7 +376,7 @@ async def relay(request: web.Request) -> web.StreamResponse:
         session: str = request.headers["X-Claude-Code-Session-Id"]
         agent: str | None = request.headers.get("X-Claude-Code-Agent-Id")
 
-        routed: bytes | web.Response = route_request(f"{session}/{agent}" if agent else session, body=body, request_class=request.headers.get("X-Claude-Code-Request-Class"))
+        routed: bytes | web.Response = route_request(f"{session}/{agent}" if agent else session, body)
         if isinstance(routed, web.Response):
             return routed
 

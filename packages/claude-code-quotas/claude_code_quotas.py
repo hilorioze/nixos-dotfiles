@@ -11,10 +11,6 @@ def is_reset(snapshot: dict[str, Any], now: float) -> bool:
 
 
 def match_pools(model: str, pools: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    # a pool that lists its models covers only them
-    if any("models" in pool for pool in pools):
-        return [pool for pool in pools if model in pool.get("models", [])]
-
     matching: list[dict[str, Any]] = [pool for pool in pools if pool["name"] and any(word in model for word in re.findall(r"[a-z]{3,}", pool["name"].lower()))]
 
     return matching or pools
@@ -80,7 +76,7 @@ def format_account(account: dict[str, Any], pool: dict[str, Any], labels: set[st
 
     windows: list[str] = [describe_window(window, now) for window in pool["windows"]]
 
-    quota: str = " ".join(filter(None, [*windows, pool.get("note"), "(stale)" if account["stale"] else None]))
+    quota: str = " ".join(filter(None, [*windows, "(stale)" if account["stale"] else None]))
 
     return " ".join(filter(None, [abbreviate_label(account["label"], labels, width - len(quota) - 1), quota]))
 

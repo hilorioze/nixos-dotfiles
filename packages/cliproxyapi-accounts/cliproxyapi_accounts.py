@@ -1,4 +1,3 @@
-import asyncio
 import datetime
 import json
 import os
@@ -17,7 +16,7 @@ CLIPROXYAPI_TIMEOUT: aiohttp.ClientTimeout = aiohttp.ClientTimeout(total=10)
 
 ACCOUNT_ERRORS: tuple[type[Exception], ...] = (aiohttp.ClientError, OSError, RuntimeError, LookupError, TypeError, ValueError)  # one failing account must not stop the others
 
-WINDOW_LENGTHS: dict[str, int] = {"5h": 18000, "7d": 604800, "1mo": 2592000}  # a month of opencode go runs from the day of the subscription, so its length is nominal
+WINDOW_LENGTHS: dict[str, int] = {"5h": 18000, "7d": 604800}
 
 
 def read_key(name: str) -> str:
@@ -118,30 +117,7 @@ async def fetch_codex_quota(account: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"name": None, "windows": windows}]
 
 
-async def fetch_opencode_go_quota(account: dict[str, Any]) -> list[dict[str, Any]]:
-    usage, catalog = await asyncio.gather(
-        call_provider(account, method="GET", url="https://opencode.ai/zen/go/v1/usage", headers={}),
-        call_provider(account, method="GET", url="https://opencode.ai/inference/go/v1/models", headers={}),
-    )
-
-    windows: list[dict[str, Any]] = [{"label": label, "length": WINDOW_LENGTHS[label], "remaining": 100 - usage["usage"][key]["percent"], "resets_at": parse_time(usage["usage"][key]["resetsAt"])} for key, label in (("rolling", "5h"), ("weekly", "7d"), ("monthly", "1mo"))]
-
-    # every paid model draws on one allowance; a free one has no monthly share of it and no limit
-    paid: list[str] = [model["id"] for model in catalog["data"] if model["go"]["monthly_usage"] is not None]
-    free: list[str] = [model["id"] for model in catalog["data"] if model["go"]["monthly_usage"] is None]
-
-    return [{"name": None, "models": paid, "windows": windows}, {"name": None, "models": free, "windows": [], "note": "unlimited"}]
-
-
 FETCHERS: dict[str, Callable[[dict[str, Any]], Coroutine[Any, Any, list[dict[str, Any]]]]] = {
     "claude": fetch_claude_quota,
     "codex": fetch_codex_quota,
-    "opencode-go": fetch_opencode_go_quota,
 }
-
-
-async def list_key_accounts() -> list[dict[str, Any]]:
-    keys: list[dict[str, Any]] = (await call_management(method="GET", path="/claude-api-key"))["claude-api-key"]
-
-    # an api key of the config is an account of the provider its model prefix names; `/auth-files` lists only oauth accounts, and the config doesn't expose a key's name
-    return [{"provider": key["prefix"], "label": "", "auth_index": key["auth-index"]} for key in keys if key.get("prefix") in FETCHERS]
