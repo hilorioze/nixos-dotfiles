@@ -41,11 +41,18 @@ CLASSIFIER_PROMPT: str = "You are a security monitor for autonomous AI coding ag
 # what each agent checks its actions with: codex the auto-review model of its catalog
 REVIEWERS: dict[str, str] = {
     "codex": "codex/codex-auto-review",
+    "opencode-go": "opencode-go/hy4-flash-free",  # go has no review model; a free one keeps every check out of the shared allowance
 }
 
 # what each provider runs auxiliary tasks (web fetch extraction, session naming) with
 HELPERS: dict[str, str] = {
     "codex": "codex/gpt-5.6-luna",
+    "opencode-go": "opencode-go/hy4-flash-free",
+}
+
+# picker names of the providers whose prefix doesn't read as one
+PROVIDER_NAMES: dict[str, str] = {
+    "opencode-go": "OpenCode Go",
 }
 
 QUOTA_MIN_AGE: float = 30  # the status line renders many times per turn
@@ -239,14 +246,18 @@ async def read_catalog() -> list[dict[str, Any]]:
 
     models: list[dict[str, Any]] = catalog["data"]
 
-    providers: list[str] = sorted({split_model(model["id"])[0] for model in models})
+    # an api key provider's prefix is no cliproxyapi channel: it has no definitions, its models carry their levels in the config
+    api_keys: list[dict[str, Any]] = (await call_management(method="GET", path="/claude-api-key"))["claude-api-key"]
+    api_key_models: dict[str, list[dict[str, Any]]] = {key["prefix"]: [{**model, "id": model["alias"] or model["name"]} for model in key["models"]] for key in api_keys}
+
+    providers: list[str] = sorted({split_model(model["id"])[0] for model in models} - api_key_models.keys())
 
     # cliproxyapi's claude model list omits thinking support; read its full definitions
     definitions: list[dict[str, Any]] = await asyncio.gather(*(call_management(method="GET", path=f"/model-definitions/{provider}") for provider in providers))
 
     limits: dict[tuple[str, str], str] = {}
-    for provider, definition in zip(providers, definitions, strict=True):
-        for model in definition["models"]:
+    for provider, entries in [*((provider, definition["models"]) for provider, definition in zip(providers, definitions, strict=True)), *api_key_models.items()]:
+        for model in entries:
             levels: list[str] = [level for level in EFFORT_LEVELS if level in model.get("thinking", {}).get("levels", [])]
             if levels:
                 limits[provider, model["id"]] = levels[-1]
@@ -292,7 +303,7 @@ def order_models(catalog: list[dict[str, Any]], lineup: list[str] | None) -> lis
 def label_model(model: dict[str, Any]) -> str:
     provider, _ = split_model(model["id"])
 
-    return model["display_name"] if provider == "claude" else f"{provider.capitalize()} · {model['display_name']}"
+    return model["display_name"] if provider == "claude" else f"{PROVIDER_NAMES.get(provider, provider.capitalize())} · {model['display_name']}"
 
 
 def resolve_helper(provider: str, model: str) -> str | None:
