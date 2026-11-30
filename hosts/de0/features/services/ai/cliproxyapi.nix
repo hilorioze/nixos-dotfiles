@@ -90,7 +90,7 @@
             base-url = "https://opencode.ai/inference/go/anthropic";
             headers.x-opencode-session = "$X-Claude-Code-Session-Id"; # go refuses requests without a session id and doesn't recognize claude's own header in what cliproxyapi sends
 
-            # cliproxyapi can't list go's models itself; take the ones worth their share of the allowance and a free one for the gateway's reviewer and helper
+            # cliproxyapi can't list go's models itself; take the ones worth their share of the allowance
             models =
               lib.mapAttrsToList (name: display-name: {
                 inherit name display-name;
@@ -100,7 +100,6 @@
               }) {
                 # keep-sorted start
                 "glm-5.3" = "GLM-5.3";
-                "hy4-flash-free" = "Hy4 Flash Free";
                 "kimi-k3.1-pro" = "Kimi K3.1 Pro";
                 # keep-sorted end
               };
