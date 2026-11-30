@@ -19,6 +19,7 @@ from cliproxyapi_accounts import (
     FETCHERS,
     call_management,
     format_window_length,
+    list_key_accounts,
     print_account_error,
     read_key,
 )
@@ -183,8 +184,8 @@ async def refresh_quota(account: dict[str, Any], started_at: float) -> None:
 
 
 async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
-    files: list[dict[str, Any]] = (await call_management(method="GET", path="/auth-files"))["files"]
-    accounts: list[dict[str, Any]] = [account for account in files if not account["disabled"]]
+    files, keys = await asyncio.gather(call_management(method="GET", path="/auth-files"), list_key_accounts())
+    accounts: list[dict[str, Any]] = [account for account in files["files"] if not account["disabled"]] + keys
 
     now: float = time.time()
 
