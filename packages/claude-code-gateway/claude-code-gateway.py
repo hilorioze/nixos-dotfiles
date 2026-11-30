@@ -45,18 +45,13 @@ QUICK_CHECK_STOP: str = "</block>"  # the check's first stage asks for a bare ve
 # what each agent checks its actions with: codex the auto-review model of its catalog
 REVIEWERS: dict[str, str] = {
     "codex": "codex/codex-auto-review",
-    "opencode-go": "opencode-go/hy4-flash-free",  # go has no review model; a free one keeps every check out of the shared allowance
+    "opencode-go": "codex/codex-auto-review",  # go has no review model, and its own ones would spend the shared allowance
 }
 
-# what each provider runs auxiliary tasks (web fetch extraction, session naming) with
+# what each provider runs auxiliary tasks (web search, web fetch extraction, session naming) with
 HELPERS: dict[str, str] = {
     "codex": "codex/gpt-6-luna",
-    "opencode-go": "opencode-go/hy4-flash-free",
-}
-
-# what each provider searches the web with where its helper can't: go ignores claude's server-side `web_search` tool and answers from memory
-SEARCHERS: dict[str, str] = {
-    "opencode-go": "codex/gpt-6-luna",
+    "opencode-go": "codex/gpt-6-luna",  # a go model would spend the shared allowance, and go ignores claude's server-side `web_search` tool and answers from memory
 }
 
 # picker names of the providers whose prefix doesn't read as one
@@ -357,10 +352,10 @@ def route_request(session: str, *, body: bytes, request_class: str | None) -> by
     # the check brings a prompt of its own; the user's text in claude's prompt never leads a block
     classifier: bool = any(block["text"].startswith(CLASSIFIER_PROMPT) for block in payload["system"])
 
+    # claude searches with haiku, or with the session's model when a flag of its own is off
     searching: bool = any(tool.get("type", "").startswith("web_search_") for tool in payload.get("tools", []))
-    searcher: str | None = SEARCHERS.get(provider) if searching else None
 
-    model: str | None = REVIEWERS.get(provider) if classifier else searcher or resolve_helper(provider, payload["model"])
+    model: str | None = REVIEWERS.get(provider) if classifier else HELPERS.get(provider) if searching else resolve_helper(provider, payload["model"])
     if model is None:
         return body
 
