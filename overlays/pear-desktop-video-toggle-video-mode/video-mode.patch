@@ -1,0 +1,93 @@
+diff --git a/src/i18n/resources/en.json b/src/i18n/resources/en.json
+index 85638a0..f447a12 100644
+--- a/src/i18n/resources/en.json
++++ b/src/i18n/resources/en.json
+@@ -929,7 +929,8 @@
+           "submenu": {
+             "custom": "Custom toggle",
+             "disabled": "Disabled",
+-            "native": "Native toggle"
++            "native": "Native toggle",
++            "video": "Always video"
+           }
+         }
+       },
+diff --git a/src/plugins/video-toggle/button-switcher.css b/src/plugins/video-toggle/button-switcher.css
+index 3a97968..987b0ac 100644
+--- a/src/plugins/video-toggle/button-switcher.css
++++ b/src/plugins/video-toggle/button-switcher.css
+@@ -90,3 +90,8 @@
+ .video-toggle-custom-mode #av-id {
+   display: none;
+ }
++
++/* hide the native toggler, the video stays selected */
++.video-toggle-video-mode ytmusic-av-toggle {
++  display: none !important;
++}
+diff --git a/src/plugins/video-toggle/index.tsx b/src/plugins/video-toggle/index.tsx
+index 9f3ea9e..a0033a3 100644
+--- a/src/plugins/video-toggle/index.tsx
++++ b/src/plugins/video-toggle/index.tsx
+@@ -16,7 +16,7 @@ import { VideoSwitchButton } from './templates/video-switch-button';
+ export type VideoTogglePluginConfig = {
+   enabled: boolean;
+   hideVideo: boolean;
+-  mode: 'custom' | 'native' | 'disabled';
++  mode: 'custom' | 'native' | 'disabled' | 'video';
+   forceHide: boolean;
+   align: 'left' | 'middle' | 'right';
+ };
+@@ -64,6 +64,14 @@ export default createPlugin({
+               setConfig({ mode: 'disabled' });
+             },
+           },
++          {
++            label: t('plugins.video-toggle.menu.mode.submenu.video'),
++            type: 'radio',
++            checked: config.mode === 'video',
++            click() {
++              setConfig({ mode: 'video' });
++            },
++          },
+         ],
+       },
+       {
+@@ -115,6 +123,8 @@ export default createPlugin({
+       } else if (!config.mode || config.mode === 'custom') {
+         document.body.classList.add('video-toggle-custom-mode');
+         document.body.classList.remove('video-toggle-force-hide');
++      } else if (config.mode === 'video') {
++        document.body.classList.add('video-toggle-video-mode');
+       }
+     },
+     async start({ getConfig }) {
+@@ -159,6 +169,28 @@ export default createPlugin({
+       const config = await getConfig();
+       this.config = config;
+ 
++      if (config.mode === 'video') {
++        // Each queue picks its own song/video mode, switch back to video whenever the selected item has one
++        const avToggle =
++          document.querySelector<HTMLElement>('ytmusic-av-toggle');
++        const selectVideo = () => {
++          if (
++            avToggle?.hasAttribute('selected-item-has-video') &&
++            avToggle.getAttribute('playback-mode') === 'ATV_PREFERRED'
++          ) {
++            avToggle.querySelector<HTMLElement>('.video-button')?.click();
++          }
++        };
++
++        if (avToggle) {
++          new MutationObserver(selectVideo).observe(avToggle, {
++            attributeFilter: ['playback-mode', 'selected-item-has-video'],
++          });
++        }
++        selectVideo();
++        return;
++      }
++
+       const moveVolumeHud = (await window.mainConfig.plugins.isEnabled(
+         'precise-volume',
+       ))

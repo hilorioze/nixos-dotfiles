@@ -15,7 +15,7 @@
         options = {
           removeUpgradeButton = true;
 
-          themes = ["${pkgs.writeText "hide-av-toggle.css" "ytmusic-av-toggle { display: none !important; }"}"]; # hide the song/video switcher; video-toggle's `disabled` mode leaves it on the player page
+          themes = [];
         };
 
         plugins = {
@@ -25,6 +25,13 @@
           quality-changer.enabled = true;
           sponsorblock.enabled = true;
           # keep-sorted end
+
+          # hide the song/video switcher and keep the video on: every queue picks its own mode and often lands on the cover
+          video-toggle = {
+            enabled = true;
+
+            mode = "video";
+          };
 
           ambient-mode.enabled = false; # the default, kept as a guard: the app lags badly after staying open for days because its leaked frame sync timers pile up and keep redrawing video frames until a restart
         };
