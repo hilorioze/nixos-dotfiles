@@ -1,0 +1,24 @@
+diff --git a/tools/cronjob_tools.py b/tools/cronjob_tools.py
+index 0113440046..4571121d66 100644
+--- a/tools/cronjob_tools.py
++++ b/tools/cronjob_tools.py
+@@ -1150,6 +1150,10 @@ Jobs run in a fresh session with no current-chat context, so prompts must be sel
+                 "type": "boolean",
+                 "description": "For create/update. ONLY set when the user explicitly asks to pin (or unpin) a job's model. pinned=true locks the CURRENT main agent model (and its provider) onto the job so later `hermes model` / `/model` changes never touch it; pinned=false releases the lock so the job follows the main agent model again. Never set it on your own initiative: by default jobs follow the main model."
+             },
++            "reasoning_effort": {
++                "type": "string",
++                "description": "For create/update. Optional reasoning effort for this job's runs, overriding the configured one: none, minimal, low, medium, high, xhigh, max or ultra. On update, '' clears."
++            },
+             "prompt": {
+                 "type": "string",
+                 "description": "For create/update: the full self-contained prompt (when it runs goes in 'schedule'; data windows like 'since yesterday' stay here; paired with any skills as the task instruction). For run: optional transient context for that single fire (never persisted)."
+@@ -1256,7 +1260,7 @@ def check_cronjob_requirements() -> bool:
+ _HANDLER_FORWARDED_ARGS = (
+     "job_id", "prompt", "schedule", "name", "repeat", "deliver", "failure_deliver", "skill", "skills", "reason",
+     "script", "context_from", "continuity", "enabled_toolsets", "workdir", "no_agent", "attach_to_session",
+-    "paused_reason", "pinned", "timezone", "grace_minutes", "catch_up", "wrap_response")
++    "paused_reason", "pinned", "reasoning_effort", "timezone", "grace_minutes", "catch_up", "wrap_response")
+ 
+ 
+ def _cronjob_handler(args, **kw):

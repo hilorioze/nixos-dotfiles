@@ -35,6 +35,7 @@
   (import ./gpu-screen-recorder-drm-master-fix)
   (import ./gpu-screen-recorder-ui-unused-gpu-fix)
   (import ./hermes-agent inputs.hermes-agent)
+  (import ./hermes-agent-cron-agent-reasoning-effort)
   (import ./hermes-agent-cron-monitor-url-in-terminal)
   (import ./hermes-agent-cron-scripts-in-terminal)
   (import ./hermes-agent-image-cache-model-path)
