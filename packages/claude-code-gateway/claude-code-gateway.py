@@ -50,7 +50,7 @@ REVIEWERS: dict[str, str] = {
 
 # what each provider runs auxiliary tasks (web fetch extraction, session naming) with
 HELPERS: dict[str, str] = {
-    "codex": "codex/gpt-5.6-luna",
+    "codex": "codex/gpt-6-luna",
     "opencode-go": "opencode-go/hy4-flash-free",
 }
 
