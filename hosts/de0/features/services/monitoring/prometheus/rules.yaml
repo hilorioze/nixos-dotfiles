@@ -67,6 +67,28 @@ groups:
         annotations:
           summary: "High CPU usage on {{ $labels.instance }}"
 
+      # share of time every task waits for disk at once
+      - alert: high_io_pressure
+
+        expr: rate(node_pressure_io_stalled_seconds_total[5m]) > 0.3
+        for: 10m
+
+        labels:
+          severity: warning
+        annotations:
+          summary: "High IO pressure on {{ $labels.instance }}"
+
+      # share of time every task waits for memory reclaim or swap at once; `MemAvailable` counts page cache and stays high while the host thrashes
+      - alert: high_memory_pressure
+
+        expr: rate(node_pressure_memory_stalled_seconds_total[5m]) > 0.1
+        for: 5m
+
+        labels:
+          severity: critical
+        annotations:
+          summary: "High memory pressure on {{ $labels.instance }}"
+
       - alert: high_memory_usage
 
         expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
