@@ -183,11 +183,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1795997440,
-        "narHash": "sha256-qlyqu9b+HYJ6znlbomJIAzOAaA+H9wMknagOWkFDZEA=",
+        "lastModified": 1796035111,
+        "narHash": "sha256-+IvUMk1JTEUNmUNQyQ8vPXgK0vKdkx8z74Pnq5ABZ9g=",
         "owner": "hilorioze",
         "repo": "cstrike-mod",
-        "rev": "1cbc7ceb4f7382adbd5ef38b66238b2f497545a9",
+        "rev": "2188ec3da73f4344c0364c0959204beb3d40c91e",
         "type": "github"
       },
       "original": {
