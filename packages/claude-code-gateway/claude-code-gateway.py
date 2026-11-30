@@ -4,6 +4,7 @@ import json
 import os
 import time
 import uuid
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -290,16 +291,20 @@ async def read_claude_lineup() -> list[str] | None:
     return models
 
 
-def order_models(catalog: list[dict[str, Any]], lineup: list[str] | None) -> list[dict[str, Any]]:
+def order_models(*, catalog: list[dict[str, Any]], lineup: list[str] | None, quotas: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
     claude: list[dict[str, Any]] = [model for model in catalog if split_model(model["id"])[0] == "claude"]
     if lineup is not None:
         # claude's own order; the claude models it hides stay hidden
         claude = sorted((model for model in claude if model["id"] in lineup), key=lambda model: lineup.index(model["id"]))
 
-    # cliproxyapi interleaves providers; grouped by name, each keeps its own order
-    others: list[dict[str, Any]] = sorted((model for model in catalog if split_model(model["id"])[0] != "claude"), key=lambda model: split_model(model["id"])[0])
+    others: list[dict[str, Any]] = [model for model in catalog if split_model(model["id"])[0] != "claude"]
 
-    return claude + others
+    # a model's description takes a line per account, so a provider with many models and accounts would push the smaller ones off the first screen
+    sizes: Counter[str] = Counter(split_model(model["id"])[0] for model in others)
+    rows: dict[str, int] = {provider: count * max(len(quotas.get(provider, [])), 1) for provider, count in sizes.items()}
+
+    # cliproxyapi interleaves providers; grouped, each keeps its own order
+    return claude + sorted(others, key=lambda model: (rows[split_model(model["id"])[0]], split_model(model["id"])[0]))
 
 
 def label_model(model: dict[str, Any]) -> str:
@@ -442,7 +447,7 @@ async def serve_model_picker(request: web.Request) -> web.Response:
 
     models, quotas, lineup = await asyncio.gather(read_catalog(), read_quotas(PICKER_QUOTA_TIMEOUT), read_claude_lineup())
 
-    catalog: list[dict[str, Any]] = order_models(models, lineup)
+    catalog: list[dict[str, Any]] = order_models(catalog=models, lineup=lineup, quotas=quotas)
 
     account_labels: set[str] = collect_labels(quotas)
 
