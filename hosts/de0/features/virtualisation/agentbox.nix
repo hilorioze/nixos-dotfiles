@@ -109,6 +109,13 @@
   };
 
   systemd = {
+    # cap all agentboxes together: their memory hogs reclaim and get oom-killed inside the cap instead of swapping de0's own services out
+    slices.machine-agentbox.sliceConfig = {
+      MemoryHigh = "5G";
+      MemoryMax = "6G";
+      MemorySwapMax = "2G";
+    };
+
     network = {
       enable = true;
 
@@ -224,9 +231,10 @@
 
           unitConfig.ConditionPathIsSymbolicLink = "/var/lib/machines/agentbox-${name}/nix/var/nix/profiles/system"; # until then its bootstrap installs the system and starts it
 
-          # `.nspawn` files can't pass credentials, and sops-nix's ramfs can't be idmapped for a bind mount
           serviceConfig = {
-            LoadCredential = ["sops.age-key:${config.sops.secrets."services/agentbox/machines/${name}/age-key".path}"];
+            Slice = "machine-agentbox.slice";
+
+            LoadCredential = ["sops.age-key:${config.sops.secrets."services/agentbox/machines/${name}/age-key".path}"]; # `.nspawn` files can't pass credentials, and sops-nix's ramfs can't be idmapped for a bind mount
 
             ExecStart = [
               "" # replace the stock command, adding the credential
