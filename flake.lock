@@ -183,11 +183,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796035111,
-        "narHash": "sha256-+IvUMk1JTEUNmUNQyQ8vPXgK0vKdkx8z74Pnq5ABZ9g=",
+        "lastModified": 1796049081,
+        "narHash": "sha256-O1zz7XY5AeqaSbj1Tkb1akdroNXvkx5+yT+qjo2UZIA=",
         "owner": "hilorioze",
         "repo": "cstrike-mod",
-        "rev": "2188ec3da73f4344c0364c0959204beb3d40c91e",
+        "rev": "f8e4362393eb78823ef3cebddeac6430a8e3f59c",
         "type": "github"
       },
       "original": {
@@ -1090,16 +1090,16 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1795925868,
-        "narHash": "sha256-goWatB2okBx/aT52TMG8Q/0k4Jjer+90eTsmaKylD9s=",
+        "lastModified": 1795963614,
+        "narHash": "sha256-n1a5xx+EsopmJXtW7iCKm/ZdWxndx4FJT8ZFpGbvkXo=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "113c61690ba6e41a3ad5d24e97c0e34f87667543",
+        "rev": "9aa1957a97793db1ac0df0b9f6a9d1da286a24f9",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-26.11",
+        "ref": "nixos-26.05",
         "repo": "nixpkgs",
         "type": "github"
       }
