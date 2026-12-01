@@ -53,6 +53,7 @@
   (import ./nix-update-script-flake-mode)
   (import ./nix-update-skip-package-environment)
   (import ./nix-update-skip-update)
+  (import ./pear-desktop-sponsorblock-replaced-video)
   (import ./pear-desktop-video-toggle-video-mode)
   (import ./plasma-pa-volume-step-snap)
   (import ./plasma-workspace-lock-screen-virtual-keyboard)

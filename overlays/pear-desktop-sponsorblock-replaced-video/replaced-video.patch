@@ -1,0 +1,29 @@
+diff --git a/src/plugins/sponsorblock/index.ts b/src/plugins/sponsorblock/index.ts
+index bdc1308..1080350 100644
+--- a/src/plugins/sponsorblock/index.ts
++++ b/src/plugins/sponsorblock/index.ts
+@@ -110,19 +110,14 @@ export default createPlugin({
+       });
+     },
+     onPlayerApiReady() {
+-      const video = document.querySelector<HTMLVideoElement>('video');
+-      if (!video) return;
+-
+-      video.addEventListener('timeupdate', this.timeUpdateListener);
++      // YouTube Music can replace the video element, so capture its events on the document
++      document.addEventListener('timeupdate', this.timeUpdateListener, true);
+       // Reset segments on song end
+-      video.addEventListener('emptied', this.resetSegments);
++      document.addEventListener('emptied', this.resetSegments, true);
+     },
+     stop() {
+-      const video = document.querySelector<HTMLVideoElement>('video');
+-      if (!video) return;
+-
+-      video.removeEventListener('timeupdate', this.timeUpdateListener);
+-      video.removeEventListener('emptied', this.resetSegments);
++      document.removeEventListener('timeupdate', this.timeUpdateListener, true);
++      document.removeEventListener('emptied', this.resetSegments, true);
+     },
+   },
+ });
