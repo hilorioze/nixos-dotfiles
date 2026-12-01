@@ -56,6 +56,7 @@ in {
       "services/headscale/preauth-keys/lelonix/bcrypt-hash" = preauthKeySecret;
       "services/headscale/preauth-keys/philone/bcrypt-hash" = preauthKeySecret;
       "services/headscale/preauth-keys/puest/bcrypt-hash" = preauthKeySecret;
+      "services/headscale/preauth-keys/rhilone/bcrypt-hash" = preauthKeySecret;
       # keep-sorted end
     }
     // lib.mapAttrs' (name: _machine: lib.nameValuePair "services/headscale/preauth-keys/agentbox-${name}/bcrypt-hash" preauthKeySecret) agentboxes.machines;
@@ -78,6 +79,7 @@ in {
         "hel0"
         "hilonix"
         "lelonix"
+        "rhilone"
         # keep-sorted end
       ];
     in
@@ -637,6 +639,10 @@ in {
         puest_key_id=$(reconcile_preauth_key $home_id \
           DK-DKLNZ_8aj \
           ${config.sops.secrets."services/headscale/preauth-keys/puest/bcrypt-hash".path})
+
+        rhilone_key_id=$(reconcile_preauth_key $home_id \
+          9FVXv0vVIjXL \
+          ${config.sops.secrets."services/headscale/preauth-keys/rhilone/bcrypt-hash".path})
         # keep-sorted end
 
         ensure_preauth_key_used() {
@@ -662,6 +668,7 @@ in {
         ensure_preauth_key_used $lelonix_key_id
         ensure_preauth_key_used $philone_key_id
         ensure_preauth_key_used $puest_key_id
+        ensure_preauth_key_used $rhilone_key_id
         # keep-sorted end
 
         get_node_id_by_key_id() {
