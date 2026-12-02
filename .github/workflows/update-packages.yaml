@@ -38,6 +38,8 @@ jobs:
       - uses: ./.github/actions/setup-niks3
 
       - id: update-packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # nix-update looks up releases through the github api, whose anonymous rate limit the runners share
         run: |
           shopt -s nullglob
 
