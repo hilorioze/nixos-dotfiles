@@ -439,6 +439,22 @@ in {
             }
           ];
 
+          grants = [
+            # hilonix and lelonix can send magic packets through any node
+            {
+              src = [
+                # keep-sorted start
+                "tag:hilonix"
+                "tag:lelonix"
+                # keep-sorted end
+              ];
+
+              dst = ["*"];
+
+              app."https://tailscale.com/cap/wake-on-lan" = [{}];
+            }
+          ];
+
           autoApprovers.exitNode = [
             # keep-sorted start
             "tag:cex-nixos"

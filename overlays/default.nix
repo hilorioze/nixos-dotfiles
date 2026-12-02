@@ -34,6 +34,7 @@
   (import ./gnupg-pcsc-shared-reselect-fix)
   (import ./gpu-screen-recorder-drm-master-fix)
   (import ./gpu-screen-recorder-ui-unused-gpu-fix)
+  (import ./headscale-wake-on-lan-grants)
   (import ./hermes-agent inputs.hermes-agent)
   (import ./hermes-agent-cron-agent-reasoning-effort)
   (import ./hermes-agent-cron-monitor-url-in-terminal)

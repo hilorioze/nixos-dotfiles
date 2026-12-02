@@ -1,0 +1,16 @@
+diff --git a/hscontrol/policy/v2/types.go b/hscontrol/policy/v2/types.go
+index eb93042..cd49867 100644
+--- a/hscontrol/policy/v2/types.go
++++ b/hscontrol/policy/v2/types.go
+@@ -2320,6 +2320,11 @@ func validateACLSrcDstCombination(sources Aliases, destinations []AliasWithPorts
+ // Tailscale SaaS enforces these rules to prevent confusion with built-in
+ // capabilities and URL-formatted names.
+ func validateCapabilityName(name string) error {
++	// Wake-on-LAN is a user-grantable capability despite its URL scheme.
++	if name == "https://tailscale.com/cap/wake-on-lan" {
++		return nil
++	}
++
+ 	// Reject URL schemes (e.g., "https://tailscale.com/cap/ingress")
+ 	if strings.Contains(name, "://") {
+ 		return ErrCapNameInvalidForm
