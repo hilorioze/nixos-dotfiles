@@ -26,7 +26,7 @@
     ../../../features/android/adb.nix
     ../../../features/android/quickshare.nix
     ../../../features/audio/oneplus-buds-pro-3.nix
-    ../../../features/browsers/chromium/chromium.nix
+    ../../../features/browsers/chromium
     ../../../features/browsers/librewolf.nix
     ../../../features/browsers/tor-browser.nix
     ../../../features/communication/ayugram-desktop.nix
@@ -37,7 +37,7 @@
     ../../../features/desktop/fontconfig.nix
     ../../../features/desktop/plasma/disable-krunner.nix
     ../../../features/desktop/plasma/plasma.nix
-    ../../../features/desktop/prune-desktop-entries/prune-desktop-entries.nix
+    ../../../features/desktop/prune-desktop-entries
     ../../../features/desktop/wl-clipboard.nix
     ../../../features/desktop/xdg-mime-apps.nix
     ../../../features/development/a2s.nix

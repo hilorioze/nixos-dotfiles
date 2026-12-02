@@ -13,7 +13,7 @@
     ./shell/jq.nix
     ./shell/ripgrep.nix
     ./shell/yq.nix
-    ./shell/zsh/zsh.nix
+    ./shell/zsh
     # keep-sorted end
   ];
 }
