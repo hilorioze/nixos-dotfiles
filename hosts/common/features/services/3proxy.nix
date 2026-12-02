@@ -12,7 +12,7 @@
   services._3proxy = {
     enable = true;
 
-    usersFile = "/run/credentials/3proxy.service/users";
+    usersFile = config.sops.templates."services/3proxy/users".path;
 
     namedServices = {
       # keep-sorted start block=yes newline_separated=yes
@@ -45,6 +45,4 @@
       # keep-sorted end
     };
   };
-
-  systemd.services."3proxy".serviceConfig.LoadCredential = ["users:${config.sops.templates."services/3proxy/users".path}"]; # the dynamic user can't read the file where sops puts it
 }
