@@ -197,7 +197,7 @@ in {
           auto-mode-setup = "off"; # disable the prompt to teach auto mode about the environment
           claude-api = "off"; # triggers on any mention of claude models or limits and leaves ~27k tokens of api docs in the context
           claude-in-chrome = "off"; # the browser is driven through playwright
-          code-review = "off";
+          code-review = "user-invocable-only";
           dataviz = "off";
           fewer-permission-prompts = "off";
           init = "off";
