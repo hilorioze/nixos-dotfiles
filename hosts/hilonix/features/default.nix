@@ -25,6 +25,7 @@
     ../../common/features/network/openssh.nix
     ../../common/features/network/tailscale/client.nix
     ../../common/features/network/tailscale/tailscale.nix
+    ../../common/features/network/wake-on-demand
     ../../common/features/network/wol.nix
     ../../common/features/nix/home-manager.nix
     ../../common/features/nix/nix-monitored.nix

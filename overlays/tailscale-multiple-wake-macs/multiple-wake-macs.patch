@@ -1,0 +1,44 @@
+diff --git a/feature/wakeonlan/wakeonlan.go b/feature/wakeonlan/wakeonlan.go
+index a8e567e..8bbd8c5 100644
+--- a/feature/wakeonlan/wakeonlan.go
++++ b/feature/wakeonlan/wakeonlan.go
+@@ -160,7 +160,7 @@ func handlePeerAPIWakeOnLAN(h ipnlocal.PeerAPIHandler, w http.ResponseWriter, r
+ // have any media. We should only report the one that's actually connected.
+ // But it works for now (2023-10-05) for fleshing out the rest.
+ 
+-var wakeMAC = envknob.RegisterString("TS_WAKE_MAC") // mac address, "false" or "auto". for https://github.com/tailscale/tailscale/issues/306
++var wakeMAC = envknob.RegisterString("TS_WAKE_MAC") // comma-separated mac addresses, "false" or "auto". for https://github.com/tailscale/tailscale/issues/306
+ 
+ // getWoLMACs returns up to 10 MAC address of the local machine to send
+ // wake-on-LAN packets to in order to wake it up. The returned MACs are in
+@@ -168,7 +168,8 @@ func handlePeerAPIWakeOnLAN(h ipnlocal.PeerAPIHandler, w http.ResponseWriter, r
+ //
+ // If TS_WAKE_MAC=auto, it tries to automatically find the MACs based on the OS
+ // type and interface properties. (TODO(bradfitz): incomplete) If TS_WAKE_MAC is
+-// set to a MAC address, that sole MAC address is returned.
++// set to a comma-separated list of MAC addresses, those MAC addresses are
++// returned.
+ func getWoLMACs() (macs []string) {
+ 	switch runtime.GOOS {
+ 	case "ios", "android":
+@@ -198,12 +199,15 @@ func getWoLMACs() (macs []string) {
+ 		case "false", "off": // fast path before ParseMAC error
+ 			return nil
+ 		}
+-		mac, err := net.ParseMAC(s)
+-		if err != nil {
+-			log.Printf("invalid MAC %q", s)
+-			return nil
++		for s := range strings.SplitSeq(s, ",") {
++			mac, err := net.ParseMAC(s)
++			if err != nil {
++				log.Printf("invalid MAC %q", s)
++				return nil
++			}
++			macs = append(macs, mac.String())
+ 		}
+-		return []string{mac.String()}
++		return macs
+ 	}
+ 	return nil
+ }
