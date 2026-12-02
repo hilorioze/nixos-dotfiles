@@ -109,18 +109,22 @@
     domain = "hilorioze.com";
   };
 
-  hardware.nvidia = {
-    videoAcceleration = false; # keep host va-api users off the passthrough gpu
+  hardware = {
+    amdgpu.initrd.enable = true; # keep the card numbers of both gpus the same on every boot; ksystemstats names its sensors by them
 
-    powerManagement = {
-      enable = true; # enable power management through systemd (sleep, hibernation, etc.)
+    nvidia = {
+      videoAcceleration = false; # keep host va-api users off the passthrough gpu
 
-      finegrained = true;
-    };
+      powerManagement = {
+        enable = true; # enable power management through systemd (sleep, hibernation, etc.)
 
-    prime = {
-      amdgpuBusId = "PCI:12:0:0";
-      nvidiaBusId = "PCI:1:0:0";
+        finegrained = true;
+      };
+
+      prime = {
+        amdgpuBusId = "PCI:12:0:0";
+        nvidiaBusId = "PCI:1:0:0";
+      };
     };
   };
 

@@ -24,13 +24,13 @@
       {
         name = "iGPU";
 
-        sensorId = "gpu/gpu2/temperature";
+        sensorId = "gpu/gpu1/temperature";
       }
 
       {
         name = "dGPU";
 
-        sensorId = "gpu/gpu1/temperature";
+        sensorId = "gpu/gpu0/temperature";
       }
 
       {
