@@ -1,3 +1,0 @@
-{
-  security.acme.acceptTerms = true;
-}

@@ -266,26 +266,11 @@
           ./hosts/hel0
           ./hosts/hilonix
           ./hosts/hisonix
-          ./hosts/honeypot
           ./hosts/lelonix
           # keep-sorted end
         ]);
 
-        deploy.nodes = let
-          deployNodes = lib.mapAttrs (_name: mkDeployNode) (lib.filterAttrs (_name: nixosConfiguration: !(nixosConfiguration.config.system.build ? isoImage)) config.nixosConfigurations); # skip the iso
-        in
-          deployNodes
-          // {
-            honeypot =
-              deployNodes.honeypot
-              // {
-                hostname = "185.68.185.206"; # the host has no fqdn
-
-                sshUser = config.nixosConfigurations.honeypot.config.users.users.root.name; # the host has no `deployer` user
-
-                sshOpts = deployNodes.honeypot.sshOpts ++ ["-p" (toString (builtins.head config.nixosConfigurations.honeypot.config.services.openssh.ports))];
-              };
-          };
+        deploy.nodes = lib.mapAttrs (_name: mkDeployNode) (lib.filterAttrs (_name: nixosConfiguration: !(nixosConfiguration.config.system.build ? isoImage)) config.nixosConfigurations); # skip the iso
       };
     };
 }
