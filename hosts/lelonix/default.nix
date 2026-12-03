@@ -31,6 +31,9 @@
   boot = {
     binfmt.emulatedSystems = ["aarch64-linux"];
 
+    initrd.availableKernelModules = ["i2c_i801"];
+    extraModprobeConfig = "softdep i915 pre: i2c_i801"; # keep the i2c bus number of the memory sensor the same on every boot; ksystemstats names it by that
+
     loader.efi = {
       efiSysMountPoint = "/efi";
 

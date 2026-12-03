@@ -31,6 +31,9 @@
   boot = {
     binfmt.emulatedSystems = ["aarch64-linux"];
 
+    initrd.availableKernelModules = ["i2c_piix4"];
+    extraModprobeConfig = "softdep amdgpu pre: i2c_piix4"; # keep the i2c bus number of the memory sensors the same on every boot; ksystemstats names them by it
+
     loader.efi = {
       efiSysMountPoint = "/efi";
 
