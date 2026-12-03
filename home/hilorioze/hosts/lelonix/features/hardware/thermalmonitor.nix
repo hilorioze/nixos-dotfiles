@@ -12,19 +12,13 @@
       {
         name = "DIMM";
 
-        sensorId = "lmsensors/spd5118-i2c-0-50/temp1";
-      }
-
-      {
-        name = "GPU";
-
-        sensorId = "gpu/gpu1/temperature";
+        sensorId = "lmsensors/spd5118-i2c-2-50/temp1";
       }
 
       {
         name = "NVMe-0A";
 
-        sensorId = "lmsensors/nvme-pci-0300/temp1";
+        sensorId = "lmsensors/nvme-pci-0600/temp1";
       }
 
       {
