@@ -68,10 +68,17 @@
     spiceUSBRedirection.enable = true;
   };
 
-  systemd.user.services."vm-starting-notification@".serviceConfig = {
-    ExecStart = "${lib.getExe pkgs.libnotify} --expire-time=0 --wait %I Starting";
+  systemd = {
+    tmpfiles.rules = [
+      "d /var/lib/libvirt/images 0711 root root -"
+      "h /var/lib/libvirt/images - - - - +C" # keep copy-on-write from fragmenting vm images; libvirt sets it only when building a pool
+    ];
 
-    # notify-send only closes `--wait` notifications gracefully on SIGINT
-    KillSignal = "SIGINT";
+    user.services."vm-starting-notification@".serviceConfig = {
+      ExecStart = "${lib.getExe pkgs.libnotify} --expire-time=0 --wait %I Starting";
+
+      # notify-send only closes `--wait` notifications gracefully on SIGINT
+      KillSignal = "SIGINT";
+    };
   };
 }
