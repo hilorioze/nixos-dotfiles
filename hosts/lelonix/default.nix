@@ -7,9 +7,18 @@
   ...
 }: {
   imports = [
+    # keep-sorted start
+    "${inputs.nixos-hardware}/common/gpu/nvidia/ampere"
     "${modulesPath}/installer/scan/not-detected.nix"
+    # keep-sorted end
 
-    inputs.nixos-hardware.nixosModules.lenovo-legion-16iah7h
+    # the `lenovo-legion-16iah7h` profile also adds the unsigned `legion_laptop` module
+    # keep-sorted start
+    inputs.nixos-hardware.nixosModules.common-cpu-intel
+    inputs.nixos-hardware.nixosModules.common-gpu-nvidia # prime
+    inputs.nixos-hardware.nixosModules.common-pc-laptop
+    inputs.nixos-hardware.nixosModules.common-pc-ssd
+    # keep-sorted end
 
     ../common
 
@@ -27,10 +36,6 @@
 
       canTouchEfiVariables = true;
     };
-
-    kernelPackages = pkgs.unstableSmallPkgs.linuxPackages_xanmod_latest; # 26.05's nvidia driver doesn't build against linux 7.2; unstable-small has the xanmod duplicate-patch fix missing from the unstable pin
-
-    kernel.sysctl."net.core.default_qdisc" = "fq";
   };
 
   fileSystems = {
@@ -100,12 +105,33 @@
     }
   ];
 
+  console = {
+    earlySetup = true;
+
+    font = "${pkgs.terminus_font}/share/consolefonts/ter-i32b.psf.gz"; # the kernel has no built-in font large enough for this display
+  };
+
   networking = {
     hostName = "lelonix";
     domain = "hilorioze.com";
   };
 
-  hardware.nvidia.dynamicBoost.enable = true;
+  hardware.nvidia = {
+    dynamicBoost.enable = true;
+
+    powerManagement.enable = true;
+
+    prime = {
+      intelBusId = "PCI:0:2:0";
+      nvidiaBusId = "PCI:1:0:0";
+    };
+  };
+
+  services = {
+    thermald.enable = true;
+
+    xserver.dpi = 189;
+  };
 
   system.stateVersion = "25.11";
 

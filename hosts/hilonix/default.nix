@@ -2,7 +2,6 @@
   # keep-sorted start
   inputs,
   modulesPath,
-  pkgs,
   # keep-sorted end
   ...
 }: {
@@ -37,8 +36,6 @@
 
       canTouchEfiVariables = true;
     };
-
-    kernelPackages = pkgs.unstablePkgs.linuxPackages_zen; # 26.05's nvidia driver doesn't build against linux 7.2; unstable's does, and the cache has it built for unstable's kernel
   };
 
   fileSystems = {
