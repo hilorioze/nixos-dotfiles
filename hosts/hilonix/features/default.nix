@@ -44,6 +44,7 @@
     ../../common/features/system/boot/ublue-kernel.nix
     ../../common/features/system/locale/i18n.nix
     ../../common/features/system/locale/time.nix
+    ../../common/features/system/nix-ld.nix # the service of easy anti-cheat is an unpatched binary that updates itself
     ../../common/features/system/reclaim-protection.nix
     ../../common/features/system/reisub.nix
     ../../common/features/system/steamos-sysctls.nix
