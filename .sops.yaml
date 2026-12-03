@@ -10,7 +10,7 @@ keys:
     - &age_host_fakesynology-nixos age1tejdct70lcadgj0xdtgpz0as00y2cz60jj9h0vat5pt2ayf0vqcqcqxqwu
     - &age_host_hel0 age1p3frcuge4x5dwz7acaymzkq2jl039uedgw7598j09hnz2zaw94mqd5pzrz
     - &age_host_hilonix age1tag1q0xtusdehplrkmqe3aqxh4z5l55ecej04pv90tx7rtq0vdfgt59865fukuj
-    - &age_host_lelonix age1gss9hutm24tfvj8c4d5z923t6pz2rfqkvn09mz7nmlr5hgd97e2qglcg9w
+    - &age_host_lelonix age1tag1q2c3ynh4zsx0q02edafjv8pwxe2ezv4e646wh8s9gsj7wtfdy83my2j4l72
     # keep-sorted end
 
   - &age_home_keys
