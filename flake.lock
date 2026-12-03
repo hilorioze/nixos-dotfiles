@@ -713,11 +713,11 @@
         "uv2nix": "uv2nix_3"
       },
       "locked": {
-        "lastModified": 1796300840,
-        "narHash": "sha256-WuhOrahmYIK3SaE8RcmBt1dIpL5JuSk3PcWtP6E9RCU=",
+        "lastModified": 1796301520,
+        "narHash": "sha256-ZPFPtv7zC3k/au+RmDWcUxahTz3rUaJoiPYGe4R2h1U=",
         "owner": "hilorioze",
         "repo": "hilot",
-        "rev": "b4355bb5b127dc0de4d226f330163758dd23cfcc",
+        "rev": "db841873b87ff51cb93d5fcb6a3d315346246908",
         "type": "github"
       },
       "original": {
