@@ -10,7 +10,7 @@
   keyboardBacklightBrightness = 122; # 0..255
 in {
   services.udev.extraRules = ''
-    SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="${keyboardVendorId}", ENV{ID_MODEL_ID}=="${keyboardProductId}", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="systemd", ENV{SYSTEMD_WANTS}+="keyboard-backlight-store.service"
+    SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="${keyboardVendorId}", ENV{ID_MODEL_ID}=="${keyboardProductId}", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="keyboard-backlight", TAG+="systemd", ENV{SYSTEMD_WANTS}+="keyboard-backlight-store.service"
   '';
 
   systemd.services = {
