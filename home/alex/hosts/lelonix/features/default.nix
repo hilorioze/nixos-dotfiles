@@ -5,6 +5,7 @@
     ../../../../common/features/desktop/fonts/meslo-nerd-font.nix
     ../../../../common/features/desktop/fonts/vista-fonts.nix
     ../../../../common/features/desktop/plasma/baloo.nix
+    ../../../../common/features/desktop/plasma/browserintegrationreminder.nix
     ../../../../common/features/desktop/plasma/donationmessage.nix
     ../../../../common/features/desktop/plasma/kactivitymanagerd.nix
     ../../../../common/features/desktop/plasma/kdialog.nix
