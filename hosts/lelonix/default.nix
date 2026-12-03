@@ -29,7 +29,6 @@
     };
 
     kernelPackages = pkgs.unstableSmallPkgs.linuxPackages_xanmod_latest; # 26.05's nvidia driver doesn't build against linux 7.2; unstable-small has the xanmod duplicate-patch fix missing from the unstable pin
-    bcachefs.package = pkgs.unstableSmallPkgs.bcachefs-tools; # the module is built from these tools; use the same nixpkgs pin as the kernel
 
     kernel.sysctl."net.core.default_qdisc" = "fq";
   };
@@ -51,9 +50,14 @@
     "/" = {
       device = "/dev/disk/by-partlabel/nixos";
 
-      fsType = "bcachefs";
+      fsType = "btrfs";
 
-      options = ["noatime"];
+      options = [
+        # keep-sorted start
+        "compress=zstd:1"
+        "noatime"
+        # keep-sorted end
+      ];
     };
 
     "/mnt/vol" = {
