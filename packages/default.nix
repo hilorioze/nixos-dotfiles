@@ -27,7 +27,6 @@
   mcpproxy = pkgs.callPackage ./mcpproxy {};
   openskp = pkgs.python3Packages.callPackage ./openskp {};
   patchright-core = pkgs.callPackage ./patchright-core {};
-  plasmavantage = pkgs.callPackage ./plasmavantage {};
   playwright-mcp-with-extension-token = pkgs.callPackage ./playwright-mcp-with-extension-token {};
   prometheus-podman-exporter = pkgs.callPackage ./prometheus-podman-exporter {};
   quickshare = pkgs.callPackage ./quickshare {};
