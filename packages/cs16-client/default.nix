@@ -19,14 +19,14 @@
 stdenv.mkDerivation (finalAttrs: {
   pname = "cs16-client";
 
-  version = "0-unstable-2026-12-02";
+  version = "0-unstable-2026-12-03";
 
   src = fetchFromGitHub {
     owner = "FWGS";
     repo = "cs16-client";
 
-    rev = "9a74ce2380bbd07319abba4cf2af0699003f06c8";
-    hash = "sha256-oPN9aFo++FNV3kiDUAFtB87TS2B5B5VTWRsK3erO6WU=";
+    rev = "421af6520f669753699546e49cb9ad81f0e86454";
+    hash = "sha256-os6pW07RdF6XWB6YoOUZhj4mIaiNf1WKB9NkjQQTjMk=";
 
     fetchSubmodules = true;
   };
