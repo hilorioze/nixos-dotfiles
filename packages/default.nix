@@ -35,6 +35,7 @@
   tapo-recordings = pkgs.callPackage ./tapo-recordings {};
   telegram-bot-api = pkgs.callPackage ./telegram-bot-api {};
   thermalmonitor = pkgs.callPackage ./thermalmonitor {};
+  ublue-kernel = pkgs.callPackage ./ublue-kernel {};
   xash3d-fwgs = pkgs.callPackage ./xash3d-fwgs {};
   yaas = pkgs.callPackage ./yaas {inherit (pkgs.unstablePkgs) flutter347;};
   # keep-sorted end
