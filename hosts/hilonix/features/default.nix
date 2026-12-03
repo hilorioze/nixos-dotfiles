@@ -11,6 +11,7 @@
     ../../common/features/desktop/plasma/plasma.nix
     ../../common/features/desktop/wayland.nix
     ../../common/features/files/syncthing.nix
+    ../../common/features/gaming/easy-anti-cheat.nix
     ../../common/features/gaming/gamemode.nix
     ../../common/features/gaming/mangohud.nix
     ../../common/features/gaming/steam.nix
