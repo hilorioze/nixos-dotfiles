@@ -163,8 +163,9 @@ in {
       config = let
         mkServer = index: host: "server ${host.config.networking.hostName} ${host.config.networking.fqdn}:${toString host.config.services._3proxy.namedServices.hilot.bindPort}${lib.optionalString (index > 1) " backup"}";
       in ''
-        resolvers system
-          parse-resolv-conf
+        resolvers tailnet
+          # haproxy reads `resolv.conf` only at start, before tailscaled writes its resolver there at boot; public dns answers with lan addresses
+          nameserver tailscaled 100.100.100.100:53
 
         listen hilot-proxy
           mode tcp
@@ -174,7 +175,7 @@ in {
           timeout client 1h
           timeout server 1h
 
-          default-server check resolvers system init-addr last,libc,none
+          default-server check resolvers tailnet init-addr none
           ${lib.concatImapStringsSep "\n  " mkServer homeHosts}
       '';
     };
