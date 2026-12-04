@@ -1,0 +1,59 @@
+diff --git a/src/main.rs b/src/main.rs
+index 99a8749..2aaa4c2 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -49,7 +49,6 @@ use std::io::ErrorKind;
+ use std::os::unix::fs::PermissionsExt;
+ use std::os::unix::net::{UnixListener, UnixStream};
+ use std::path::Path;
+-use std::time::Duration;
+ 
+ use anyhow::{Context, Result};
+ use crossbeam_channel as channel;
+@@ -94,7 +93,7 @@ fn main() -> Result<()> {
+     std::fs::remove_file(path).ok();
+     let listener = UnixListener::bind(path).context("could not bind to socket")?;
+     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o777))?;
+-    spawn_acceptor(&mut wg, &logger, listener, tx, config.handoff_timeout);
++    spawn_acceptor(&mut wg, &logger, listener, tx, config);
+ 
+     let _ = sd_notify::notify(&[NotifyState::Ready]);
+ 
+@@ -120,7 +119,7 @@ fn spawn_acceptor(
+     log: &slog::Logger,
+     listener: UnixListener,
+     tx: channel::Sender<UnixStream>,
+-    handoff_timeout: Duration,
++    config: Config,
+ ) {
+     let log = log.new(o!("thread" => "accept"));
+ 
+@@ -131,19 +130,16 @@ fn spawn_acceptor(
+             }
+ 
+             match stream {
+-                // if something goes wrong and it's multiple seconds until we
+-                // get a response, kill the process.
+-                //
+-                // the timeout here is set such that nss will fall back to system
+-                // libc before this timeout is hit - clients will already be
+-                // giving up and going elsewhere so crashing the process should
+-                // not make a bad situation worse.
+-                Ok(stream) => match tx.send_timeout(stream, handoff_timeout) {
+-                    Err(channel::SendTimeoutError::Timeout(_)) => {
+-                        error!(log, "timed out waiting for an available worker");
+-                        break;
++                // if every worker is busy (slow lookups such as dns without a
++                // network), serve the connection on a thread of its own, so
++                // that it doesn't wait behind them.
++                Ok(stream) => match tx.try_send(stream) {
++                    Err(channel::TrySendError::Full(stream)) => {
++                        debug!(log, "no available worker, spawning a thread");
++                        let log = log.clone();
++                        std::thread::spawn(move || handle_stream(&log, &config, stream));
+                     }
+-                    Err(channel::SendTimeoutError::Disconnected(_)) => {
++                    Err(channel::TrySendError::Disconnected(_)) => {
+                         error!(log, "worker channel is disconnected");
+                         break;
+                     }
