@@ -5,6 +5,17 @@
   # keep-sorted end
   ...
 }: {
+  # let guests get dhcp and dns from libvirt's dnsmasq; not `trustedInterfaces`: guests would reach every service of the host
+  networking.firewall.interfaces.virbr0 = {
+    allowedTCPPorts = [53];
+    allowedUDPPorts = [
+      # keep-sorted start numeric=yes
+      53
+      67
+      # keep-sorted end
+    ];
+  };
+
   virtualisation = {
     libvirtd = {
       enable = true;
