@@ -50,6 +50,7 @@
     ../../common/features/system/reisub.nix
     ../../common/features/system/steamos-sysctls.nix
     ../../common/features/system/zswap.nix
+    ../../common/features/virtualisation/libvirtd.nix
     ../../common/features/virtualisation/podman.nix
     # keep-sorted end
 

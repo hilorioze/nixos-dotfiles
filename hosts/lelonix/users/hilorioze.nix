@@ -5,6 +5,7 @@
     # keep-sorted start
     "dialout"
     "gamemode"
+    "libvirtd"
     "networkmanager"
     "uinput" # required by deadlocked
     # keep-sorted end
