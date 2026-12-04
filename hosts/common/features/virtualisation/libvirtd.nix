@@ -83,6 +83,11 @@
     tmpfiles.rules = [
       "d /var/lib/libvirt/images 0711 root root -"
       "h /var/lib/libvirt/images - - - - +C" # keep copy-on-write from fragmenting vm images; libvirt sets it only when building a pool
+
+      "L+ /var/lib/libvirt/images/virtio-win.iso - - - - ${pkgs.virtio-win.src}" # drivers and guest agents for windows guests
+
+      "d /var/lib/libvirt/shares 2770 root libvirtd -"
+      "A+ /var/lib/libvirt/shares - - - - default:group:libvirtd:rwx" # virtiofsd writes the files of guests as root; keep them editable for the group
     ];
 
     user.services."vm-starting-notification@".serviceConfig = {
