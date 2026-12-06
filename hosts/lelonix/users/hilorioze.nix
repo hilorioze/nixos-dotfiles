@@ -7,6 +7,7 @@
     "gamemode"
     "libvirtd"
     "networkmanager"
+    "tss" # required by age-plugin-tpm
     "uinput" # required by deadlocked
     # keep-sorted end
   ];

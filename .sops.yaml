@@ -15,8 +15,8 @@ keys:
 
   - &age_home_keys
     # keep-sorted start
-    - &age_home_hilorioze_hilonix age14gmtvd4p9sx4djpvxqsj4gfn4xxqzdjz9tskxydrwtur8qzvr3psg2vaca
-    - &age_home_hilorioze_lelonix age1yn0zj0xzchhrayhzcmtsuaq6vkpe6dccgrsfee5y607gfk0gj3xqec8a46
+    - &age_home_hilorioze_hilonix age1tag1qvfdjy886u95v3c5hepdptl7jf77ne0y9ynys5he54qmy45pur9xqtnh8yq
+    - &age_home_hilorioze_lelonix age1tag1qgcjawdws4n642v5rfpklhd0g3acpe5chfmrdv6pvgdzdx08m7s2cm74uth
     # keep-sorted end
 
   - &pgp_admin_keys
