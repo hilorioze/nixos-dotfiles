@@ -11,6 +11,8 @@
     configuration = {
       auth_enabled = false;
 
+      server.http_listen_port = 3100; # the default, set for its clients to read
+
       common = {
         path_prefix = config.services.loki.dataDir;
 

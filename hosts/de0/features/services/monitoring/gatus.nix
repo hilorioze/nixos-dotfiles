@@ -394,7 +394,7 @@
               name = "loki";
               group = "observability";
 
-              url = "http://${de0Host}:3100/ready";
+              url = "http://${de0Host}:${toString de0Config.services.loki.configuration.server.http_listen_port}/ready";
 
               conditions = ["[STATUS] == 200"];
             }

@@ -343,7 +343,7 @@ in {
                 # keep-sorted end
               ];
 
-              dst = ["tag:de0:3100"];
+              dst = ["tag:de0:${toString outputs.nixosConfigurations.de0.config.services.loki.configuration.server.http_listen_port}"];
             }
 
             # traefik on the other hosts asks authentik's embedded outpost on de0 whether a request may pass
