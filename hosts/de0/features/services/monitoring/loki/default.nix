@@ -66,13 +66,9 @@
 
           replication_factor = 1;
 
-          ring = {
-            # bypass interface auto-detection; avoids occasional "no useable address found" errors
-            # (required by internal clustering logic, but completely irrelevant in our case)
-            instance_addr = "127.0.0.1";
+          instance_addr = "127.0.0.1"; # loki's components reach each other here instead of an interface address, which grpc doesn't listen on
 
-            kvstore.store = "inmemory";
-          };
+          ring.kvstore.store = "inmemory";
         };
 
         schema_config.configs = [
