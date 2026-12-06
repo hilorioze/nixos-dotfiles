@@ -37,6 +37,7 @@
     ../../common/features/security/rtkit.nix
     ../../common/features/security/tpm2.nix # required by ssh-tpm-agent and age-plugin-tpm
     ../../common/features/security/yubikey-touch-detector.nix
+    ../../common/features/services/monitoring/fluent-bit.nix
     ../../common/features/storage/kdiskmark.nix
     ../../common/features/storage/partition-manager.nix
     ../../common/features/storage/smartd.nix
