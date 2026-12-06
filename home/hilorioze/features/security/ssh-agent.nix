@@ -5,20 +5,7 @@
   pkgs,
   # keep-sorted end
   ...
-}: let
-  sshAskpass = pkgs.writeShellScript "ssh-askpass" ''
-    # suppress openssh's initial "confirm user presence" dialog while keeping its askpass process alive until the pin prompt
-    if [[ ''${SSH_ASKPASS_PROMPT-} == none ]]; then
-      exec ${lib.getExe' pkgs.coreutils "sleep"} infinity
-    fi
-
-    exec ${lib.getExe' pkgs.systemd "systemd-run"} \
-      --user \
-      --pipe \
-      --collect \
-      ${lib.getExe pkgs.kdePackages.ksshaskpass} "$@"
-  '';
-in {
+}: {
   sops.secrets."credentials/ssh/fido2/private-key" = {};
 
   programs.ssh = {
@@ -39,7 +26,20 @@ in {
   };
 
   systemd.user.services = {
-    ssh-agent.Service.Environment = [
+    ssh-agent.Service.Environment = let
+      sshAskpass = pkgs.writeShellScript "ssh-askpass" ''
+        # suppress openssh's initial "confirm user presence" dialog while keeping its askpass process alive until the pin prompt
+        if [[ ''${SSH_ASKPASS_PROMPT-} == none ]]; then
+          exec ${lib.getExe' pkgs.coreutils "sleep"} infinity
+        fi
+
+        exec ${lib.getExe' pkgs.systemd "systemd-run"} \
+          --user \
+          --pipe \
+          --collect \
+          ${lib.getExe pkgs.kdePackages.ksshaskpass} "$@"
+      '';
+    in [
       "SSH_ASKPASS=${sshAskpass}"
 
       "SSH_ASKPASS_REQUIRE=force" # force askpass past openssh's `$DISPLAY`/`$WAYLAND_DISPLAY` gate
