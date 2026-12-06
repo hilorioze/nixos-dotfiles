@@ -9,13 +9,16 @@
   sops.secrets."credentials/ssh/fido2/private-key" = {};
 
   programs.ssh = {
-    settings."Match user agent".IdentityAgent = "\${XDG_RUNTIME_DIR}/ssh-tpm-agent.sock"; # log in as `agent` with its tpm key in any session
+    settings = {
+      "*".IdentityFile = config.sops.secrets."credentials/ssh/fido2/private-key".path; # offer the fido2 key before ssh-tpm-agent's tpm key, which `deployer` accepts without a touch
+
+      "Match user agent".IdentityAgent = "\${XDG_RUNTIME_DIR}/ssh-tpm-agent.sock"; # log in as `agent` with its tpm key in any session
+    };
 
     # use direct fido2 signing in tty sessions so ssh can read the pin from the tty
     extraConfig = ''
       Match exec "test -z \"$DISPLAY$WAYLAND_DISPLAY\""
         IdentityAgent none
-        IdentityFile ${config.sops.secrets."credentials/ssh/fido2/private-key".path}
     '';
   };
 
