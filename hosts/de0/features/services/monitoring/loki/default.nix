@@ -1,60 +1,109 @@
 {
   # keep-sorted start
   config,
+  lib,
+  outputs,
   pkgs,
   # keep-sorted end
   ...
 }: {
-  services.loki = {
-    enable = true;
+  sops = let
+    hostNames = lib.mapAttrsToList (_: nixosConfig: nixosConfig.config.networking.hostName) (lib.filterAttrs (_: nixosConfig: nixosConfig.config.services.fluent-bit.enable) outputs.nixosConfigurations);
+  in {
+    secrets = lib.genAttrs (map (hostName: "services/loki/users/${hostName}/hashed-password") hostNames) (_: {}); # traefik hashes every push: bcrypt at the lowest cost (`htpasswd -nBC 4`), enough for random passwords
 
-    configuration = {
-      auth_enabled = false;
+    templates."services/traefik/loki.htpasswd" = {
+      content = lib.concatMapStringsSep "\n" (hostName: "${hostName}:${config.sops.placeholder."services/loki/users/${hostName}/hashed-password"}") hostNames;
 
-      server.http_listen_port = 3100; # the default, set for its clients to read
+      owner = config.users.users.traefik.name;
 
-      common = {
-        path_prefix = config.services.loki.dataDir;
+      restartUnits = ["traefik.service"]; # traefik reads the file only when it loads the middleware
+    };
+  };
 
-        replication_factor = 1;
+  services = {
+    traefik.dynamicConfigOptions.http = {
+      middlewares.loki-basic-auth.basicAuth.usersFile = config.sops.templates."services/traefik/loki.htpasswd".path;
 
-        ring = {
-          # bypass interface auto-detection; avoids occasional "no useable address found" errors
-          # (required by internal clustering logic, but completely irrelevant in our case)
-          instance_addr = "127.0.0.1";
+      routers = {
+        loki-push = {
+          entryPoints = ["https"];
+          rule = "Host(`loki.${config.networking.domain}`) && Path(`/loki/api/v1/push`)";
 
-          kvstore.store = "inmemory";
+          middlewares = ["loki-basic-auth"];
+
+          service = "loki";
+        };
+
+        # gatus checks readiness without a password
+        loki-ready = {
+          entryPoints = ["https"];
+          rule = "Host(`loki.${config.networking.domain}`) && Path(`/ready`)";
+
+          service = "loki";
         };
       };
 
-      schema_config.configs = [
-        {
-          from = "2026-04-01";
+      services.loki.loadBalancer.servers = [{url = "http://${config.services.loki.configuration.server.http_listen_address}:${toString config.services.loki.configuration.server.http_listen_port}";}];
+    };
 
-          store = "tsdb";
-          object_store = "filesystem";
-          schema = "v13";
+    loki = {
+      enable = true;
 
-          index = {
-            prefix = "index_";
-            period = "24h";
+      configuration = {
+        auth_enabled = false;
+
+        # loki checks no passwords; other hosts push through traefik
+        server = {
+          http_listen_address = "127.0.0.1";
+          http_listen_port = 3100; # the default, set for its clients to read
+
+          grpc_listen_address = "127.0.0.1";
+        };
+
+        common = {
+          path_prefix = config.services.loki.dataDir;
+
+          replication_factor = 1;
+
+          ring = {
+            # bypass interface auto-detection; avoids occasional "no useable address found" errors
+            # (required by internal clustering logic, but completely irrelevant in our case)
+            instance_addr = "127.0.0.1";
+
+            kvstore.store = "inmemory";
           };
-        }
-      ];
+        };
 
-      ruler = {
-        alertmanager_url = "http://localhost:${toString config.services.prometheus.alertmanager.port}"; # loki and alertmanager share this host; once they don't, use alertmanager's fqdn and open its port in the headscale acl
+        schema_config.configs = [
+          {
+            from = "2026-04-01";
 
-        storage = {
-          type = "local";
+            store = "tsdb";
+            object_store = "filesystem";
+            schema = "v13";
 
-          local.directory = pkgs.linkFarm "loki-rules" [
-            {
-              name = "fake/rules.yaml"; # `fake` is the tenant of a loki without auth
+            index = {
+              prefix = "index_";
+              period = "24h";
+            };
+          }
+        ];
 
-              path = ./rules.yaml;
-            }
-          ];
+        ruler = {
+          alertmanager_url = "http://localhost:${toString config.services.prometheus.alertmanager.port}"; # loki and alertmanager share this host; once they don't, use alertmanager's fqdn and open its port in the headscale acl
+
+          storage = {
+            type = "local";
+
+            local.directory = pkgs.linkFarm "loki-rules" [
+              {
+                name = "fake/rules.yaml"; # `fake` is the tenant of a loki without auth
+
+                path = ./rules.yaml;
+              }
+            ];
+          };
         };
       };
     };

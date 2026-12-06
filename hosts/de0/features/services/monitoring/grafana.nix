@@ -64,7 +64,7 @@
             type = "loki";
             uid = "loki";
 
-            url = "http://localhost:${toString config.services.loki.configuration.server.http_listen_port}";
+            url = "http://${config.services.loki.configuration.server.http_listen_address}:${toString config.services.loki.configuration.server.http_listen_port}";
           }
 
           {

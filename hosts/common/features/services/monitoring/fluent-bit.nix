@@ -1,14 +1,12 @@
-{
-  # keep-sorted start
-  config,
-  outputs,
-  # keep-sorted end
-  ...
-}: {
+{config, ...}: {
+  sops.secrets."credentials/loki/password".restartUnits = ["fluent-bit.service"];
+
   services.fluent-bit = {
     enable = true;
 
     settings = {
+      env.LOKI_PASSWORD = "file:///run/credentials/fluent-bit.service/loki-password"; # not `${CREDENTIALS_DIRECTORY}`: fluent-bit doesn't expand variables in `env`
+
       service = {
         "storage.path" = "\${STATE_DIRECTORY}/buffer";
 
@@ -37,8 +35,13 @@
 
             match = "*";
 
-            host = outputs.nixosConfigurations.de0.config.networking.fqdn;
-            port = outputs.nixosConfigurations.de0.config.services.loki.configuration.server.http_listen_port;
+            host = "loki.${config.networking.domain}";
+            port = 443;
+
+            tls = "on";
+
+            http_user = config.networking.hostName;
+            http_passwd = "\${LOKI_PASSWORD}";
 
             labels = "job=fluent-bit,host=${config.networking.hostName}";
             label_keys = "$SYSTEMD_UNIT,$SYSLOG_IDENTIFIER,$PRIORITY";
@@ -51,5 +54,9 @@
     };
   };
 
-  systemd.services.fluent-bit.serviceConfig.StateDirectory = "fluent-bit";
+  systemd.services.fluent-bit.serviceConfig = {
+    StateDirectory = "fluent-bit";
+
+    LoadCredential = ["loki-password:${config.sops.secrets."credentials/loki/password".path}"];
+  };
 }

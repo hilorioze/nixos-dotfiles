@@ -331,21 +331,6 @@ in {
               ];
             }
 
-            # fluent-bit on all monitored hosts pushes logs to loki on de0
-            {
-              action = "accept";
-
-              src = [
-                # keep-sorted start
-                "tag:cex-nixos"
-                "tag:fakesynology-nixos"
-                "tag:hel0"
-                # keep-sorted end
-              ];
-
-              dst = ["tag:de0:${toString outputs.nixosConfigurations.de0.config.services.loki.configuration.server.http_listen_port}"];
-            }
-
             # traefik on the other hosts asks authentik's embedded outpost on de0 whether a request may pass
             {
               action = "accept";
@@ -418,7 +403,7 @@ in {
               ];
             }
 
-            # everyone can reach niks3 on de0 over https
+            # everyone can reach the https services of de0
             {
               action = "accept";
 
