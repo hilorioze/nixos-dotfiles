@@ -20,8 +20,9 @@
 
       openssh.authorizedKeys.keys = [
         # keep-sorted start
+        "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBMc64ALZXbsXv9hW5E08eKsZ6U8EZ5SejvmK5Kzh4ibtFxlDpyoXGpRyQhW7h2mBCXRbOOA6LWyhho658OiOh+M= agent@hilonix"
+        "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNVKWA6NZtLuLHG6MW47MG6wnsgP4OMyKMJLxz86gshMnfGfRBNoLqdAV0jR0woMne+hwb3l1nhDvPUKX0oEYRg= agent@lelonix"
         "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIGuhtLQydHgRNOPGqel/FI2vQ9JtgHN9afnoi2dMnw3EAAAABHNzaDo= hilorioze@hilorioze.com" # required for deploys from local machines
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBoZ1gmNz36Q9r6L6kYlBeW20C/3RlFECa6zZv7bORr/ agent@hilorioze"
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIlG1hkJk8vgKjLRHmYF9vVtDF1H7Pz9WuhA/fEwn3Mz deployer@nixos-dotfiles"
         # keep-sorted end
       ];

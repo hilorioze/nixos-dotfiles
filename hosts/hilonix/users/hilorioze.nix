@@ -8,7 +8,7 @@
     "libvirtd"
     "networkmanager"
     "podman"
-    "tss" # required by age-plugin-tpm
+    "tss" # required by ssh-tpm-agent and age-plugin-tpm
     "uinput" # required by deadlocked
     "wireshark"
     # keep-sorted end

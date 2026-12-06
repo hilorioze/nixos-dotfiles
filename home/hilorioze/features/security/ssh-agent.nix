@@ -19,19 +19,10 @@
       ${lib.getExe pkgs.kdePackages.ksshaskpass} "$@"
   '';
 in {
-  sops.secrets = {
-    # keep-sorted start
-    "credentials/ssh/agent/private-key" = {};
-    "credentials/ssh/fido2/private-key" = {};
-    # keep-sorted end
-  };
+  sops.secrets."credentials/ssh/fido2/private-key" = {};
 
   programs.ssh = {
-    # log in as `agent` with its own key in any session, without the fido2 key
-    settings."Match user agent" = {
-      IdentityFile = config.sops.secrets."credentials/ssh/agent/private-key".path;
-      IdentityAgent = "none";
-    };
+    settings."Match user agent".IdentityAgent = "\${XDG_RUNTIME_DIR}/ssh-tpm-agent.sock"; # log in as `agent` with its tpm key in any session
 
     # use direct fido2 signing in tty sessions so ssh can read the pin from the tty
     extraConfig = ''
@@ -41,7 +32,11 @@ in {
     '';
   };
 
-  services.ssh-agent.enable = true;
+  services = {
+    ssh-agent.enable = true;
+
+    ssh-tpm-agent.enable = true;
+  };
 
   systemd.user.services = {
     ssh-agent.Service.Environment = [
@@ -77,12 +72,7 @@ in {
 
         Environment = "SSH_AUTH_SOCK=%t/${config.services.ssh-agent.socket}";
 
-        ExecStart = [
-          # keep-sorted start
-          "${lib.getExe' pkgs.openssh "ssh-add"} ${config.sops.secrets."credentials/ssh/agent/private-key".path}"
-          "${lib.getExe' pkgs.openssh "ssh-add"} ${config.sops.secrets."credentials/ssh/fido2/private-key".path}"
-          # keep-sorted end
-        ];
+        ExecStart = "${lib.getExe' pkgs.openssh "ssh-add"} ${config.sops.secrets."credentials/ssh/fido2/private-key".path}";
       };
     };
   };

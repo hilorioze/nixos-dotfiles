@@ -35,7 +35,7 @@
     ../../common/features/security/audit.nix
     ../../common/features/security/pcscd.nix
     ../../common/features/security/rtkit.nix
-    ../../common/features/security/tpm2.nix # required by age-plugin-tpm
+    ../../common/features/security/tpm2.nix # required by ssh-tpm-agent and age-plugin-tpm
     ../../common/features/security/yubikey-touch-detector.nix
     ../../common/features/storage/kdiskmark.nix
     ../../common/features/storage/partition-manager.nix
