@@ -8,32 +8,48 @@
   services.fluent-bit = {
     enable = true;
 
-    settings.pipeline = {
-      inputs = [
-        {
-          name = "systemd";
+    settings = {
+      service = {
+        "storage.path" = "\${STATE_DIRECTORY}/buffer";
 
-          tag = "systemd.*";
+        "scheduler.cap" = 60; # the default backoff grows to 33 min between retries; send buffered logs within a minute after an outage
+      };
 
-          read_from_tail = true;
+      pipeline = {
+        inputs = [
+          {
+            name = "systemd";
 
-          strip_underscores = true; # `_SYSTEMD_UNIT` -> `SYSTEMD_UNIT`
-        }
-      ];
+            tag = "systemd.*";
 
-      outputs = [
-        {
-          name = "loki";
+            db = "\${STATE_DIRECTORY}/journal.db"; # resume from the last entry read after a restart
+            read_from_tail = true; # only on the first start, before `db` holds a cursor
 
-          match = "*";
+            "storage.type" = "filesystem"; # buffer on disk while loki is unreachable
 
-          host = outputs.nixosConfigurations.de0.config.networking.fqdn;
-          port = outputs.nixosConfigurations.de0.config.services.loki.configuration.server.http_listen_port;
+            strip_underscores = true; # `_SYSTEMD_UNIT` -> `SYSTEMD_UNIT`
+          }
+        ];
 
-          labels = "job=fluent-bit,host=${config.networking.hostName}";
-          label_keys = "$SYSTEMD_UNIT,$SYSLOG_IDENTIFIER,$PRIORITY";
-        }
-      ];
+        outputs = [
+          {
+            name = "loki";
+
+            match = "*";
+
+            host = outputs.nixosConfigurations.de0.config.networking.fqdn;
+            port = outputs.nixosConfigurations.de0.config.services.loki.configuration.server.http_listen_port;
+
+            labels = "job=fluent-bit,host=${config.networking.hostName}";
+            label_keys = "$SYSTEMD_UNIT,$SYSLOG_IDENTIFIER,$PRIORITY";
+
+            retry_limit = "no_limits"; # the default drops a chunk after one failed retry
+            "storage.total_limit_size" = "1G"; # a long loki outage drops the oldest chunks instead of filling the disk
+          }
+        ];
+      };
     };
   };
+
+  systemd.services.fluent-bit.serviceConfig.StateDirectory = "fluent-bit";
 }
