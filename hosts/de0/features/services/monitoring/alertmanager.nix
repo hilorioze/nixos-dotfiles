@@ -40,20 +40,43 @@
           receiver = "telegram";
 
           group_by = ["alertname" "instance"];
+
+          routes = [
+            {
+              matchers = ["kind = event"];
+
+              receiver = "telegram-events";
+
+              group_by = ["..."]; # one message per event
+
+              group_wait = "0s";
+            }
+          ];
         };
 
-        receivers = [
+        receivers = let
+          telegram = {
+            bot_token_file = config.sops.secrets."services/alertmanager/telegram-bot-token".path;
+
+            chat_id = 5421773461;
+          };
+        in [
           {
             name = "telegram";
 
+            telegram_configs = [telegram];
+          }
+
+          {
+            name = "telegram-events";
+
             telegram_configs = [
-              {
-                bot_token_file = config.sops.secrets."services/alertmanager/telegram-bot-token".path;
+              (telegram
+                // {
+                  message = "{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}";
 
-                chat_id = 5421773461;
-
-                send_resolved = true;
-              }
+                  send_resolved = false; # an event has nothing to resolve
+                })
             ];
           }
         ];

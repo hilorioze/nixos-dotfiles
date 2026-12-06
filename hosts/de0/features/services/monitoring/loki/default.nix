@@ -1,4 +1,10 @@
-{config, ...}: {
+{
+  # keep-sorted start
+  config,
+  pkgs,
+  # keep-sorted end
+  ...
+}: {
   services.loki = {
     enable = true;
 
@@ -33,6 +39,22 @@
           };
         }
       ];
+
+      ruler = {
+        alertmanager_url = "http://localhost:${toString config.services.prometheus.alertmanager.port}"; # loki and alertmanager share this host; once they don't, use alertmanager's fqdn and open its port in the headscale acl
+
+        storage = {
+          type = "local";
+
+          local.directory = pkgs.linkFarm "loki-rules" [
+            {
+              name = "fake/rules.yaml"; # `fake` is the tenant of a loki without auth
+
+              path = ./rules.yaml;
+            }
+          ];
+        };
+      };
     };
   };
 }

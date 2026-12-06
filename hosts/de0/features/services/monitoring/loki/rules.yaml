@@ -1,0 +1,22 @@
+groups:
+  - name: sshd
+    rules:
+      - alert: ssh_login
+
+        expr: |
+          sum by (host, user, address, port, method, key) ( # `port` tells connections apart, so a repeated login pings again
+            count_over_time(
+              {SYSLOG_IDENTIFIER="sshd-session"}
+                | json message="MESSAGE" # fluent-bit sends the whole journal entry as json
+                | line_format "{{ .message }}"
+                |~ `^Accepted \S+ for ` # `regexp` passes the lines it doesn't match with empty labels
+                | regexp `^Accepted (?P<method>\S+) for (?P<user>\S+) from (?P<address>\S+) port (?P<port>\d+) ssh2(?:: (?P<key>.+))?$`
+                | user != "agent" # `agent` has only tpm keys, which never leave the desktops
+              [10m] # still catch a login whose line reaches loki late after an outage
+            )
+          )
+
+        labels:
+          kind: event
+        annotations:
+          summary: "SSH login as {{ $labels.user }}@{{ $labels.host }} from {{ $labels.address }} by {{ $labels.method }}{{ with $labels.key }} {{ . }}{{ end }}"
