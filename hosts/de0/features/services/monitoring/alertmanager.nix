@@ -26,7 +26,7 @@
       {
         static_configs = [
           {
-            targets = ["localhost:${toString config.services.prometheus.alertmanager.port}"];
+            targets = ["localhost:${toString config.services.prometheus.alertmanager.port}"]; # prometheus and alertmanager share this host; once they don't, use alertmanager's fqdn and open its port in the headscale acl
           }
         ];
       }
