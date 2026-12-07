@@ -97,6 +97,18 @@ in {
   };
 
   services = {
+    # dnsbls such as spamhaus refuse queries relayed by public resolvers, so rspamd resolves on its own from hel0's address
+    unbound = {
+      enable = true;
+
+      resolveLocalQueries = false; # the host keeps tailscale's resolver
+
+      settings.server = {
+        interface = ["127.0.0.1" "::1"];
+        port = 5335; # 53 on the loopback stays free for the host's resolvers
+      };
+    };
+
     dovecot2.settings = {
       auth_mechanisms = lib.mkForce ["xoauth2"];
 
@@ -162,6 +174,12 @@ in {
     };
 
     rspamd.locals = {
+      "options.inc".text = ''
+        dns {
+          nameserver = ["127.0.0.1:${toString config.services.unbound.settings.server.port}"];
+        }
+      '';
+
       "actions.conf".text = "reject = null;"; # file all spam into `Junk` instead of rejecting it
 
       # mark spam with the spamassassin header thunderbird trusts; it doesn't know rspamd's `X-Spam`
