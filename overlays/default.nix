@@ -68,6 +68,5 @@
   (import ./switch-to-configuration-user-units-after-wrappers)
   (import ./tailscale-multiple-wake-macs)
   (import ./traefik-skip-unused-cert-renewal)
-  (import ./xdg-desktop-portal-sandbox-tests-fix)
   # keep-sorted end
 ]
