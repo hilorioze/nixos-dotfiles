@@ -1,3 +1,3 @@
 {pkgs, ...}: {
-  home.packages = [pkgs.unstablePkgs.losslesscut];
+  home.packages = [pkgs.losslesscut];
 }
