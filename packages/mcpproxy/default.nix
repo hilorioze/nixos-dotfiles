@@ -8,11 +8,11 @@
 fetchzip (finalAttrs: {
   pname = "mcpproxy";
 
-  version = "0.76.0";
+  version = "0.77.0";
 
   url = "https://github.com/smart-mcp-proxy/mcpproxy-go/releases/download/v${finalAttrs.version}/mcpproxy-${finalAttrs.version}-linux-arm64.tar.gz";
 
-  hash = "sha256-D0gNO1cJXJSXLm3qBaXtKtavyrbgpq6hHM3PeDMMzjw=";
+  hash = "sha256-CTsmE6Ws+NQQREaJIPcdTLG3VMvH3kvdWbDvkq03O9U=";
 
   # the archive holds only the static binary
   stripRoot = false;
