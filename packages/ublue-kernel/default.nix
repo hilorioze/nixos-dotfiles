@@ -42,6 +42,7 @@ in
 
     outputs = [
       "out" # the first output is the default one
+
       "nvidia"
     ];
 
