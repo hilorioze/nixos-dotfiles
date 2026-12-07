@@ -1,8 +1,8 @@
 diff --git a/nix_update/update.py b/nix_update/update.py
-index ca4038c..741d2b5 100644
+index 467fd20..e41c110 100644
 --- a/nix_update/update.py
 +++ b/nix_update/update.py
-@@ -169,13 +169,6 @@ def run_update_script(package: Package, opts: Options) -> None:
+@@ -161,13 +161,6 @@ def run_update_script(package: Package, opts: Options) -> None:
  
      run(
          [

@@ -1,17 +1,17 @@
 diff --git a/nix_update/__init__.py b/nix_update/__init__.py
-index cf8770d..60d010b 100644
+index 098e91a..04c10f4 100644
 --- a/nix_update/__init__.py
 +++ b/nix_update/__init__.py
-@@ -10,6 +10,7 @@ from pathlib import Path
+@@ -11,6 +11,7 @@ from pathlib import Path
  from typing import NoReturn
  
  from . import utils
 +from .errors import SkipUpdateError
- from .eval import CargoLockInSource, Package, eval_attr
+ from .eval import CargoLockInSource, Package
  from .options import Options
  from .update import update
-@@ -472,7 +473,11 @@ def main(args: list[str] = sys.argv[1:]) -> None:
-     if options.commit or options.review:
+@@ -518,7 +519,11 @@ def main(args: list[str] = sys.argv[1:]) -> None:
+     if options.review or (options.commit and jj_dir is None):
          git_dir = validate_git_dir(options.import_path)
  
 -    package = update(options)
@@ -36,110 +36,21 @@ index 97b4503..013567d 100644
 +class SkipUpdateError(Exception):
 +    pass
 diff --git a/nix_update/eval.nix b/nix_update/eval.nix
-index 2b048c5..7261308 100644
+index 0940869..fc93705 100644
 --- a/nix_update/eval.nix
 +++ b/nix_update/eval.nix
-@@ -110,49 +110,52 @@ let
-     else
-       null;
+@@ -134,6 +134,9 @@ let
+     }
+   ) (pkg.patches or [ ]);
  in
--{
--  name = pkg.name;
--  pname = pkg.pname or (builtins.parseDrvName pkg.name).name;
--  old_version = pkg.version or (builtins.parseDrvName pkg.name).version;
--  inherit raw_version_position;
--  filename = position.file;
--  line = position.line;
--  urls = pkg.src.urls or null;
--  url = pkg.src.url or null;
--  rev = pkg.src.rev or null;
--  tag = pkg.src.tag or null;
--  hash = pkg.src.outputHash or null;
--  fod_subpackage = pkg.outputHash or null;
--  go_modules = pkg.goModules.outputHash or null;
--  go_modules_old = pkg.go-modules.outputHash or null;
--  cargo_deps = pkg.cargoDeps.outputHash or null;
--  cargo_vendor_deps = pkg.cargoDeps.vendorStaging.outputHash or null;
--  raw_cargo_lock =
--    if pkg ? cargoDeps.lockFile then
--      let
--        inherit (pkg.cargoDeps) lockFile;
--        res = builtins.tryEval (sanitizePosition {
--          file = toString lockFile;
--        });
--      in
--      if res.success then res.value.file else false
--    else
--      null;
--  composer_deps = pkg.composerVendor.outputHash or null;
--  composer_deps_old = pkg.composerRepository.outputHash or null;
--  custom_deps = customHashes;
--  npm_deps = pkg.npmDeps.outputHash or null;
--  pnpm_deps = pkg.pnpmDeps.outputHash or null;
--  yarn_deps = pkg.yarnOfflineCache.outputHash or null;
--  yarn_deps_old = pkg.offlineCache.outputHash or null;
--  maven_deps = pkg.fetchedMavenDeps.outputHash or null;
--  has_nuget_deps = pkg ? nugetDeps;
--  has_gradle_mitm_cache = pkg ? mitmCache;
--  mix_deps = pkg.mixFodDeps.outputHash or null;
--  zig_deps = pkg.zigDeps.outputHash or null;
--  tests = builtins.attrNames (pkg.passthru.tests or { });
--  inherit has_update_script;
--  src_homepage = pkg.src.meta.homepage or null;
--  changelog = pkg.meta.changelog or null;
--  maintainers = pkg.meta.maintainers or null;
--}
 +if pkg.passthru.skipUpdate or false then
 +  { skip_update = true; }
 +else
-+  {
-+    name = pkg.name;
-+    pname = pkg.pname or (builtins.parseDrvName pkg.name).name;
-+    old_version = pkg.version or (builtins.parseDrvName pkg.name).version;
-+    inherit raw_version_position;
-+    filename = position.file;
-+    line = position.line;
-+    urls = pkg.src.urls or null;
-+    url = pkg.src.url or null;
-+    rev = pkg.src.rev or null;
-+    tag = pkg.src.tag or null;
-+    hash = pkg.src.outputHash or null;
-+    fod_subpackage = pkg.outputHash or null;
-+    go_modules = pkg.goModules.outputHash or null;
-+    go_modules_old = pkg.go-modules.outputHash or null;
-+    cargo_deps = pkg.cargoDeps.outputHash or null;
-+    cargo_vendor_deps = pkg.cargoDeps.vendorStaging.outputHash or null;
-+    raw_cargo_lock =
-+      if pkg ? cargoDeps.lockFile then
-+        let
-+          inherit (pkg.cargoDeps) lockFile;
-+          res = builtins.tryEval (sanitizePosition {
-+            file = toString lockFile;
-+          });
-+        in
-+        if res.success then res.value.file else false
-+      else
-+        null;
-+    composer_deps = pkg.composerVendor.outputHash or null;
-+    composer_deps_old = pkg.composerRepository.outputHash or null;
-+    custom_deps = customHashes;
-+    npm_deps = pkg.npmDeps.outputHash or null;
-+    pnpm_deps = pkg.pnpmDeps.outputHash or null;
-+    yarn_deps = pkg.yarnOfflineCache.outputHash or null;
-+    yarn_deps_old = pkg.offlineCache.outputHash or null;
-+    maven_deps = pkg.fetchedMavenDeps.outputHash or null;
-+    has_nuget_deps = pkg ? nugetDeps;
-+    has_gradle_mitm_cache = pkg ? mitmCache;
-+    mix_deps = pkg.mixFodDeps.outputHash or null;
-+    zig_deps = pkg.zigDeps.outputHash or null;
-+    tests = builtins.attrNames (pkg.passthru.tests or { });
-+    inherit has_update_script;
-+    src_homepage = pkg.src.meta.homepage or null;
-+    changelog = pkg.meta.changelog or null;
-+    maintainers = pkg.meta.maintainers or null;
-+  }
+ {
+   name = pkg.name;
+   pname = pkg.pname or (builtins.parseDrvName pkg.name).name;
 diff --git a/nix_update/eval.py b/nix_update/eval.py
-index 737bf63..781de38 100644
+index de1ea85..220f606 100644
 --- a/nix_update/eval.py
 +++ b/nix_update/eval.py
 @@ -7,7 +7,7 @@ from pathlib import Path
@@ -151,7 +62,7 @@ index 737bf63..781de38 100644
  from .utils import run
  from .version.version import Version, VersionPreference
  
-@@ -152,6 +152,9 @@ def eval_attr(opts: Options) -> Package:
+@@ -168,6 +168,9 @@ def eval_attr(opts: Options) -> Package:
  
      res = run(cmd)
      out = json.loads(res.stdout)
@@ -162,10 +73,10 @@ index 737bf63..781de38 100644
          out["filename"] = opts.override_filename
      if opts.url is not None:
 diff --git a/nix_update/update.py b/nix_update/update.py
-index da065c3..a42fa30 100644
+index 467fd20..7c4d3ae 100644
 --- a/nix_update/update.py
 +++ b/nix_update/update.py
-@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
+@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
  
  from .dependency_hashes import update_dependency_hashes, update_src_hash
  from .diff_urls import generate_diff_url
@@ -173,14 +84,14 @@ index da065c3..a42fa30 100644
 +from .errors import SkipUpdateError, UpdateError
  from .eval import Package, eval_attr
  from .git import old_version_from_git
- from .utils import info, run
-@@ -229,7 +229,10 @@ def update(opts: Options) -> Package:
+ from .nix_ast import replace_in_strings
+@@ -237,7 +237,10 @@ def update(opts: Options, *, parent_src_hash: str | None = None) -> Package:
              subpackage_opts.subpackages = None
              # Do not update the version number since that's already been done
              subpackage_opts.version_preference = VersionPreference.SKIP
--            update(subpackage_opts)
+-            update(subpackage_opts, parent_src_hash=src_hash)
 +            try:
-+                update(subpackage_opts)
++                update(subpackage_opts, parent_src_hash=src_hash)
 +            except SkipUpdateError as e:
 +                info(str(e))
  

@@ -1,7 +1,9 @@
 _final: prev: {
-  nix-update = prev.nix-update.overrideAttrs (previousAttrs: {
-    patches =
-      (previousAttrs.patches or [])
-      ++ [./skip-package-environment.patch];
+  unstablePkgs = prev.unstablePkgs.extend (_unstableFinal: unstablePrev: {
+    nix-update = unstablePrev.nix-update.overrideAttrs (previousAttrs: {
+      patches =
+        (previousAttrs.patches or [])
+        ++ [./skip-package-environment.patch];
+    });
   });
 }
