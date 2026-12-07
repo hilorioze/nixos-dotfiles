@@ -3,8 +3,8 @@
   pkgs,
   ...
 }: let
-  ledStripControl = pkgs.unstablePkgs.writers.writePython3 "led-strip-control" {
-    libraries = [pkgs.unstablePkgs.python3Packages.bleak]; # bleak before 3.0.0 closes the bus when the strip drops the connection, failing the disconnect with `EOFError`
+  ledStripControl = pkgs.writers.writePython3 "led-strip-control" {
+    libraries = [pkgs.python3Packages.bleak];
 
     doCheck = false; # treefmt lints the script with ruff
   } (builtins.readFile ./led-strip-control.py);
