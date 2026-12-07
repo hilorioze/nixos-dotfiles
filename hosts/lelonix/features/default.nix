@@ -44,7 +44,6 @@
     ../../common/features/storage/ventoy.nix
     ../../common/features/system/boot/secure-boot.nix
     ../../common/features/system/boot/systemd-boot.nix
-    ../../common/features/system/boot/systemd-initrd.nix # required for tpm access in initrd
     ../../common/features/system/boot/ublue-kernel.nix
     ../../common/features/system/locale/i18n.nix
     ../../common/features/system/nix-ld.nix # the service of easy anti-cheat is an unpatched binary that updates itself
