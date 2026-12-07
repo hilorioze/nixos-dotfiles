@@ -821,6 +821,26 @@
         "type": "github"
       }
     },
+    "niks3": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796279540,
+        "narHash": "sha256-YEbsjR1g5ooKAdVQQ2dukpUlXiwVpnuOk09iRzJeb1k=",
+        "owner": "Mic92",
+        "repo": "niks3",
+        "rev": "726e36234cbbf11822424c60c26627bf0a3fd2c2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mic92",
+        "repo": "niks3",
+        "type": "github"
+      }
+    },
     "nix-filter": {
       "locked": {
         "lastModified": 1791915028,
@@ -1461,6 +1481,7 @@
         "home-manager": "home-manager_2",
         "import-tree": "import-tree",
         "mud": "mud",
+        "niks3": "niks3",
         "nix-flatpak": "nix-flatpak",
         "nix-gaming": "nix-gaming",
         "nix-index-database": "nix-index-database",

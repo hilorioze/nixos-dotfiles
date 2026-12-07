@@ -8,7 +8,7 @@
   ...
 }: {
   # nixpkgs packages niks3 without its nixos module
-  imports = ["${inputs.nixpkgs-unstable.legacyPackages.aarch64-linux.niks3.src}/nix/nixosModules/niks3.nix"];
+  imports = [inputs.niks3.nixosModules.niks3];
 
   sops = {
     secrets = let

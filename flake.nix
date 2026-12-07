@@ -90,6 +90,12 @@
 
     mud.url = "github:hilorioze/mud"; # keep their inputs for binary cache
 
+    niks3 = {
+      url = "github:Mic92/niks3";
+
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     nix-flatpak.url = "github:gmodena/nix-flatpak";
 
     nix-gaming = {
