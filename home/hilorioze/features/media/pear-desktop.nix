@@ -20,7 +20,6 @@
 
         plugins = {
           # keep-sorted start
-          album-color-theme.enabled = true;
           bypass-age-restrictions.enabled = true;
           quality-changer.enabled = true;
           sponsorblock.enabled = true;
@@ -33,7 +32,10 @@
             mode = "video";
           };
 
+          # keep-sorted start
+          album-color-theme.enabled = false;
           ambient-mode.enabled = false; # the default, kept as a guard: the app lags badly after staying open for days because its leaked frame sync timers pile up and keep redrawing video frames until a restart
+          # keep-sorted end
         };
       });
     in
