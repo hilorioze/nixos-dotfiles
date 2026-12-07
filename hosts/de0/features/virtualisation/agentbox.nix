@@ -44,6 +44,19 @@
 
           iifname "agentbox" oifname != "${config.networking.nat.externalInterface}" ct state != { established, related } drop
         }
+
+        # fixed-output builds share de0's network, and agentboxes start them through de0's nix daemon; keep them off de0's own addresses and the private networks too, all but the tailnet's dns, which de0 resolves through
+        chain output {
+          type filter hook output priority filter; policy accept;
+
+          meta skgid ${toString config.ids.gids.nixbld} ip daddr 100.100.100.100 th dport 53 accept
+          meta skgid ${toString config.ids.gids.nixbld} ip6 daddr fd7a:115c:a1e0::53 th dport 53 accept
+
+          meta skgid ${toString config.ids.gids.nixbld} fib daddr type local drop
+
+          meta skgid ${toString config.ids.gids.nixbld} ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } drop
+          meta skgid ${toString config.ids.gids.nixbld} ip6 daddr { fc00::/7, fe80::/10 } drop
+        }
       '';
     };
   };
@@ -67,7 +80,7 @@
 
         sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIuf9c4YZ3ymWuEyT3FLGi2x/s2D3pdwfGvxHvzxgvoR";
 
-        flake = "github:hilorioze/agentbox-alex#agentbox-alex";
+        flake = "github:hilorioze/agentbox-alex";
       };
 
       hilorioze = {
@@ -77,7 +90,7 @@
 
         sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIETRRMTdO+dBh6RG00O60lVd/z36yBAbWB82ppxgyo6O";
 
-        flake = "github:hilorioze/agentbox-hilorioze#agentbox-hilorioze";
+        flake = "github:hilorioze/agentbox-hilorioze";
       };
 
       shared = {
@@ -87,7 +100,7 @@
 
         sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEw8SKk/R3BtflYV1p0iB4BtX5V0wg2BzbKv4TRHQpYl";
 
-        flake = "github:hilorioze/agentbox-shared#agentbox-shared";
+        flake = "github:hilorioze/agentbox-shared";
       };
 
       zikkk = {
@@ -97,10 +110,22 @@
 
         sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAsCUk89FxVkMhz695oX5FgXwpQ92g9M6QahTanphJeS";
 
-        flake = "github:hilorioze/agentbox-zikkk#agentbox-zikkk";
+        flake = "github:hilorioze/agentbox-zikkk";
       };
       # keep-sorted end
     };
+  };
+
+  # the substituters of the agentboxes' `nixConfig`, which de0's daemon refuses an untrusted user unless it trusts them itself
+  nix.settings = {
+    trusted-substituters = [
+      # keep-sorted start
+      "https://cache.thalheim.io?priority=42"
+      "https://nix-community.cachix.org?priority=41"
+      # keep-sorted end
+    ];
+
+    extra-trusted-public-keys = ["cache.thalheim.io-1:R7msbosLEZKrxk/lKxf9BTjOOH7Ax3H0Qj0/6wiHOgc="]; # nix-community's is de0's own
   };
 
   systemd = {
@@ -153,6 +178,23 @@
       };
     };
 
+    tmpfiles.settings.agentbox =
+      lib.concatMapAttrs (name: _machine: {
+        # keep-sorted start
+        "/nix/var/nix/gcroots/agentbox/${name}".d = {};
+        "/nix/var/nix/gcroots/per-container/agentbox-${name}".d = {};
+        "/nix/var/nix/profiles/per-container/agentbox-${name}".d = {};
+        # keep-sorted end
+      })
+      config.virtualisation.agentbox.machines;
+
+    # rerun on every root nix adds or garbage collection drops
+    paths.agentbox-gcroots = {
+      wantedBy = ["paths.target"];
+
+      pathConfig.PathChanged = "/nix/var/nix/gcroots/auto";
+    };
+
     nspawn =
       lib.mapAttrs' (name: _machine:
         lib.nameValuePair "agentbox-${name}" {
@@ -163,7 +205,21 @@
               PrivateUsers = "pick"; # map the agentbox's root to an unprivileged range of host ids
             };
 
-            Files.PrivateUsersOwnership = "auto";
+            Files = {
+              PrivateUsersOwnership = "auto";
+
+              # every agentbox shares de0's store: reads it, and writes through de0's daemon as an untrusted user; nix picks the daemon on its own while it can't write the state
+              BindReadOnly = map (path: "${path}:${path}:idmap") [
+                "/nix/store"
+                "/nix/var/nix"
+              ];
+
+              # its generations and roots, where de0's garbage collection finds them
+              Bind = map (directory: "/nix/var/nix/${directory}/per-container/agentbox-${name}:/nix/var/nix/${directory}:idmap") [
+                "gcroots"
+                "profiles"
+              ];
+            };
 
             Network.Bridge = "agentbox";
           };
@@ -171,7 +227,33 @@
       config.virtualisation.agentbox.machines;
 
     services =
-      lib.mapAttrs' (name: machine:
+      {
+        agentbox-gcroots = {
+          description = "Keep the indirect garbage collector roots of the agentboxes";
+
+          path = [pkgs.findutils];
+
+          serviceConfig.Type = "oneshot";
+
+          unitConfig.StartLimitIntervalSec = 0; # a booting agentbox adds a burst of roots, each a trigger
+
+          # nix records an indirect root, such as a `result` link or a profile in a home, by the path the agentbox sees, which de0's garbage collection resolves against its own root and then deletes as stale; keep each through the same path inside the agentbox's root
+          script = ''
+            for root in /nix/var/nix/gcroots/auto/*; do
+              target=$(readlink $root)
+
+              for name in ${toString (lib.attrNames config.virtualisation.agentbox.machines)}; do
+                if [[ -L "/var/lib/machines/agentbox-$name$target" ]]; then
+                  ln --symbolic --force --no-dereference "/var/lib/machines/agentbox-$name$target" /nix/var/nix/gcroots/agentbox/$name/''${root##*/}
+                fi
+              done
+            done
+
+            find /nix/var/nix/gcroots/agentbox -xtype l -delete # the roots the agentboxes removed
+          '';
+        };
+      }
+      // lib.mapAttrs' (name: machine:
         lib.nameValuePair "agentbox-${name}-bootstrap" {
           description = "Install the first system of the ${name} agentbox";
 
@@ -180,21 +262,18 @@
           after = ["network-online.target"];
           wants = ["network-online.target"];
 
-          unitConfig.ConditionPathIsSymbolicLink = "!/var/lib/machines/agentbox-${name}/nix/var/nix/profiles/system"; # a link into the agentbox's own store, which dangles on the host; from then on the agentbox manages its own generations, which no host deploy or reboot replaces
+          unitConfig.ConditionPathIsSymbolicLink = "!/nix/var/nix/profiles/per-container/agentbox-${name}/system"; # from then on the agentbox manages its own generations, which no host deploy or reboot replaces
 
           restartIfChanged = false; # a deploy during the install would start it over
 
           path = [
             # keep-sorted start
             config.nix.package
-            pkgs.nixos-install
             pkgs.util-linux
             # keep-sorted end
           ];
 
           environment = {
-            NIX_CONFIG = "store = /run/agentbox-bootstrap"; # `nixos-install` resolves the flake without `--store`, which would put the private source into the host's world-readable store
-
             NIX_USER_CONF_FILES = "%d/nix.conf";
 
             HOME = "/tmp"; # nix caches the fetched source under `~`, which the private tmp throws away
@@ -206,7 +285,6 @@
             PrivateTmp = true;
 
             StateDirectory = "machines/agentbox-${name}";
-            BindPaths = ["%S/machines/agentbox-${name}:/run/agentbox-bootstrap"]; # `nixos-install` wants every parent of its root world-readable, while `/var/lib/machines` keeps the agentboxes' files, owned by host ids, from the host's users
 
             LoadCredential = ["nix.conf:${config.sops.templates."services/agentbox/nix.conf".path}"];
           };
@@ -214,7 +292,12 @@
           script = ''
             # one install at a time: several at once exhaust de0's memory and cpu
             flock /run/lock/agentbox-bootstrap \
-              nixos-install --root /run/agentbox-bootstrap --flake ${machine.flake} --no-root-passwd --no-channel-copy
+              nix build --no-link --profile /nix/var/nix/profiles/per-container/agentbox-${name}/system ${machine.flake}#nixosConfigurations.agentbox-${name}.config.system.build.toplevel
+
+            # nspawn boots a root with an os release, a `/usr` and an init, and the first activation replaces the init with its own
+            mkdir --parents $STATE_DIRECTORY/etc $STATE_DIRECTORY/sbin $STATE_DIRECTORY/usr
+            touch $STATE_DIRECTORY/etc/os-release
+            ln --symbolic --force /nix/var/nix/profiles/system/init $STATE_DIRECTORY/sbin/init
 
             systemctl start --no-block systemd-nspawn@agentbox-${name}.service
           '';
@@ -226,7 +309,7 @@
 
           wantedBy = ["machines.target"];
 
-          unitConfig.ConditionPathIsSymbolicLink = "/var/lib/machines/agentbox-${name}/nix/var/nix/profiles/system"; # until then its bootstrap installs the system and starts it
+          unitConfig.ConditionPathIsSymbolicLink = "/nix/var/nix/profiles/per-container/agentbox-${name}/system"; # until then its bootstrap installs the system and starts it
 
           serviceConfig = {
             Slice = "machine-agentbox.slice";
