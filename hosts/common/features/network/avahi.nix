@@ -2,16 +2,16 @@
   services.avahi = {
     enable = true;
 
-    nssmdns4 = config.services.avahi.ipv4;
+    nssmdns4 = config.services.avahi.settings.server.use-ipv4;
     # leave `nssmdns6` disabled: glibc probes ipv6 first, and mdns returns NOTFOUND for ipv4-only `.local` names before the ipv4 fallback runs
-    # nssmdns6 = config.services.avahi.ipv6;
+    # nssmdns6 = config.services.avahi.settings.server.use-ipv6;
 
-    publish = {
-      enable = true;
+    settings.publish = {
+      disable-publishing = false;
 
-      addresses = true;
-      workstation = true;
-      domain = true;
+      publish-addresses = true;
+      publish-workstation = true;
+      publish-domain = true;
     };
   };
 
