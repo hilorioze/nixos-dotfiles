@@ -69,12 +69,12 @@ in {
 
       enableMcpIntegration = true;
 
-      plugins = [
-        # keep-sorted start by_regex=inputs\.([\w-]+)
-        inputs.claude-code-wakatime
-        "${inputs.claude-plugins-official}/plugins/frontend-design"
+      plugins = {
+        # keep-sorted start by_regex=([\w-]+)(?:\s=|;)
+        inherit (inputs) claude-code-wakatime;
+        frontend-design = "${inputs.claude-plugins-official}/plugins/frontend-design";
         # keep-sorted end
-      ];
+      };
 
       lspServers = {
         # keep-sorted start block=yes newline_separated=yes
