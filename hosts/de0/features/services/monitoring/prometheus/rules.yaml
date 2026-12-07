@@ -47,15 +47,16 @@ groups:
   - name: node
     rules:
       # keep-sorted start block=yes newline_separated=yes
+      # one alert per device; nixos bind-mounts `/nix/store` from the root filesystem, and every mount of a device reports the same space
       - alert: disk_space_low
 
-        expr: (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes) * 100 > 85
+        expr: max by (instance, device) ((1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes) * 100) > 85
         for: 10m
 
         labels:
           severity: critical
         annotations:
-          summary: "Low disk space on {{ $labels.instance }}"
+          summary: "Low disk space on {{ $labels.instance }}: {{ $labels.device }} is {{ $value | printf \"%.0f\" }}% full"
 
       - alert: high_cpu_usage
 
