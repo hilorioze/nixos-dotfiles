@@ -156,15 +156,17 @@
     nspawn =
       lib.mapAttrs' (name: _machine:
         lib.nameValuePair "agentbox-${name}" {
-          execConfig = {
-            Boot = true;
+          settings = {
+            Exec = {
+              Boot = true;
 
-            PrivateUsers = "pick"; # map the agentbox's root to an unprivileged range of host ids
+              PrivateUsers = "pick"; # map the agentbox's root to an unprivileged range of host ids
+            };
+
+            Files.PrivateUsersOwnership = "auto";
+
+            Network.Bridge = "agentbox";
           };
-
-          filesConfig.PrivateUsersOwnership = "auto";
-
-          networkConfig.Bridge = "agentbox";
         })
       config.virtualisation.agentbox.machines;
 
