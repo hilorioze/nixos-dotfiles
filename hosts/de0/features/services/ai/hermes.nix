@@ -258,7 +258,7 @@
           ExecStop = "-${package.hermesVenv}/bin/python3 -m gateway.systemd_stop_mark"; # without the mark hermes takes systemd's sigterm for an unexpected kill and exits 1
 
           Restart = "on-failure";
-          RestartSec = 10;
+          RestartSec = 0; # start a drained hermes at once; `switch-to-configuration` fails the deploy while a unit waits in auto-restart after a nonzero exit such as 75
 
           # hermes exits 75 to be started again after it drains itself, and 78 on a fatal config error such as a bot token another gateway holds, which a restart won't fix
           SuccessExitStatus = 75;
