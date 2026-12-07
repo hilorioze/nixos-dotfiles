@@ -180,10 +180,16 @@
       perSystem = {pkgs, ...}: let
         pkgs' = pkgs.extend inputs.self.overlays.default;
       in {
-        apps = {
+        apps = let
+          mkApp = package: {
+            program = lib.getExe package;
+
+            meta.description = package.meta.description;
+          };
+        in {
           # keep-sorted start
-          devenv.program = lib.getExe pkgs'.devenv; # expose the overlaid devenv package to `.github/workflows/{build-devenv,update-devenv-lock}.yaml`
-          nix-update.program = lib.getExe pkgs'.nix-update; # expose the locally patched nix-update package to `.github/workflows/update-packages.yaml`
+          devenv = mkApp pkgs'.devenv; # expose the overlaid devenv package to `.github/workflows/{build-devenv,update-devenv-lock}.yaml`
+          nix-update = mkApp pkgs'.nix-update; # expose the locally patched nix-update package to `.github/workflows/update-packages.yaml`
           # keep-sorted end
         };
 
