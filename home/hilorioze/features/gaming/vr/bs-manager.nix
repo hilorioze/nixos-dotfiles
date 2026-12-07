@@ -15,7 +15,7 @@
   };
 in {
   home = {
-    packages = [pkgs.unstablePkgs.bs-manager];
+    packages = [pkgs.bs-manager];
 
     activation.writeBsManagerConfig = lib.hm.dag.entryAfter ["writeBoundary"] ''
       config_file=${lib.escapeShellArg bsManagerConfigPath}
