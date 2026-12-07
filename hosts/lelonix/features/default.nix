@@ -30,6 +30,7 @@
     ../../common/features/network/wake-on-demand
     ../../common/features/network/wol.nix
     ../../common/features/nix/home-manager.nix
+    ../../common/features/nix/idle-builds.nix
     ../../common/features/nix/nix-monitored.nix
     ../../common/features/nix/nix.nix
     ../../common/features/security/audit.nix
