@@ -23,11 +23,6 @@
   services.resolved.enable = false; # networkd turns it on, yet the host keeps resolving through openresolv and tailscale
 
   networking = {
-    dhcpcd.denyInterfaces = [
-      "agentbox"
-      "vb-*" # bridge ports: nspawn's host side of each agentbox's veth
-    ];
-
     nat = {
       enable = true;
 
