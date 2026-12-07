@@ -59,7 +59,7 @@ in {
   };
 
   virtualisation.oci-containers.containers.lampac = {
-    image = "ghcr.io/lampac-nextgen/lampac:v1.91.1@sha256:302f48b23f2e558d86807d717a027771259ba765b11a9b235d145fbff62ab484";
+    image = "ghcr.io/lampac-nextgen/lampac:v1.92.0@sha256:0ccd2f9f514f04b3376a39f9dd89ab5d0c6badab797cf3e289d6d0fcb0416454";
 
     labels = {
       "traefik.enable" = "true";
