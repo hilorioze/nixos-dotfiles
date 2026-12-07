@@ -77,7 +77,7 @@ in {
 
     forwards."@${domain}" = "hilorioze@${domain}"; # catch-all for non-existing mailboxes
 
-    enableManageSieve = true;
+    listeners.manageSieve.enable = true;
 
     hierarchySeparator = "/";
 
