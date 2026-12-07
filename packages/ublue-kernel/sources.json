@@ -1,15 +1,15 @@
 {
   "kernel": {
-    "version": "7.3.6-ogc3.1.fc45.x86_64",
-    "layerDigest": "c0c8b17227dbe3b7d15ec821b2ab07e276fc34c16b5e3e8682ff82c0b8789497"
+    "version": "7.3.6-ogc4.1.fc45.x86_64",
+    "layerDigest": "f5c6ea04fd709372cefcc107fddd36ff4ab6dfd62a0ff96a19f8770ab0d07eaa"
   },
   "nvidiaModules": {
-    "layerDigest": "557df1376da2dd4fa91374e06cdd5ad863c183e9b826686fcbf0771ff7e9f10c"
+    "layerDigest": "c462a592051f852898a6be9613a9bd82acacd8cf76d3b6a40f9c22d35879e8b8"
   },
   "nvidia": {
-    "version": "620.73.04",
-    "hash": "sha256-tfLi1dqENbMlOTBAFbib9+si/grsjNaQW3puip+bjxs=",
-    "openHash": "sha256-+GPU2bXC/QWZTt0eH3dTvI0bMAta1GCdU2WFI4E4LWE=",
-    "settingsHash": "sha256-Wrv0F7Eo9X/0Xv5DclI9aIe3FcRtbu9okQJuWBjL8es="
+    "version": "620.85.02",
+    "hash": "sha256-fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ=",
+    "openHash": "sha256-pMAfJikevW482raBJdRBfqMwP9tJemA2znTVJRumPCo=",
+    "settingsHash": "sha256-FNI2CPrH4Bwde4lHH4jiR8veuZLkz9mzJqnYfRRkMws="
   }
 }
