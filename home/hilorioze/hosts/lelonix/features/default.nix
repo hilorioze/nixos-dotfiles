@@ -57,7 +57,7 @@
     ../../../features/development/wakatime.nix
     ../../../features/files/ark.nix
     ../../../features/files/dolphin.nix
-    ../../../features/files/ktorrent.nix
+    ../../../features/files/qbittorrent.nix
     ../../../features/files/syncthing/syncthing.nix
     ../../../features/files/syncthing/tray.nix
     ../../../features/gaming/chiaki-ng.nix
