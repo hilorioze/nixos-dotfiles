@@ -1,4 +1,11 @@
-{config, ...}: {
+{
+  # keep-sorted start
+  config,
+  lib,
+  pkgs,
+  # keep-sorted end
+  ...
+}: {
   sops = {
     secrets."credentials/cloudflare/zones/hilorioze.com/api-token" = {};
 
@@ -24,5 +31,43 @@
       ipv4 = "local";
       ipv6 = "none";
     };
+
+    updateCron = "@once"; # whatever holds the host's address restarts it on every change
+  };
+
+  # each host runs only one of these, so only its hook fires
+  networking = let
+    restartUpdate = "${lib.getExe' config.systemd.package "systemctl"} restart --no-block cloudflare-ddns.service";
+  in {
+    networkmanager.dispatcherScripts = [
+      {
+        source = pkgs.writeShellScript "nm-cloudflare-ddns.sh" ''
+          case $NM_DISPATCHER_ACTION in
+            up|dhcp4-change)
+              ${restartUpdate}
+              ;;
+          esac
+        '';
+      }
+    ];
+
+    dhcpcd.runHook = ''
+      if [ -n "$new_ip_address" ] && [ "$new_ip_address" != "$old_ip_address" ]; then
+        ${restartUpdate}
+      fi
+    '';
+  };
+
+  # dhcpcd runs its hooks as its own unprivileged user, named so by the nixpkgs module
+  security.polkit = {
+    enable = true;
+
+    extraConfig = ''
+      polkit.addRule(function (action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("unit") == "cloudflare-ddns.service" && action.lookup("verb") == "restart" && subject.user == "dhcpcd") {
+          return polkit.Result.YES;
+        }
+      });
+    '';
   };
 }
