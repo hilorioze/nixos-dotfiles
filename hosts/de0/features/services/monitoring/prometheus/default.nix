@@ -69,7 +69,7 @@
 
         static_configs = [
           {
-            targets = ["${outputs.nixosConfigurations.de0.config.networking.fqdn}:9882"];
+            targets = ["${outputs.nixosConfigurations.de0.config.networking.fqdn}:${toString outputs.nixosConfigurations.de0.config.services.prometheus.exporters.podman.port}"];
           }
         ];
       }

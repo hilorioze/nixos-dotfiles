@@ -494,7 +494,7 @@
               name = "podman-exporter-de0";
               group = "telemetry";
 
-              url = "http://${de0Host}:9882/";
+              url = "http://${de0Host}:${toString de0Config.services.prometheus.exporters.podman.port}/";
 
               conditions = ["[STATUS] == 200"];
             }

@@ -31,7 +31,6 @@ in
     openskp = pkgs.python3Packages.callPackage ./openskp {};
     patchright-core = pkgs.callPackage ./patchright-core {};
     playwright-mcp-with-extension-token = pkgs.callPackage ./playwright-mcp-with-extension-token {};
-    prometheus-podman-exporter = pkgs.callPackage ./prometheus-podman-exporter {};
     quickshare = pkgs.callPackage ./quickshare {};
     steam-broker = pkgs.callPackage ./steam-broker {};
     tapo-recordings = pkgs.callPackage ./tapo-recordings {};
