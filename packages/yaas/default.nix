@@ -130,8 +130,6 @@ in
         };
     };
 
-    strictDeps = true;
-
     nativeBuildInputs = [
       # keep-sorted start
       copyDesktopItems
@@ -161,12 +159,17 @@ in
       })
     ];
 
-    extraWrapProgramArgs = "--prefix PATH : ${lib.makeBinPath [
-      # keep-sorted start
-      android-tools
-      p7zip
-      # keep-sorted end
-    ]}";
+    extraWrapProgramArgs = [
+      "--prefix"
+      "PATH"
+      ":"
+      (lib.makeBinPath [
+        # keep-sorted start
+        android-tools
+        p7zip
+        # keep-sorted end
+      ])
+    ];
 
     passthru = {
       # expose the nested rust dependencies so nix-update can refresh `cargoHash`
