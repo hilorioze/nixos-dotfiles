@@ -10,12 +10,12 @@
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "blender-openskp";
 
-  version = "0.4.0";
+  version = "0.8.0";
 
   src = fetchurl {
     url = "https://github.com/iamahsanmehmood/blender-openskp/releases/download/v${finalAttrs.version}/blender-openskp-v${finalAttrs.version}.zip";
 
-    hash = "sha256-MBcrihmB7C1bdA+ME0Xr7+BKOzSJU30n6GxFvzrIzeY=";
+    hash = "sha256-dPcVgYdgX7Ov6+wfO++I/XKMCQ/AAxt2P8DNSEtinJY=";
   };
 
   dontUnpack = true;

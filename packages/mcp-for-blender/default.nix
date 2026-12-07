@@ -15,13 +15,13 @@ in
   buildPythonPackage (finalAttrs: {
     pname = "mcp-for-blender";
 
-    version = "2.4.1";
+    version = "2.5.0";
 
     src = fetchPypi {
       pname = pypiName;
 
       inherit (finalAttrs) version;
-      hash = "sha256-O1kSDDi99xFP0hXjmV3uKo80l0px5J7aXCcnzYeeomU=";
+      hash = "sha256-kgox07c0zTO/5hwsaaG55gjnciCZr3hArUxtPeJd11c=";
 
       format = "wheel";
 
