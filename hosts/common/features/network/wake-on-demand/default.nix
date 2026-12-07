@@ -74,6 +74,8 @@ in {
     wake-on-demand = {
       wantedBy = ["multi-user.target"];
 
+      stopIfChanged = false; # restart it in place; by default a switch keeps it stopped to the end, and no peer wakes meanwhile
+
       path = [
         # keep-sorted start
         config.services.tailscale.package
@@ -105,6 +107,8 @@ in {
 
     stay-awake-on-demand = {
       wantedBy = ["multi-user.target"];
+
+      restartIfChanged = false; # stopping it drops its `sleep` lock, and a laptop with its lid closed suspends in the middle of the switch
 
       path = [pkgs.tcpdump];
 
