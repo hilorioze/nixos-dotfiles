@@ -2,25 +2,25 @@
   "chromium-extension-keepassxc-browser": {
     "id": "oboonakemofpalcgghocfoadofidjkkk",
     "version": "1.10.4.1",
-    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MOXCMn7HCQysxnwmMl33z9w-PY03sl9yvOW7Q3K_NspBgpJJ2FDKEQX8dZC0iT0-YYz-YnhtMjEExG8zqnAXPusbkAxYGEe3jl6OHJNDctKcVJzfg9BS2puRVKB4G8AxlKa5VgeJQ_JrqSPYGs_K7q9gNWbOQAv/OBOONAKEMOFPALCGGHOCFOADOFIDJKKK_1_10_4_1.crx",
+    "url": "https://clients2.googleusercontent.com/crx/blobs/ARGaeZKXuFmeGA0B1w5WTcuq0_raxJ6zMOg8yb4q37ELjZ3NJOafDm9gpv7Zzi7gnDxmFBKBHdmUORaZ2ntipkfJhp0n4-W_mDat61-qUMMwTyf5zprQvOVVNySXZG3omNMAxlKa5SF0dDRHC00RfTw-91xINvc34M5T/OBOONAKEMOFPALCGGHOCFOADOFIDJKKK_1_10_4_1.crx",
     "hash": "sha256-rabNmvObnhSuu20w6sNltm6HBO8/3ORucbFf7CZGME4="
   },
   "chromium-extension-playwright": {
     "id": "mmlmfjhmonkocbjadbfplnigmagldckm",
     "version": "0.6.0",
-    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MObD5l_GWlRxgXlrIYMdeZEAwTgeOSyVl-Rb79U3HTnGyHGgl8JmeYHSx5HzE2Xj7HkK5it-AHnQd91YcdnfXotAFvm3vN0Yr4s8MIb8Auh0yqiD-UqoMbmIVjTKaoAxlKa5YMh86vm0Z5EPmM-BmTAvMDzJ9lm/MMLMFJHMONKOCBJADBFPLNIGMAGLDCKM_0_6_0_0.crx",
+    "url": "https://clients2.googleusercontent.com/crx/blobs/ARGaeZIcbYXXT4GCQpkzTlBL28AbGnf6odSOLt7RcAuQ57kO1v_0IVmIOOw21X_4U8xRmAlTpGv1fWXJieimwqJJuLW0Cluj1Up3boEi7Z4_X6qKaMKZ4SC5MERQYHm-NysAxlKa5aeonBkRmDCxYCXVyewjlp7EMznb/MMLMFJHMONKOCBJADBFPLNIGMAGLDCKM_0_6_0_0.crx",
     "hash": "sha256-hDvmSnTNwMokE4SZq2zpzQKId7y16qV0M8gDZDfPXGw="
   },
   "chromium-extension-synclify": {
     "id": "okdfcljlaacbdacenfeaiekllplonlfm",
     "version": "0.6.2",
-    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MM-QCBscDy8tHaDx8x3Wx8dBtdNiIWQ3Z9gxtsFqnvne1mKLtR_C8G2kL8D9NUqVquZCidtpAcIUZsHYqXstBWvwnHddksmNGdrj4uXp6h6pU4-GwyTvt-JKFLAr_sAxlKa5U_alb5i_zPhLBph62CdyKmUCujV/OKDFCLJLAACBDACENFEAIEKLLPLONLFM_0_6_2_0.crx",
+    "url": "https://clients2.googleusercontent.com/crx/blobs/ARGaeZIHkE0wA_0RwkgV9J30Gi5hXxKuYmcnPS3COs19PPtlFWrSJyPLgoX4WUiYto_xyIwgvGmQeUneRNYcuTcenWystFYaFCJYlBvTHfwe5Ob5S556cKweeh6u-3kPSJcAxlKa5UOS97MJ0bIRWeYErkCPoQjB0Bvg/OKDFCLJLAACBDACENFEAIEKLLPLONLFM_0_6_2_0.crx",
     "hash": "sha256-fdSY9AhrTdd4tfj+Trgp0g7nSckJGy1+wcBgJr31aKw="
   },
   "chromium-extension-ublock-origin-lite": {
     "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
     "version": "2026.1204.2038",
-    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MM5v1xR45w--1WkPgIoI1giFXjRpuC8bbhBTR7OwMFB1-zqUI1h4ig3tDWw3K1a0UmyRj9wXYJRkgCG7YtrtNOWx1D6lLAg8SGw07ie6hG2GkrwMlgWhjSeM25rl6beAMZSmuUH1na09XUrzAH39PQfQRKtqtyNDA/DDKJIAHEJLHFCAFBDDMGIAHCPHECMPFH_2026_1204_2038_0.crx",
+    "url": "https://clients2.googleusercontent.com/crx/blobs/ARGaeZIUS1tVU8Q0svfFFlJnAjgJc7aIBwsxWyXnP3vc9hNHiOlkPU_T_6zbR85gK23mzs3QuhZidUPlMFcX2LgPt6zoeSst9b6LgogO2fl54Zqqe4hDcB_jh9JKFaSHRizWAMZSmuWA569PtU-azta_1cWIfO6hfdQQQg/DDKJIAHEJLHFCAFBDDMGIAHCPHECMPFH_2026_1204_2038_0.crx",
     "hash": "sha256-Q/i/59hP+BVroL4XuU2Z2UsPdvRHfKFNCHEgb597fR8="
   }
 }
