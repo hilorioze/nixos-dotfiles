@@ -6,7 +6,6 @@
     # keep-sorted end
 
     # keep-sorted start
-    ./desktop/stylix.nix
     ./network/ssh.nix
     ./shell/aliases.nix
     ./shell/fastfetch.nix
