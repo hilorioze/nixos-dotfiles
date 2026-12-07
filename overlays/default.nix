@@ -71,7 +71,6 @@
   (import ./switch-to-configuration-user-units-after-wrappers)
   (import ./tailscale-multiple-wake-macs)
   (import ./traefik-skip-unused-cert-renewal)
-  (import ./trayscale-operator-no-warning)
   (import ./wivrn-26-9)
   (import ./xdg-desktop-portal-sandbox-tests-fix)
   # keep-sorted end

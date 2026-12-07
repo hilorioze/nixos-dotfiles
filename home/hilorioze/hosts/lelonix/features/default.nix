@@ -14,7 +14,6 @@
     ../../../../common/features/gaming/mangohud.nix
     ../../../../common/features/hardware/thermalmonitor.nix
     ../../../../common/features/media/spectacle.nix
-    ../../../../common/features/network/trayscale.nix
     ../../../../common/features/productivity/kcalc.nix
     ../../../../common/features/productivity/onlyoffice.nix
     # keep-sorted end
