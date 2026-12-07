@@ -64,7 +64,18 @@
           {
             name = "telegram";
 
-            telegram_configs = [telegram];
+            telegram_configs = [
+              (telegram
+                // {
+                  # one line per alert; the default template lists every label, and a couple dozen alerts overflow telegram's 4096 characters
+                  message = ''
+                    {{ if .Alerts.Firing }}Firing:
+                    {{ range .Alerts.Firing }}{{ .Annotations.summary }}
+                    {{ end }}{{ end }}{{ if .Alerts.Resolved }}Resolved:
+                    {{ range .Alerts.Resolved }}{{ .Annotations.summary }}
+                    {{ end }}{{ end }}'';
+                })
+            ];
           }
 
           {
