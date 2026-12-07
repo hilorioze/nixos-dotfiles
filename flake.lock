@@ -183,11 +183,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796602176,
-        "narHash": "sha256-i9JZTscYdXG4Bzfwo/MV07o+q19Z5tlET9sL7feFeE4=",
+        "lastModified": 1796666256,
+        "narHash": "sha256-lrna8DeNAN8UTB+/kcDWIV8ADq2NY3iTBixWC7Tn1Dc=",
         "owner": "hilorioze",
         "repo": "cstrike-mod",
-        "rev": "9c11a9f2b5c16ae469bef600a6098ad8f96b9d9e",
+        "rev": "643f1599c74d7f92c8a96fc11151de8b129c53e1",
         "type": "github"
       },
       "original": {
@@ -692,11 +692,11 @@
         "uv2nix": "uv2nix_3"
       },
       "locked": {
-        "lastModified": 1796632209,
-        "narHash": "sha256-7PqGgLfvmrjQvhGXX6JbxrIqG4fTPKGQ2uI0zu21Y/U=",
+        "lastModified": 1796666253,
+        "narHash": "sha256-kBxFTQB2td08laRg3+PRoC8FKX/JwCI7AExRuQYJLt0=",
         "owner": "hilorioze",
         "repo": "hilot",
-        "rev": "c71c77266c1b6151fd6c77a048c1960ac95f8ac6",
+        "rev": "6fdab33c528316ee1238679043fcba607bbb38ca",
         "type": "github"
       },
       "original": {
@@ -1089,32 +1089,32 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1796214477,
-        "narHash": "sha256-3bA0YD6HvigPzB3zsjIM2Q7KxflxFDV/+CqQG3n7F08=",
+        "lastModified": 1796288735,
+        "narHash": "sha256-T8KUB70oTLD9fjeCP0yS2gNVD4FiVTParnFUtZy42oI=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "02c2b5b48355961ddce5bb2b7d5dd1a56449ed65",
+        "rev": "dd3cfcafd3168dacca0c76edcb40f60247041ade",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-26.05",
+        "ref": "nixos-26.11",
         "repo": "nixpkgs",
         "type": "github"
       }
     },
     "nixpkgs_3": {
       "locked": {
-        "lastModified": 1793865203,
-        "narHash": "sha256-/cpdPHaySDIyCgZI6EWngiM6jK3YLUNzv1b7lTzy6Bk=",
+        "lastModified": 1796288735,
+        "narHash": "sha256-T8KUB70oTLD9fjeCP0yS2gNVD4FiVTParnFUtZy42oI=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "c56a87d8e41ce69bd2af57eb35dcc117a9dfca33",
+        "rev": "dd3cfcafd3168dacca0c76edcb40f60247041ade",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-26.05",
+        "ref": "nixos-26.11",
         "repo": "nixpkgs",
         "type": "github"
       }
