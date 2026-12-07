@@ -5,14 +5,18 @@
   fetchFromGitHub,
   flutter347,
   lib,
+  libgit2,
   makeDesktopItem,
   mpv-unwrapped,
   nix-update-script,
   p7zip,
+  pkg-config,
   rinf_cli,
   rustPlatform,
   stdenvNoCC,
   writeText,
+  zlib,
+  zstd,
   # keep-sorted end
 }: let
   pname = "yaas";
@@ -37,6 +41,16 @@
     buildAndTestSubdir = "native/hub";
 
     cargoHash = "sha256-tL6nxE0pJOu0lLhhOhWVmdbTK2pTyJy7gTC7lsCY8l0=";
+
+    nativeBuildInputs = [pkg-config];
+
+    buildInputs = [
+      # keep-sorted start
+      libgit2
+      zlib
+      zstd
+      # keep-sorted end
+    ];
 
     doCheck = false;
 

@@ -70,9 +70,6 @@ in
       # keep-sorted end
     ];
 
-    # nixpkgs ships curl-cffi 0.14.0, but upstream requires >=0.15.0
-    pythonRelaxDeps = ["curl-cffi"];
-
     # the wheel url points at `files.pythonhosted.org`, which nix-update can't fetch versions from; it only recognizes `mirror://pypi`
     passthru.updateScript.command = nix-update-script {
       # `mirror://pypi` paths start with the name's first letter, and nix-update reads the name from the segment after it

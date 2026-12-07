@@ -1,16 +1,11 @@
 {
   # keep-sorted start
   config,
-  inputs,
   lib,
   pkgs,
   # keep-sorted end
   ...
 }: {
-  imports = ["${inputs.nixpkgs-unstable}/nixos/modules/services/misc/cliproxyapi.nix"]; # not in 26.05
-
-  documentation.nixos.enable = false; # the module's manual chapter has redirect ids that 26.05 doesn't know
-
   sops.secrets = let
     cliproxyapiSecret.restartUnits = ["cliproxyapi.service"];
   in

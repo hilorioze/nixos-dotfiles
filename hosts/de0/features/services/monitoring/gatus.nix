@@ -417,7 +417,7 @@
               name = "mailserver-managesieve";
               group = "platform";
 
-              url = "tcp://${mailserverHost}:4190";
+              url = "tls://${mailserverHost}:${toString hel0Config.mailserver.listeners.manageSieve.port}";
               body = "NOOP\r\n";
 
               conditions = [

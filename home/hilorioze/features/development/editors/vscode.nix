@@ -93,7 +93,7 @@
           nix.flake.autoArchive = true; # fetch missing flake inputs without asking
         };
 
-        # run home-manager's `claude` with its plugins instead of the bundled binary
+        # run home-manager's `claude` instead of the bundled binary
         "claudeCode.claudeProcessWrapper" = pkgs.writeShellScript "claude-vscode-wrapper" ''
           shift # drop the bundled binary's path, which the extension passes first
 

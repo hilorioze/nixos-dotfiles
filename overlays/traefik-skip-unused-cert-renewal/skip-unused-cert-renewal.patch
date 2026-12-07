@@ -1,5 +1,5 @@
 diff --git a/cmd/traefik/traefik.go b/cmd/traefik/traefik.go
-index 06e95fbb..a9a4c28a 100644
+index 33f17dd..171cb2b 100644
 --- a/cmd/traefik/traefik.go
 +++ b/cmd/traefik/traefik.go
 @@ -479,6 +479,7 @@ func initACMEProvider(c *static.Configuration, providerAggregator *aggregator.Pr
@@ -11,10 +11,10 @@ index 06e95fbb..a9a4c28a 100644
  
  		if err := providerAggregator.AddProvider(p); err != nil {
 diff --git a/pkg/muxer/http/mux.go b/pkg/muxer/http/mux.go
-index 7bdbb87b..fc91e590 100644
+index 0bd9eaf..16258f1 100644
 --- a/pkg/muxer/http/mux.go
 +++ b/pkg/muxer/http/mux.go
-@@ -177,6 +177,33 @@ func withRoutingPath(req *http.Request) (*http.Request, error) {
+@@ -189,6 +189,33 @@ func withRoutingPath(req *http.Request) (*http.Request, error) {
  
  // ParseDomains extract the domains from positive Host matchers (not negated) in a rule.
  func ParseDomains(rule string) ([]string, error) {
@@ -48,7 +48,7 @@ index 7bdbb87b..fc91e590 100644
  	var matchers []string
  	for matcher := range httpFuncs {
  		matchers = append(matchers, matcher)
-@@ -200,7 +227,7 @@ func ParseDomains(rule string) ([]string, error) {
+@@ -212,7 +239,7 @@ func ParseDomains(rule string) ([]string, error) {
  		return nil, fmt.Errorf("error while parsing rule %s", rule)
  	}
  
@@ -58,21 +58,13 @@ index 7bdbb87b..fc91e590 100644
  
  // routes implements sort.Interface.
 diff --git a/pkg/muxer/tcp/mux.go b/pkg/muxer/tcp/mux.go
-index 5e15c72e..9db52f04 100644
+index 76a78cf..76d622e 100644
 --- a/pkg/muxer/tcp/mux.go
 +++ b/pkg/muxer/tcp/mux.go
-@@ -187,6 +187,31 @@ func (m *Muxer) HasRoutes() bool {
- // ParseHostSNI extracts the positive HostSNI matchers values (not negated) declared in a rule.
- // This is a first naive implementation used in TCP routing.
- func ParseHostSNI(rule string) ([]string, error) {
-+	ruleTree, err := parseRuleTree(rule)
-+	if err != nil {
-+		return nil, err
-+	}
-+
-+	return ruleTree.ParsePositiveMatchers([]string{"HostSNI"}), nil
-+}
-+
+@@ -189,6 +189,21 @@ func ParseHostSNI(rule string) ([]string, error) {
+ 	return ruleTree.ParsePositiveMatchers([]string{"HostSNI"}), nil
+ }
+ 
 +// ParseBoundedHostSNI returns the positive HostSNI values of a rule, and
 +// whether every connection the rule matches must match one of them, not "*".
 +func ParseBoundedHostSNI(rule string) ([]string, bool, error) {
@@ -88,33 +80,14 @@ index 5e15c72e..9db52f04 100644
 +	return names, bounded, nil
 +}
 +
-+// parseRuleTree parses the rule with every TCP matcher known, whatever the syntax.
-+func parseRuleTree(rule string) (*rules.Tree, error) {
+ // parseRuleTree parses the rule with every TCP matcher known, whatever the syntax.
+ func parseRuleTree(rule string) (*rules.Tree, error) {
  	var matchers []string
- 	for matcher := range tcpFuncs {
- 		matchers = append(matchers, matcher)
-@@ -210,7 +235,7 @@ func ParseHostSNI(rule string) ([]string, error) {
- 		return nil, fmt.Errorf("error while parsing rule %s", rule)
- 	}
- 
--	return buildTree().ParsePositiveMatchers([]string{"HostSNI"}), nil
-+	return buildTree(), nil
- }
- 
- // routes implements sort.Interface.
 diff --git a/pkg/provider/acme/provider.go b/pkg/provider/acme/provider.go
-index 48870152..3aefbf2c 100644
+index 4d0d145..62f77e3 100644
 --- a/pkg/provider/acme/provider.go
 +++ b/pkg/provider/acme/provider.go
-@@ -19,6 +19,7 @@ import (
- 	"time"
- 
- 	"github.com/go-acme/lego/v5/acme"
-+	"github.com/go-acme/lego/v5/certcrypto"
- 	"github.com/go-acme/lego/v5/certificate"
- 	"github.com/go-acme/lego/v5/challenge"
- 	"github.com/go-acme/lego/v5/challenge/dns01"
-@@ -30,6 +31,7 @@ import (
+@@ -31,6 +31,7 @@ import (
  	"github.com/rs/zerolog/log"
  	ptypes "github.com/traefik/paerser/types"
  	"github.com/traefik/traefik/v3/pkg/config/dynamic"
@@ -122,7 +95,7 @@ index 48870152..3aefbf2c 100644
  	httpmuxer "github.com/traefik/traefik/v3/pkg/muxer/http"
  	tcpmuxer "github.com/traefik/traefik/v3/pkg/muxer/tcp"
  	"github.com/traefik/traefik/v3/pkg/observability/logs"
-@@ -138,6 +140,10 @@ type Provider struct {
+@@ -143,6 +144,10 @@ type Provider struct {
  	TLSChallengeProvider  challenge.Provider
  	HTTPChallengeProvider challenge.Provider
  
@@ -133,7 +106,7 @@ index 48870152..3aefbf2c 100644
  	certificates   []*CertAndStore
  	certificatesMu sync.RWMutex
  
-@@ -150,6 +156,25 @@ type Provider struct {
+@@ -155,6 +160,25 @@ type Provider struct {
  	pool                   *safe.Pool
  	resolvingDomains       map[string]struct{}
  	resolvingDomainsMutex  sync.RWMutex
@@ -159,7 +132,7 @@ index 48870152..3aefbf2c 100644
  }
  
  // SetTLSManager sets the tls manager to use.
-@@ -240,8 +265,11 @@ func (p *Provider) Provide(configurationChan chan<- dynamic.Message, pool *safe.
+@@ -245,8 +269,11 @@ func (p *Provider) Provide(configurationChan chan<- dynamic.Message, pool *safe.
  	ctx := logger.WithContext(context.Background())
  
  	p.pool = pool
@@ -172,7 +145,7 @@ index 48870152..3aefbf2c 100644
  
  	p.configurationChan = configurationChan
  
-@@ -251,28 +279,37 @@ func (p *Provider) Provide(configurationChan chan<- dynamic.Message, pool *safe.
+@@ -256,28 +283,37 @@ func (p *Provider) Provide(configurationChan chan<- dynamic.Message, pool *safe.
  
  	p.configurationChan <- msg
  
@@ -221,7 +194,7 @@ index 48870152..3aefbf2c 100644
  func (p *Provider) getClient() (*lego.Client, error) {
  	p.clientMutex.Lock()
  	defer p.clientMutex.Unlock()
-@@ -508,7 +545,7 @@ func (p *Provider) resolveDomains(ctx context.Context, domains []string, tlsStor
+@@ -513,7 +549,7 @@ func (p *Provider) resolveDomains(ctx context.Context, domains []string, tlsStor
  	}
  }
  
@@ -230,7 +203,7 @@ index 48870152..3aefbf2c 100644
  	rootLogger := log.Ctx(ctx).With().Str(logs.ProviderName, p.ResolverName+resolverSuffix).Str("ACME CA", p.Configuration.CAServer).Logger()
  	ctx = rootLogger.WithContext(ctx)
  
-@@ -516,6 +553,12 @@ func (p *Provider) watchNewDomains(ctx context.Context) {
+@@ -521,6 +557,12 @@ func (p *Provider) watchNewDomains(ctx context.Context) {
  		for {
  			select {
  			case config := <-p.configFromListenerChan:
@@ -243,7 +216,7 @@ index 48870152..3aefbf2c 100644
  				if config.TCP != nil {
  					for routerName, route := range config.TCP.Routers {
  						if route.TLS == nil || route.TLS.CertResolver != p.ResolverName {
-@@ -902,23 +945,40 @@ func (p *Provider) buildMessage() dynamic.Message {
+@@ -909,23 +951,40 @@ func (p *Provider) buildMessage() dynamic.Message {
  	return conf
  }
  
@@ -292,7 +265,7 @@ index 48870152..3aefbf2c 100644
  
  	for _, cert := range certificates {
  		client, err := p.getClient()
-@@ -962,6 +1022,286 @@ func (p *Provider) renewCertificates(ctx context.Context, renewPeriod time.Durat
+@@ -978,6 +1037,286 @@ func (p *Provider) renewCertificates(ctx context.Context, renewPeriod time.Durat
  	}
  }
  
@@ -579,7 +552,7 @@ index 48870152..3aefbf2c 100644
  // Get provided certificate which check a domains list (Main and SANs)
  // from static and dynamic provided certificates.
  func (p *Provider) getUncheckedDomains(ctx context.Context, domainsToCheck []string, tlsStore string) []string {
-@@ -1024,7 +1364,7 @@ func getX509Certificate(ctx context.Context, cert *Certificate) (*x509.Certifica
+@@ -1040,7 +1379,7 @@ func getX509Certificate(ctx context.Context, cert *Certificate) (*x509.Certifica
  		logger.Error().Err(err).
  			Str("domain", cert.Domain.Main).
  			Strs("SANs", cert.Domain.SANs).
@@ -588,7 +561,7 @@ index 48870152..3aefbf2c 100644
  		return nil, err
  	}
  
-@@ -1035,7 +1375,7 @@ func getX509Certificate(ctx context.Context, cert *Certificate) (*x509.Certifica
+@@ -1051,7 +1390,7 @@ func getX509Certificate(ctx context.Context, cert *Certificate) (*x509.Certifica
  			logger.Error().Err(err).
  				Str("domain", cert.Domain.Main).
  				Strs("SANs", cert.Domain.SANs).
@@ -598,7 +571,7 @@ index 48870152..3aefbf2c 100644
  	}
  
 diff --git a/pkg/rules/parser.go b/pkg/rules/parser.go
-index cee62ebb..23236aca 100644
+index cee62eb..23236ac 100644
 --- a/pkg/rules/parser.go
 +++ b/pkg/rules/parser.go
 @@ -120,6 +120,20 @@ func (tree *Tree) ParsePositiveMatchers(matchers []string) []string {

@@ -344,8 +344,7 @@ in {
 
     services = let
       daemonService = {
-        # not `finalPackage`: its `--plugin-dir` flags come first and turn `daemon run` into a prompt
-        ExecStart = "${lib.getExe config.programs.claude-code.package} daemon run";
+        ExecStart = "${lib.getExe config.programs.claude-code.finalPackage} daemon run";
 
         KillMode = "process"; # the default `control-group` kills the sessions along with the daemon; `process` leaves them for the new daemon to adopt
       };

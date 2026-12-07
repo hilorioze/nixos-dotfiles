@@ -1,14 +1,6 @@
-{pkgs, ...}: let
+let
   gtk-decoration-layout = "icon:minimize,maximize,close";
 in {
-  # restore gsettings schemas missing from the firefox/thunderbird wrappers (https://github.com/NixOS/nixpkgs/issues/546204)
-  xdg.systemDirs.data = map (package: "${package}/share/gsettings-schemas/${package.name}") (with pkgs; [
-    # keep-sorted start
-    gsettings-desktop-schemas
-    gtk3
-    # keep-sorted end
-  ]);
-
   gtk = {
     enable = true;
 

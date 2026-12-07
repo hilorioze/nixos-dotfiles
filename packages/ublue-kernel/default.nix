@@ -65,6 +65,15 @@ in
       cp --recursive $modules/kernel $modules/modules.{order,builtin,builtin.modinfo} $out/$modules
       cp --recursive $modules/extra/nvidia $nvidia/$modules
 
+      # depmod doesn't match paths with `..` (the amdgpu display tests), and nixos then takes those modules for external ones
+      sed --in-place --regexp-extended ':a; s|[^/]+/\.\./||; ta' $out/$modules/modules.order
+
+      # nixos merges the kmodigest certificates of the modules; the vendor signed these without any; create empty ones
+      touch $out/$modules/modules.cer
+      for module in $nvidia/$modules/nvidia/*.ko.xz; do
+        touch ''${module%.xz}.cer
+      done
+
       runHook postInstall
     '';
 
@@ -79,7 +88,9 @@ in
 
       modDirVersion = sources.kernel.version;
 
-      target = stdenv.hostPlatform.linux-kernel.target;
+      target = "bzImage";
+
+      buildDTBs = false; # `hardware.deviceTree.enable` defaults to it
 
       kernelAtLeast = lib.versionAtLeast sources.kernel.version;
       kernelOlder = lib.versionOlder sources.kernel.version;

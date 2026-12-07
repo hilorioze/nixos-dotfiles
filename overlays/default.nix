@@ -45,7 +45,6 @@
   (import ./hermes-agent-ssh-remote-kill)
   (import ./hermes-agent-sync-back-skip-runtime-cache)
   (import ./konsole-wayland-tab-dnd-fix)
-  (import ./kwin-force-activate-without-touch)
   (import ./kwin-placement-restore-work-area)
   (import ./miniupnpd-delete-range-ownership)
   (import ./niks3-upstream-cache-filter)
@@ -57,11 +56,9 @@
   (import ./pear-desktop-sponsorblock-replaced-video)
   (import ./pear-desktop-video-toggle-video-mode)
   (import ./plasma-pa-volume-step-snap)
-  (import ./plasma-workspace-lock-screen-virtual-keyboard)
   (import ./plasma-workspace-media-keys-no-repeat)
   (import ./playwright-mcp-patchright)
-  (import ./podman-healthcheck-ignore-result)
-  (import ./pytapo-3-4-31)
+  (import ./pytapo-aiofiles)
   (import ./return-youtube-dislikes-data-collection-no-prompt)
   (import ./silent-sddm-double-scale-fix inputs.silent-sddm)
   (import ./spectacle-copy-save)
@@ -71,7 +68,6 @@
   (import ./switch-to-configuration-user-units-after-wrappers)
   (import ./tailscale-multiple-wake-macs)
   (import ./traefik-skip-unused-cert-renewal)
-  (import ./wivrn-26-9)
   (import ./xdg-desktop-portal-sandbox-tests-fix)
   # keep-sorted end
 ]
