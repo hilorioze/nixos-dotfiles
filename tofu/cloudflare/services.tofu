@@ -27,7 +27,6 @@ resource "cloudflare_dns_record" "service" {
     carcass          = { host = "de0" }
     dashboard        = { host = "de0", proxied = true }
     grafana          = { host = "de0" }
-    hs               = { host = "hel0" }
     idm              = { host = "de0" }
     loki             = { host = "de0" }
     mud              = { host = "de0" }
@@ -46,4 +45,34 @@ resource "cloudflare_dns_record" "service" {
 
   ttl     = local.automatic_ttl
   proxied = lookup(each.value, "proxied", false)
+}
+
+# headscale; a cname would hand resolvers hel0's name, which tailnet dns answers with hel0's tailnet address, and tailscaled dials control outside the tunnel
+resource "cloudflare_dns_record" "control_ipv4" {
+  zone_id = local.zone_id
+
+  name = "hs.hilorioze.com"
+  type = "A"
+
+  content = local.servers.hel0.ipv4
+
+  ttl = local.automatic_ttl
+}
+
+moved {
+  from = cloudflare_dns_record.service["hs"]
+  to   = cloudflare_dns_record.control_ipv4
+}
+
+resource "cloudflare_dns_record" "control_ipv6" {
+  zone_id = local.zone_id
+
+  name = "hs.hilorioze.com"
+  type = "AAAA"
+
+  content = local.servers.hel0.ipv6
+
+  ttl = local.automatic_ttl
+
+  depends_on = [cloudflare_dns_record.control_ipv4] # cloudflare refuses it while the old cname of the name exists
 }
