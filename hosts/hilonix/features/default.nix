@@ -23,6 +23,7 @@
     ../../common/features/network/discovery-replies.nix
     ../../common/features/network/kdeconnect.nix
     ../../common/features/network/netcat.nix
+    ../../common/features/network/networkmanager.nix
     ../../common/features/network/openssh.nix
     ../../common/features/network/tailscale/client.nix
     ../../common/features/network/tailscale/tailscale.nix

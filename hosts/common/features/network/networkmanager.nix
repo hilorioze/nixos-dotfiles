@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib,
   pkgs,
   # keep-sorted end
   ...
@@ -35,6 +36,31 @@
     plugins = [pkgs.networkmanager-openvpn];
 
     wifi.powersave = false; # prevent latency spikes
+
+    dispatcherScripts = [
+      # keep wifi only as a fallback for wired links (cable, usb tethering): with two addresses on one lan, each answering mdns with a cache flush, resolved on the other lan hosts loops on conflict queries ~10 times a second
+      {
+        source = let
+          nmcli = lib.getExe' config.networking.networkmanager.package "nmcli";
+        in
+          pkgs.writeShellScript "nm-wifi-fallback.sh" ''
+            type=$(${nmcli} --get-values GENERAL.TYPE device show $DEVICE_IFACE 2>/dev/null) # empty for a usb tethering link, gone by the time it goes down
+
+            # react only to wired links, so wifi turned back on by hand stays alongside the cable
+            case $NM_DISPATCHER_ACTION:$type in
+              up:ethernet)
+                ${nmcli} radio wifi off
+                ;;
+              down:ethernet | down:)
+                # another wired link may stay up when one goes down
+                if ! ${nmcli} --terse --fields TYPE,STATE device | ${lib.getExe pkgs.gnugrep} --quiet --line-regexp ethernet:connected; then
+                  ${nmcli} radio wifi on
+                fi
+                ;;
+            esac
+          '';
+      }
+    ];
 
     ensureProfiles = {
       environmentFiles = [config.sops.templates."services/networkmanager.env".path];
