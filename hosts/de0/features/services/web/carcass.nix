@@ -2,7 +2,7 @@
   sops.secrets."credentials/ghcr/hilorioze/pull/token" = {};
 
   virtualisation.oci-containers.containers.carcass = {
-    image = "ghcr.io/hilorioze/carcass:main@sha256:dd05c84f3f3ecc72676c44303736d1597ec6a0e1a53a9731d01cdf4614242ca3";
+    image = "ghcr.io/hilorioze/carcass:main@sha256:400c0e39290bfbfa47c0e12a11d3108d77a37f792efc407888ed05b3c95f6755";
 
     login = {
       registry = "ghcr.io";
