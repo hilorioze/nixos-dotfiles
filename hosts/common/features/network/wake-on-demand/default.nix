@@ -113,7 +113,12 @@ in {
 
       restartIfChanged = false; # stopping it drops its `sleep` lock, and a laptop with its lid closed suspends in the middle of the switch
 
-      path = [pkgs.tcpdump];
+      path = [
+        # keep-sorted start
+        pkgs.jq
+        pkgs.tcpdump
+        # keep-sorted end
+      ];
 
       script = ''
         wait_for_silence='while read -r -t 90 _; do :; done' # longer than the pauses between the packets of an idle ssh session
@@ -122,6 +127,11 @@ in {
           until systemd-inhibit --what=sleep:handle-lid-switch --who=wake-on-demand --why="Accessed over the network" ${pkgs.runtimeShell} -c "$wait_for_silence"; do # `handle-lid-switch`: logind ignores `sleep` locks when the lid closes on the login screen
             sleep 1 # logind refuses `sleep` locks until it finishes waking the system up
           done
+
+          # logind and powerdevil act on the lid closing, not on it being closed, so a lid closed under the lock would keep the laptop awake until the idle timeout
+          if [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed)" = "b true" ] && [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager Docked)" = "b false" ] && ! busctl --json=short call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager ListInhibitors | jq --exit-status '.data[0][] | select(.[3] == "block" and (.[0] | split(":") | index("sleep")))' >/dev/null; then # other locks, such as a wivrn session, keep it awake
+            systemctl suspend --check-inhibitors=no # `--check-inhibitors=yes` also refuses while another user is logged in
+          fi
         done
       '';
 
