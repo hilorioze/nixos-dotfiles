@@ -50,4 +50,10 @@
       };
     };
   };
+
+  # the key and the folder password come from sops-nix, which decrypts them a few seconds into the session; started earlier, syncthing burns its restarts and stays down
+  systemd.user.services.syncthing.Unit = {
+    After = ["sops-nix.service"];
+    Wants = ["sops-nix.service"];
+  };
 }
