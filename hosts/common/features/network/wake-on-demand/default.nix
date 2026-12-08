@@ -19,9 +19,12 @@ in {
       triggers = [
         "tcp dport { ${lib.concatMapStringsSep ", " toString config.services.openssh.ports} }"
 
-        # keep-sorted start
+        # keep-sorted start numeric=yes
         "icmp type echo-request"
         "icmpv6 type echo-request"
+        "tcp dport 9757" # wivrn
+        "tcp dport 27036" # steam remote play
+        "tcp dport 27037" # steam remote play
         # keep-sorted end
       ];
 
