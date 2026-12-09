@@ -136,6 +136,9 @@
       shared
 
       {
+        # keep out of routing, so the accounts are used only by their owners; the warmup still starts their windows
+        environment.CLIPROXYAPI_WARM_ONLY_ACCOUNTS = builtins.toJSON {claude = ["hilorioze@gmail.com"];};
+
         serviceConfig = {
           StateDirectory = "cliproxyapi-warmup";
 

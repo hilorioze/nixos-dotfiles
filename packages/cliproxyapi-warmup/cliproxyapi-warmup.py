@@ -25,6 +25,7 @@ from cliproxyapi_accounts import (
 )
 
 LOW_PRIORITY_ACCOUNTS: dict[str, list[str]] = json.loads(read_key("low-priority-accounts.json"))
+WARM_ONLY_ACCOUNTS: dict[str, list[str]] = json.loads(os.environ["CLIPROXYAPI_WARM_ONLY_ACCOUNTS"])
 
 POLL_INTERVAL: float = 300  # banked and early resets come unannounced
 
@@ -101,8 +102,15 @@ def find_entry_id(entry: dict[str, Any]) -> tuple[str, str | None]:
     return entry["account"]["auth_index"], entry["pool"]["name"]
 
 
+def is_warm_only(account: dict[str, Any]) -> bool:
+    return account["email"] in WARM_ONLY_ACCOUNTS.get(account["provider"], [])
+
+
 def find_group(entry: dict[str, Any]) -> str:
-    return join_names(entry["account"]["provider"], entry["pool"]["name"])
+    account: dict[str, Any] = entry["account"]
+
+    # an account out of routing is spent only by its owner directly, so its demand is its own
+    return join_names(account["provider"], entry["pool"]["name"], account["email"] if is_warm_only(account) else None)
 
 
 def find_slot(at: float) -> int:
@@ -540,7 +548,8 @@ async def route_spending(*, entries: list[dict[str, Any]], priorities: dict[str,
     accounts: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
 
     for entry in entries:
-        accounts[entry["account"]["name"]].append(entry)
+        if not is_warm_only(entry["account"]):
+            accounts[entry["account"]["name"]].append(entry)
 
     providers: defaultdict[str, list[str]] = defaultdict(list)
     next_priorities: dict[str, int] = {}
@@ -573,7 +582,7 @@ async def fetch_entries(accounts: list[dict[str, Any]]) -> tuple[list[dict[str, 
     failed: set[str] = set()
 
     for account in accounts:
-        if account["disabled"]:
+        if account["disabled"] and not is_warm_only(account):
             continue
 
         try:
@@ -592,6 +601,14 @@ async def fetch_entries(accounts: list[dict[str, Any]]) -> tuple[list[dict[str, 
             entries.append({"account": account, "pool": pool, "window": window, "fetched_at": fetched_at})
 
     return entries, failed
+
+
+async def keep_out_of_routing(accounts: list[dict[str, Any]]) -> None:
+    # `api-call` still sends with a disabled account and cliproxyapi keeps refreshing its token
+    for account in accounts:
+        if is_warm_only(account) and not account["disabled"]:
+            await call_management(method="PATCH", path="/auth-files/status", payload={"name": account["name"], "disabled": True})
+            print(f"{account['provider']} {account['label']}: kept out of routing", file=sys.stderr)
 
 
 async def warm_pool(entry: dict[str, Any]) -> None:
@@ -621,13 +638,17 @@ async def warm_quotas() -> None:
     budgets: dict[str, dict[str, list[float]]] = json.loads(BUDGET_PATH.read_text()) if BUDGET_PATH.exists() else {}
     previous: dict[str, list[dict[str, Any]]] = {}
     priorities: dict[str, int] = {}
+    accounts: list[dict[str, Any]]
     entries: list[dict[str, Any]]
     failed: set[str]
     warm: list[dict[str, Any]]
     decision: dict[str, Any]
 
     while True:
-        entries, failed = await fetch_entries((await call_management(method="GET", path="/auth-files"))["files"])
+        accounts = (await call_management(method="GET", path="/auth-files"))["files"]
+        await keep_out_of_routing(accounts)
+
+        entries, failed = await fetch_entries(accounts)
         now: float = time.time()
         groups: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
         providers: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
