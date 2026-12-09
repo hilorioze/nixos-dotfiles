@@ -55,6 +55,7 @@
             (callPackage ./packages/atomic-file {})
             (callPackage ./packages/claude-code-quotas {})
             (callPackage ./packages/cliproxyapi-accounts {})
+            (callPackage ./packages/tailnet-wake {})
             # keep-sorted end
           ]);
     };

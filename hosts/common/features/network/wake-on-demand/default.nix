@@ -97,11 +97,7 @@ in {
           # keep-sorted end
         ];
 
-        ExecStart = let
-          wakeOnDemand = pkgs.writers.writePython3 "wake-on-demand" {
-            doCheck = false; # treefmt lints the script with ruff
-          } (builtins.readFile ./wake-on-demand.py);
-        in "${wakeOnDemand} --nflog-group ${toString nflogGroups.wake}";
+        ExecStart = "${lib.getExe pkgs.wake-on-demand} --nflog-group ${toString nflogGroups.wake}";
 
         Restart = "always";
         RestartSec = 5;
