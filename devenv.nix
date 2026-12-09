@@ -48,6 +48,7 @@
             firebase-messaging
             plyvel
             pytapo
+            zeroconf
             # keep-sorted end
 
             # imported by the scripts in `packages`

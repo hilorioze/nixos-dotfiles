@@ -39,7 +39,6 @@ in
     telegram-bot-api = pkgs.callPackage ./telegram-bot-api {};
     thermalmonitor = pkgs.callPackage ./thermalmonitor {};
     ublue-kernel = pkgs.callPackage ./ublue-kernel {};
-    wake-on-demand = pkgs.callPackage ./wake-on-demand {};
     xash3d-fwgs = pkgs.callPackage ./xash3d-fwgs {};
     yaas = pkgs.callPackage ./yaas {inherit (pkgs.unstablePkgs) flutter347;}; # 26.11's `buildFlutterApplication` takes `extraWrapProgramArgs` only as a string
     # keep-sorted end

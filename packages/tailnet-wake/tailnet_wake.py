@@ -1,6 +1,7 @@
 import json
 import socket
 import subprocess
+from collections.abc import Collection
 from contextlib import suppress
 from http.client import HTTPConnection
 from ipaddress import ip_address
@@ -57,11 +58,11 @@ def find_peer_api(peer: dict[str, Any]) -> str:
     return f"{list_tailnet_addresses(peer)[0]}:{port}"
 
 
-def list_relays(destination: dict[str, Any], *, peers: list[dict[str, Any]]) -> list[str]:
+def list_relays(destination: dict[str, Any], *, peers: list[dict[str, Any]], neighbours: Collection[str]) -> list[str]:
     online_peers: list[dict[str, Any]] = [peer for peer in peers if peer["Online"] and peer is not destination]
 
-    # hosts behind the same router have the same public address
-    return [find_peer_api(peer) for peer in online_peers if list_public_addresses(peer) & list_public_addresses(destination)]
+    # hosts behind the same router have the same public address; the known neighbours, by their node names, stay behind it when a restart of the router gives it another one
+    return [find_peer_api(peer) for peer in online_peers if peer["Name"] in neighbours or list_public_addresses(peer) & list_public_addresses(destination)]
 
 
 def request_broadcast(mac: str, *, relay: str) -> None:
@@ -74,7 +75,7 @@ def request_broadcast(mac: str, *, relay: str) -> None:
     connection.close()
 
 
-def wake_remotely(destination: dict[str, Any], *, peers: list[dict[str, Any]]) -> None:
-    for relay in list_relays(destination, peers=peers):
+def wake_remotely(destination: dict[str, Any], *, peers: list[dict[str, Any]], neighbours: Collection[str] = ()) -> None:
+    for relay in list_relays(destination, peers=peers, neighbours=neighbours):
         for mac in list_wake_macs(destination):
             Thread(target=request_broadcast, args=[mac], kwargs={"relay": relay}).start()

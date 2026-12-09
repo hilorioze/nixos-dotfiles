@@ -2,52 +2,78 @@
   # keep-sorted start
   config,
   lib,
+  outputs,
   pkgs,
   # keep-sorted end
   ...
 }: let
-  nflogGroups = {
-    wake = 9;
-    stayAwake = 10;
-  };
-in {
-  networking.nftables.tables.wake-on-demand = {
-    family = "inet";
+  nflogGroup = 10;
 
-    content = let
-      # connections that wake the destination up and keep it awake
-      triggers = [
-        "tcp dport { ${lib.concatMapStringsSep ", " toString config.services.openssh.ports} }"
+  # let the sleep proxies take the tailnet node, wherever the host sleeps
+  announceSleep = let
+    proxies = lib.filterAttrs (_: host: host.config.networking.sleepProxy.priority != null) outputs.nixosConfigurations;
+  in
+    pkgs.writeShellScript "announce-sleep" ''
+      # only the proxies read the tailnet state, through the tailnet or not; armored, since shell variables hold no nul bytes
+      declare -A announcements
+      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: host: "announcements[${host.config.networking.hostName}]=$(${lib.getExe pkgs.age} --armor --recipient '${builtins.readFile ../../../../${name}/ssh_host_ed25519_key.pub}' </var/lib/tailscale/tailscaled.state)") proxies)}
 
-        # keep-sorted start numeric=yes
-        "icmp type echo-request"
-        "icmpv6 type echo-request"
-        "tcp dport 9757" # wivrn
-        "tcp dport 27036" # steam remote play
-        "tcp dport 27037" # steam remote play
-        # keep-sorted end
-      ];
-
-      mkTriggerRules = statements: lib.concatMapStringsSep "\n" (trigger: "${trigger} ${statements}") triggers;
-    in ''
-      chain output {
-        type filter hook output priority filter; policy accept;
-
-        oifname "lo" accept
-
-        # a connection without a reply stays new, so each of its packets repeats the magic packet
-        ${mkTriggerRules "ct state new log group ${toString nflogGroups.wake}"}
-      }
-
-      chain input {
-        type filter hook input priority filter; policy accept;
-
-        iifname "lo" accept
-
-        ${mkTriggerRules "limit rate 1/second log group ${toString nflogGroups.stayAwake}"}
-      }
+      # an offline proxy holds up only its own announcement
+      for proxy in ''${!announcements[@]}; do
+        ${lib.getExe pkgs.socat} -u - TCP:$(${lib.getExe config.services.tailscale.package} ip --4 $proxy):${toString config.networking.wakeOnDemand.sleepAnnouncementPort},connect-timeout=2 <<<''${announcements[$proxy]} &
+      done
+      wait
     '';
+in {
+  networking = {
+    # connections that wake the destination up and keep it awake
+    wakeOnDemand.triggers = [
+      "tcp dport { ${lib.concatMapStringsSep ", " toString config.services.openssh.ports} }"
+
+      # keep-sorted start numeric=yes
+      "icmp type echo-request"
+      "icmpv6 type echo-request"
+      "tcp dport 9757" # wivrn
+      "tcp dport 27036" # steam remote play
+      "tcp dport 27037" # steam remote play
+      # keep-sorted end
+    ];
+
+    nftables.tables.wake-on-demand = {
+      family = "inet";
+
+      content = ''
+        chain input {
+          type filter hook input priority filter; policy accept;
+
+          iifname "lo" accept
+
+          ${lib.concatMapStringsSep "\n" (trigger: "${trigger} limit rate 1/second log group ${toString nflogGroup}") config.networking.wakeOnDemand.triggers}
+        }
+      '';
+    };
   };
+
+  # a hook of `systemd-sleep` runs right before the kernel suspends, so tailscaled has no time to publish endpoints without the lan addresses; peers pick wake relays by those endpoints
+  environment.etc."systemd/system-sleep/sleep-proxy".source = pkgs.writeShellScript "sleep-proxy" ''
+    case $1 in
+      pre)
+        ${announceSleep}
+
+        # drop the lan ipv4 addresses, so a nic's arp offload stops answering for them and a sleep proxy takes them over; networkmanager brings them back after resume
+        for interface in $(${lib.getExe' pkgs.iproute2 "ip"} --json --details link show | ${lib.getExe pkgs.jq} --raw-output '.[] | select(.parentbus) | .ifname'); do
+          ${lib.getExe' pkgs.iproute2 "ip"} --family inet address flush dev $interface scope global
+        done
+        ;;
+      post)
+        # wait for the connection that woke the host from the start; a wait from before the sleep would run out right away
+        ${lib.getExe' config.systemd.package "systemctl"} restart --no-block stay-awake-on-demand.service
+
+        # take the tailnet node back from a sleep proxy: the new disco key makes the peers drop its endpoints
+        ${lib.getExe config.services.tailscale.package} debug rotate-disco-key
+        ;;
+    esac
+  '';
 
   services.openssh.settings.ClientAliveInterval = 60; # keep packets coming from the client of an idle session
 
@@ -74,33 +100,29 @@ in {
   };
 
   systemd.services = {
-    wake-on-demand = {
+    # a sleep proxy holds the tailnet node of a host that is off too
+    announce-shutdown = {
       wantedBy = ["multi-user.target"];
 
-      stopIfChanged = false; # restart it in place; by default a switch keeps it stopped to the end, and no peer wakes meanwhile
-
-      path = [
+      # it stops before tailscaled and the network
+      after = [
         # keep-sorted start
-        config.services.tailscale.package
-        pkgs.tcpdump
+        "network-online.target"
+        "tailscaled.service"
         # keep-sorted end
       ];
+      wants = ["network-online.target"];
 
       serviceConfig = {
-        DynamicUser = true;
+        Type = "oneshot";
+        RemainAfterExit = true;
 
-        # let `tcpdump` read the nflog group
-        AmbientCapabilities = [
-          # keep-sorted start
-          "CAP_NET_ADMIN"
-          "CAP_NET_RAW"
-          # keep-sorted end
-        ];
-
-        ExecStart = "${lib.getExe pkgs.wake-on-demand} --nflog-group ${toString nflogGroups.wake}";
-
-        Restart = "always";
-        RestartSec = 5;
+        ExecStop = pkgs.writeShellScript "announce-shutdown" ''
+          # a switch stops the unit too
+          if [[ $(${lib.getExe' config.systemd.package "systemctl"} is-system-running) == stopping ]]; then
+            ${announceSleep}
+          fi
+        '';
       };
     };
 
@@ -119,7 +141,8 @@ in {
       script = ''
         wait_for_silence='while read -r -t 90 _; do :; done' # longer than the pauses between the packets of an idle ssh session
 
-        tcpdump --interface=nflog:${toString nflogGroups.stayAwake} --immediate-mode -l -n | while read -r _; do
+        # the start counts as a trigger: the host wakes or boots for a connection still on its way, and the network takes seconds to come back, while powerdevil suspends a laptop with its lid closed right after the resume
+        { echo; tcpdump --interface=nflog:${toString nflogGroup} --immediate-mode -l -n; } | while read -r _; do
           until systemd-inhibit --what=sleep:handle-lid-switch --who=wake-on-demand --why="Accessed over the network" ${pkgs.runtimeShell} -c "$wait_for_silence"; do # `handle-lid-switch`: logind ignores `sleep` locks when the lid closes on the login screen
             sleep 1 # logind refuses `sleep` locks until it finishes waking the system up
           done

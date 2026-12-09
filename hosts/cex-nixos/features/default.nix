@@ -6,6 +6,7 @@
     ../../common/features/network/dhcpcd.nix
     ../../common/features/network/netcat.nix
     ../../common/features/network/openssh.nix
+    ../../common/features/network/sleep-proxy
     ../../common/features/network/systemd-resolved.nix
     ../../common/features/network/tailscale/server.nix
     ../../common/features/network/tailscale/tailscale.nix

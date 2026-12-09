@@ -422,6 +422,17 @@ in {
               dst = ["tag:de0:9443"];
             }
 
+            # the sleep proxies tell each other which of them took a sleeping host's node
+            (let
+              proxyTags = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.networking.sleepProxy.priority != null) outputs.nixosConfigurations);
+            in {
+              action = "accept";
+
+              src = proxyTags;
+
+              dst = map (tag: "${tag}:${toString config.networking.wakeOnDemand.sleepAnnouncementPort}") proxyTags;
+            })
+
             # agentboxes reach each other through the tailnet; de0's bridge keeps them apart
             {
               action = "accept";
@@ -483,14 +494,13 @@ in {
           ];
 
           grants = [
-            # hilonix and lelonix can send magic packets through any node
+            # the substitutes of the hosts with wake-on-demand on the sleep proxies send magic packets through any node
             {
-              src = [
-                # keep-sorted start
-                "tag:hilonix"
-                "tag:lelonix"
-                # keep-sorted end
-              ];
+              # the policy knows an untagged device only by its user
+              src = lib.mapAttrsToList (name: device:
+                if device.tagged
+                then "tag:${name}"
+                else "${device.user}@") (lib.filterAttrs (name: _: outputs.nixosConfigurations.${name}.config.networking.wakeOnDemand.triggers or [] != []) config.networking.tailnet.devices);
 
               dst = ["*"];
 
