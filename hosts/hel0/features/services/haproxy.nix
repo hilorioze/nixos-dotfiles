@@ -24,4 +24,6 @@
         default-server check resolvers tailnet init-addr none
     '';
   };
+
+  systemd.services.haproxy.reloadTriggers = [config.environment.etc."haproxy.cfg".source]; # the module reads the config through `/etc`, so a switch leaves the unit alone on a config change
 }
