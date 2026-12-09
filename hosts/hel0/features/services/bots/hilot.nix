@@ -157,28 +157,14 @@ in {
     };
 
     # hilot takes a single proxy; fail over between the home proxies behind one local port, in the order of `homeHosts`
-    haproxy = {
-      enable = true;
+    haproxy.config = let
+      mkServer = index: host: "server ${host.config.networking.hostName} ${host.config.networking.fqdn}:${toString host.config.services._3proxy.namedServices.hilot.bindPort}${lib.optionalString (index > 1) " backup"}";
+    in ''
+      listen hilot-proxy
+        bind 127.0.0.1:${toString proxyPort}
 
-      config = let
-        mkServer = index: host: "server ${host.config.networking.hostName} ${host.config.networking.fqdn}:${toString host.config.services._3proxy.namedServices.hilot.bindPort}${lib.optionalString (index > 1) " backup"}";
-      in ''
-        resolvers tailnet
-          # haproxy reads `resolv.conf` only at start, before tailscaled writes its resolver there at boot; public dns answers with lan addresses
-          nameserver tailscaled 100.100.100.100:53
-
-        listen hilot-proxy
-          mode tcp
-          bind 127.0.0.1:${toString proxyPort}
-
-          timeout connect 5s
-          timeout client 1h
-          timeout server 1h
-
-          default-server check resolvers tailnet init-addr none
-          ${lib.concatImapStringsSep "\n  " mkServer homeHosts}
-      '';
-    };
+        ${lib.concatImapStringsSep "\n  " mkServer homeHosts}
+    '';
 
     # chrome takes a proxy without its credentials, so this one passes its connections on to haproxy's with them
     _3proxy = {
