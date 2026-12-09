@@ -30,38 +30,137 @@ in {
     preauthKeySecret.restartUnits = ["headscale-setup.service"];
   in
     {
-      # to generate preauth-key:
-      #
-      # prefix=$(head -c 12 /dev/urandom | base64 -w0 | tr '+/' '-_' | tr -d '=' | head -c 12)
-      # secret=$(head -c 64 /dev/urandom | base64 -w0 | tr '+/' '-_' | tr -d '=' | head -c 64)
-      #
-      # hash=$(, htpasswd -bnBC 10 "" "$secret" | cut -d: -f2)
-      #
-      # printf 'hskey-auth-%s-%s\n' "$prefix" "$secret"
-      # printf 'prefix (`headscale-setup`): %s\nbcrypt-hash (sops): %s\n' "$prefix" "$hash"
-
       # keep-sorted start
       "services/headscale/control-plane/private-key" = headscaleSecret;
       "services/headscale/derp/private-key" = headscaleSecret;
-      "services/headscale/preauth-keys/alex/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/cex-nixos/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/cex/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/de0/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/deployer/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/fakesynology-nixos/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/fakesynology/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/guests/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/hel0/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/hilonix/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/lelonix/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/philone/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/puest/bcrypt-hash" = preauthKeySecret;
-      "services/headscale/preauth-keys/rhilone/bcrypt-hash" = preauthKeySecret;
       # keep-sorted end
     }
+    // lib.mapAttrs' (name: _device: lib.nameValuePair "services/headscale/preauth-keys/${name}/bcrypt-hash" preauthKeySecret) config.networking.tailnet.devices
     // lib.mapAttrs' (name: _machine: lib.nameValuePair "services/headscale/preauth-keys/agentbox-${name}/bcrypt-hash" preauthKeySecret) agentboxes.machines;
 
-  networking.firewall.allowedUDPPorts = [3478]; # DERP's STUN
+  networking = {
+    firewall.allowedUDPPorts = [3478]; # DERP's STUN
+
+    # to generate a preauth key:
+    #
+    # prefix=$(head -c 12 /dev/urandom | base64 -w0 | tr '+/' '-_' | tr -d '=' | head -c 12)
+    # secret=$(head -c 64 /dev/urandom | base64 -w0 | tr '+/' '-_' | tr -d '=' | head -c 64)
+    #
+    # hash=$(, htpasswd -bnBC 10 "" "$secret" | cut -d: -f2)
+    #
+    # printf 'hskey-auth-%s-%s\n' "$prefix" "$secret"
+    # printf 'prefix (`networking.tailnet.devices`): %s\nbcrypt-hash (sops): %s\n' "$prefix" "$hash"
+    tailnet.devices = {
+      # keep-sorted start block=yes newline_separated=yes
+      alex = {
+        user = "home";
+
+        preauthKeyPrefix = "Kcwr0qyWtfKk";
+      };
+
+      cex = {
+        user = "servers";
+
+        preauthKeyPrefix = "TdFEFr_3LCCw";
+
+        tagged = true;
+      };
+
+      cex-nixos = {
+        user = "servers";
+
+        preauthKeyPrefix = "GZ1kAaJno1fk";
+
+        tagged = true;
+      };
+
+      de0 = {
+        user = "servers";
+
+        preauthKeyPrefix = "_4UUyKD2QcfA";
+
+        tagged = true;
+      };
+
+      deployer = {
+        user = "deployer";
+
+        preauthKeyPrefix = "5c1CUxfdrFZt";
+
+        tagged = true;
+        shared = true; # each ci run registers a node of its own
+      };
+
+      fakesynology = {
+        user = "servers";
+
+        preauthKeyPrefix = "Q76i7ehmgJ3v";
+
+        tagged = true;
+      };
+
+      fakesynology-nixos = {
+        user = "servers";
+
+        preauthKeyPrefix = "l9TH_8LJuAQy";
+
+        tagged = true;
+      };
+
+      guests = {
+        user = "guests";
+
+        preauthKeyPrefix = "EGVD7hSFa9ZJ";
+
+        shared = true; # no stale devices pile up
+      };
+
+      hel0 = {
+        user = "servers";
+
+        preauthKeyPrefix = "YrADscVk6m_b";
+
+        tagged = true;
+      };
+
+      hilonix = {
+        user = "home";
+
+        preauthKeyPrefix = "zJHhX5mIU1gX";
+
+        tagged = true;
+      };
+
+      lelonix = {
+        user = "home";
+
+        preauthKeyPrefix = "B5unBUrzScHS";
+
+        tagged = true;
+      };
+
+      philone = {
+        user = "home";
+
+        preauthKeyPrefix = "OnH0J-BnUJOp";
+      };
+
+      puest = {
+        user = "home";
+
+        preauthKeyPrefix = "DK-DKLNZ_8aj";
+      };
+
+      rhilone = {
+        user = "home";
+
+        preauthKeyPrefix = "9FVXv0vVIjXL";
+
+        published = true;
+      };
+      # keep-sorted end
+    };
+  };
 
   services = {
     coredns.config = let
@@ -69,19 +168,7 @@ in {
 
       tailnetDomain = cfg.settings.dns.base_domain;
 
-      tailnetServerNodeNames = [
-        # keep-sorted start
-        "cex"
-        "cex-nixos"
-        "de0"
-        "fakesynology"
-        "fakesynology-nixos"
-        "hel0"
-        "hilonix"
-        "lelonix"
-        "rhilone"
-        # keep-sorted end
-      ];
+      tailnetServerNodeNames = lib.attrNames (lib.filterAttrs (_: device: device.published) config.networking.tailnet.devices);
     in
       lib.mkAfter ''
         (tailnet) {
@@ -145,23 +232,12 @@ in {
             # keep-sorted end
           };
 
-          tagOwners =
-            {
-              # keep-sorted start
-              "tag:cex" = [];
-              "tag:cex-nixos" = [];
-              "tag:de0" = [];
-              "tag:deployer" = [];
-              "tag:fakesynology" = [];
-              "tag:fakesynology-nixos" = [];
-              "tag:hel0" = [];
-              "tag:hilonix" = [];
-              "tag:lelonix" = [];
-              # keep-sorted end
-            }
-            // lib.genAttrs agentboxTags (_: []);
+          tagOwners = lib.genAttrs (lib.mapAttrsToList (name: _device: "tag:${name}") (lib.filterAttrs (_: device: device.tagged) config.networking.tailnet.devices) ++ agentboxTags) (_: []);
 
-          acls = [
+          acls = let
+            # the trusted computers of the home
+            homeTags = lib.mapAttrsToList (name: _device: "tag:${name}") (lib.filterAttrs (_: device: device.user == "home" && device.tagged) config.networking.tailnet.devices);
+          in [
             # all clients can reach hel0 on port 53 for split dns
             {
               action = "accept";
@@ -359,7 +435,7 @@ in {
             {
               action = "accept";
 
-              src = ["group:home" "tag:hilonix" "tag:lelonix"];
+              src = ["group:home"] ++ homeTags;
 
               dst = [
                 # keep-sorted start
@@ -369,19 +445,13 @@ in {
               ];
             }
 
-            # guests can reach other guests, hilonix and lelonix
+            # guests can reach other guests and the home computers
             {
               action = "accept";
 
               src = ["group:guests"];
 
-              dst = [
-                # keep-sorted start
-                "group:guests:*"
-                "tag:hilonix:*"
-                "tag:lelonix:*"
-                # keep-sorted end
-              ];
+              dst = map (target: "${target}:*") (["group:guests"] ++ homeTags);
             }
 
             # deployer can ssh to all deployable nodes
@@ -390,17 +460,7 @@ in {
 
               src = ["tag:deployer"];
 
-              dst = [
-                # keep-sorted start
-                "group:servers:22"
-                "tag:cex-nixos:22"
-                "tag:de0:22"
-                "tag:fakesynology-nixos:22"
-                "tag:hel0:22"
-                "tag:hilonix:22"
-                "tag:lelonix:22"
-                # keep-sorted end
-              ];
+              dst = ["group:servers:22"] ++ map (name: "tag:${name}:22") (lib.attrNames outputs.deploy.nodes);
             }
 
             # everyone can reach the https services of de0
@@ -438,14 +498,7 @@ in {
             }
           ];
 
-          autoApprovers.exitNode = [
-            # keep-sorted start
-            "tag:cex-nixos"
-            "tag:de0"
-            "tag:fakesynology-nixos"
-            "tag:hel0"
-            # keep-sorted end
-          ];
+          autoApprovers.exitNode = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: lib.elem "--advertise-exit-node" host.config.services.tailscale.extraUpFlags) outputs.nixosConfigurations);
         });
 
         derp.server = {
@@ -543,21 +596,18 @@ in {
           fi
         }
 
-        # keep-sorted start
-        agentboxes_id=$(ensure_user agentboxes)
-        deployer_id=$(ensure_user deployer)
-        guests_id=$(ensure_user guests)
-        home_id=$(ensure_user home)
-        servers_id=$(ensure_user servers)
-        # keep-sorted end
+        declare -A user_ids
+        for user in ${lib.concatStringsSep " " (lib.unique (lib.mapAttrsToList (_: device: device.user) config.networking.tailnet.devices ++ ["agentboxes"]))}; do
+          user_ids[$user]=$(ensure_user $user)
+        done
 
         reconcile_preauth_key() {
           local user_id=$1
           local preauth_key_prefix=$2
           local preauth_key_hash_path=$3
-          local node_tags=''${4:-[]}
-          local is_preauth_key_reusable=''${5:-0}
-          local is_node_ephemeral=''${6:-0} # if set then nodes registered through this key become ephemeral (auto-deleted after 2 min offline)
+          local node_tags=$4
+          local is_preauth_key_reusable=$5
+          local is_node_ephemeral=$6 # if set then nodes registered through this key become ephemeral (auto-deleted after 2 min offline)
 
           local preauth_key_hash=$(<$preauth_key_hash_path)
 
@@ -572,78 +622,6 @@ in {
           sqlite_cmd "SELECT id FROM pre_auth_keys WHERE prefix = '$preauth_key_prefix' LIMIT 1"
         }
 
-        # keep-sorted start block=yes newline_separated=true by_regex=services/headscale/([^/]+)/
-        alex_key_id=$(reconcile_preauth_key $home_id \
-          Kcwr0qyWtfKk \
-          ${config.sops.secrets."services/headscale/preauth-keys/alex/bcrypt-hash".path})
-
-        cex_key_id=$(reconcile_preauth_key $servers_id \
-          TdFEFr_3LCCw \
-          ${config.sops.secrets."services/headscale/preauth-keys/cex/bcrypt-hash".path} \
-          '["tag:cex"]')
-
-        cex_nixos_key_id=$(reconcile_preauth_key $servers_id \
-          GZ1kAaJno1fk \
-          ${config.sops.secrets."services/headscale/preauth-keys/cex-nixos/bcrypt-hash".path} \
-          '["tag:cex-nixos"]')
-
-        de0_key_id=$(reconcile_preauth_key $servers_id \
-          _4UUyKD2QcfA \
-          ${config.sops.secrets."services/headscale/preauth-keys/de0/bcrypt-hash".path} \
-          '["tag:de0"]')
-
-        deployer_key_id=$(reconcile_preauth_key $deployer_id \
-          5c1CUxfdrFZt \
-          ${config.sops.secrets."services/headscale/preauth-keys/deployer/bcrypt-hash".path} \
-          '["tag:deployer"]' \
-          1 \
-          1) # reusable and ephemeral (for ephemeral ci runners)
-
-        fakesynology_key_id=$(reconcile_preauth_key $servers_id \
-          Q76i7ehmgJ3v \
-          ${config.sops.secrets."services/headscale/preauth-keys/fakesynology/bcrypt-hash".path} \
-          '["tag:fakesynology"]')
-
-        fakesynology_nixos_key_id=$(reconcile_preauth_key $servers_id \
-          l9TH_8LJuAQy \
-          ${config.sops.secrets."services/headscale/preauth-keys/fakesynology-nixos/bcrypt-hash".path} \
-          '["tag:fakesynology-nixos"]')
-
-        guests_key_id=$(reconcile_preauth_key $guests_id \
-          EGVD7hSFa9ZJ \
-          ${config.sops.secrets."services/headscale/preauth-keys/guests/bcrypt-hash".path} \
-          '[]' \
-          1 \
-          1) # reusable and ephemeral (no stale device accumulation)
-
-        hel0_key_id=$(reconcile_preauth_key $servers_id \
-          YrADscVk6m_b \
-          ${config.sops.secrets."services/headscale/preauth-keys/hel0/bcrypt-hash".path} \
-          '["tag:hel0"]')
-
-        hilonix_key_id=$(reconcile_preauth_key $home_id \
-          zJHhX5mIU1gX \
-          ${config.sops.secrets."services/headscale/preauth-keys/hilonix/bcrypt-hash".path} \
-          '["tag:hilonix"]')
-
-        lelonix_key_id=$(reconcile_preauth_key $home_id \
-          B5unBUrzScHS \
-          ${config.sops.secrets."services/headscale/preauth-keys/lelonix/bcrypt-hash".path} \
-          '["tag:lelonix"]')
-
-        philone_key_id=$(reconcile_preauth_key $home_id \
-          OnH0J-BnUJOp \
-          ${config.sops.secrets."services/headscale/preauth-keys/philone/bcrypt-hash".path})
-
-        puest_key_id=$(reconcile_preauth_key $home_id \
-          DK-DKLNZ_8aj \
-          ${config.sops.secrets."services/headscale/preauth-keys/puest/bcrypt-hash".path})
-
-        rhilone_key_id=$(reconcile_preauth_key $home_id \
-          9FVXv0vVIjXL \
-          ${config.sops.secrets."services/headscale/preauth-keys/rhilone/bcrypt-hash".path})
-        # keep-sorted end
-
         ensure_preauth_key_used() {
           local key_id=$1
 
@@ -654,39 +632,11 @@ in {
           fi
         }
 
-        # mark preauth keys as used if nodes are already registered via them
-        # keep-sorted start
-        ensure_preauth_key_used $alex_key_id
-        ensure_preauth_key_used $cex_key_id
-        ensure_preauth_key_used $cex_nixos_key_id
-        ensure_preauth_key_used $de0_key_id
-        ensure_preauth_key_used $fakesynology_key_id
-        ensure_preauth_key_used $fakesynology_nixos_key_id
-        ensure_preauth_key_used $hel0_key_id
-        ensure_preauth_key_used $hilonix_key_id
-        ensure_preauth_key_used $lelonix_key_id
-        ensure_preauth_key_used $philone_key_id
-        ensure_preauth_key_used $puest_key_id
-        ensure_preauth_key_used $rhilone_key_id
-        # keep-sorted end
-
         get_node_id_by_key_id() {
           local key_id=$1
 
           sqlite_cmd "SELECT nodes.id FROM nodes WHERE auth_key_id = '$key_id' LIMIT 1"
         }
-
-        # keep-sorted start
-        alex_node_id=$(get_node_id_by_key_id $alex_key_id)
-        cex_nixos_node_id=$(get_node_id_by_key_id $cex_nixos_key_id)
-        cex_node_id=$(get_node_id_by_key_id $cex_key_id)
-        de0_node_id=$(get_node_id_by_key_id $de0_key_id)
-        fakesynology_nixos_node_id=$(get_node_id_by_key_id $fakesynology_nixos_key_id)
-        fakesynology_node_id=$(get_node_id_by_key_id $fakesynology_key_id)
-        hel0_node_id=$(get_node_id_by_key_id $hel0_key_id)
-        hilonix_node_id=$(get_node_id_by_key_id $hilonix_key_id)
-        lelonix_node_id=$(get_node_id_by_key_id $lelonix_key_id)
-        # keep-sorted end
 
         set_node_tags_by_node_id() {
           local node_id=$1
@@ -697,41 +647,50 @@ in {
           fi
         }
 
-        # ensure tags for already-registered nodes (preauth key tags only apply at registration time)
-        # keep-sorted start
-        set_node_tags_by_node_id "$cex_nixos_node_id" tag:cex-nixos
-        set_node_tags_by_node_id "$cex_node_id" tag:cex
-        set_node_tags_by_node_id "$de0_node_id" tag:de0
-        set_node_tags_by_node_id "$fakesynology_nixos_node_id" tag:fakesynology-nixos
-        set_node_tags_by_node_id "$fakesynology_node_id" tag:fakesynology
-        set_node_tags_by_node_id "$hel0_node_id" tag:hel0
-        set_node_tags_by_node_id "$hilonix_node_id" tag:hilonix
-        set_node_tags_by_node_id "$lelonix_node_id" tag:lelonix
-        # keep-sorted end
-
-        # every agentbox of de0, tagged by its name
-        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: ''
-            agentbox_key_id=$(reconcile_preauth_key $agentboxes_id \
-              ${machine.preauthKeyPrefix} \
-              ${config.sops.secrets."services/headscale/preauth-keys/agentbox-${name}/bcrypt-hash".path} \
-              '["tag:agentbox-${name}"]')
-
-            ensure_preauth_key_used $agentbox_key_id
-
-            set_node_tags_by_node_id "$(get_node_id_by_key_id $agentbox_key_id)" tag:agentbox-${name}
-          '')
-          agentboxes.machines)}
-
         rename_node_by_node_id() {
           local node_id=$1
           local new_node_name=$2
 
-          if [[ -n $node_id ]]; then
+          if [[ -n $node_id && $(sqlite_cmd "SELECT given_name FROM nodes WHERE id = $node_id") != "$new_node_name" ]]; then
             $headscale_cmd nodes rename --identifier $node_id $new_node_name
           fi
         }
 
-        rename_node_by_node_id "$alex_node_id" alex # ios sends `localhost` as hostname; rename to the desired name
+        # a device of its own keeps its tag and name once registered: the key's tags apply only at registration, and a device may send another hostname, as ios sends `localhost`
+        reconcile_device() {
+          local name=$1
+          local user=$2
+          local preauth_key_prefix=$3
+          local preauth_key_hash_path=$4
+          local is_tagged=$5
+          local is_shared=$6
+
+          local node_tags='[]'
+          if [[ $is_tagged == true ]]; then
+            node_tags="[\"tag:$name\"]"
+          fi
+
+          local key_id=$(reconcile_preauth_key ''${user_ids[$user]} $preauth_key_prefix $preauth_key_hash_path "$node_tags" $is_shared $is_shared) # unquoted, the brackets of the json would expand as a glob
+
+          if [[ $is_shared == true ]]; then
+            return
+          fi
+
+          ensure_preauth_key_used $key_id
+
+          local node_id=$(get_node_id_by_key_id $key_id)
+
+          if [[ $is_tagged == true ]]; then
+            set_node_tags_by_node_id "$node_id" tag:$name
+          fi
+
+          rename_node_by_node_id "$node_id" $name
+        }
+
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: device: "reconcile_device ${name} ${device.user} ${device.preauthKeyPrefix} ${config.sops.secrets."services/headscale/preauth-keys/${name}/bcrypt-hash".path} ${lib.boolToString device.tagged} ${lib.boolToString device.shared}") config.networking.tailnet.devices)}
+
+        # every agentbox of de0, tagged by its name
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: "reconcile_device agentbox-${name} agentboxes ${machine.preauthKeyPrefix} ${config.sops.secrets."services/headscale/preauth-keys/agentbox-${name}/bcrypt-hash".path} true false") agentboxes.machines)}
       '';
     };
   };
