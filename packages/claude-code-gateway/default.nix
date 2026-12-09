@@ -1,5 +1,6 @@
 {
   # keep-sorted start
+  atomic-file,
   claude-code-quotas,
   cliproxyapi-accounts,
   python3Packages,
@@ -9,6 +10,7 @@
 (writers.writePython3Bin "claude-code-gateway" {
   libraries = [
     # keep-sorted start
+    atomic-file
     claude-code-quotas
     cliproxyapi-accounts
     python3Packages.aiohttp

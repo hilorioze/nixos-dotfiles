@@ -11,6 +11,7 @@ from typing import Any
 
 import aiohttp
 from aiohttp import web
+from atomic_file import write_file
 from claude_code_quotas import describe_quota, is_reset
 from cliproxyapi_accounts import (
     ACCOUNT_ERRORS,
@@ -82,7 +83,7 @@ def write_session(session: str, **updates: Any) -> None:
         return
 
     sessions[session] = updated
-    SESSIONS_PATH.write_text(json.dumps(sessions))
+    write_file(SESSIONS_PATH, text=json.dumps(sessions))
 
 
 sessions: dict[str, dict[str, Any]] = read_sessions()

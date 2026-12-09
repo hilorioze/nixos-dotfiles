@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from atomic_file import write_file
 from firebase_messaging import FcmPushClient, FcmRegisterConfig
 from firebase_messaging.proto.mcs_pb2 import DataMessageStanza
 from pytapo import Tapo
@@ -168,22 +169,6 @@ def fetch_cameras() -> dict[str, str]:
     devices: list[dict[str, Any]] = call_cloud(method="getDeviceList", parameters={"deviceType": "SMART.IPCAMERA"})["result"]["deviceList"]
 
     return {device["deviceId"]: device["deviceMac"] for device in devices}
-
-
-def write_file(path: Path, *, text: str) -> None:
-    # readers and a crash see the old file or the new one, never a partly written one
-    temporary_path: Path = path.with_name(f"{path.name}.tmp")
-    with temporary_path.open("w") as file:
-        file.write(text)
-        file.flush()
-        os.fsync(file.fileno())
-
-    temporary_path.rename(path)
-
-    # the fsync of the file does not cover its new name in the folder
-    folder: int = os.open(path.parent, os.O_DIRECTORY)
-    os.fsync(folder)
-    os.close(folder)
 
 
 def export_cameras() -> None:

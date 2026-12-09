@@ -1,5 +1,6 @@
 {
   # keep-sorted start
+  atomic-file,
   cliproxyapi-accounts,
   python3Packages,
   writers,
@@ -8,6 +9,7 @@
 (writers.writePython3Bin "cliproxyapi-warmup" {
   libraries = [
     # keep-sorted start
+    atomic-file
     cliproxyapi-accounts
     python3Packages.aiohttp
     # keep-sorted end

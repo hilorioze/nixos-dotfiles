@@ -52,6 +52,7 @@
 
             # imported by the scripts in `packages`
             # keep-sorted start
+            (callPackage ./packages/atomic-file {})
             (callPackage ./packages/claude-code-quotas {})
             (callPackage ./packages/cliproxyapi-accounts {})
             # keep-sorted end

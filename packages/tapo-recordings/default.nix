@@ -1,5 +1,6 @@
 {
   # keep-sorted start
+  atomic-file,
   ffmpeg-headless,
   lib,
   python3Packages,
@@ -9,6 +10,7 @@
 (writers.writePython3Bin "tapo-recordings" {
   libraries = [
     # keep-sorted start
+    atomic-file
     python3Packages.firebase-messaging
     python3Packages.pytapo
     # keep-sorted end

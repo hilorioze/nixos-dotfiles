@@ -13,6 +13,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any, NamedTuple, Self
 
+from atomic_file import write_file
 from cliproxyapi_accounts import (
     ACCOUNT_ERRORS,
     FETCHERS,
@@ -41,10 +42,7 @@ BUDGET_PATH: Path = DEMAND_PATH.with_name("budgets.json")
 
 
 def write_state(path: Path, *, state: dict[str, Any]) -> None:
-    # a partial json file cannot be loaded on restart; write a copy and replace the old file atomically
-    staged: Path = path.with_suffix(".tmp")
-    staged.write_text(json.dumps(state))
-    staged.replace(path)
+    write_file(path, text=json.dumps(state))
 
 
 def report(event: dict[str, Any]) -> None:

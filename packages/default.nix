@@ -4,6 +4,7 @@ in
   {
     # keep-sorted start
     a2s = pkgs.callPackage ./a2s {};
+    atomic-file = pkgs.python3Packages.callPackage ./atomic-file {};
     blender-openskp = pkgs.callPackage ./blender-openskp {};
     bluetooth-volume-snap = pkgs.callPackage ./bluetooth-volume-snap {};
     blutter = pkgs.callPackage ./blutter {};
