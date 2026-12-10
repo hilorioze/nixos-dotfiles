@@ -508,6 +508,15 @@ in {
             }
           ];
 
+          nodeAttrs = [
+            # drop the 3s disco heartbeats on active connections; they keep phones awake
+            {
+              target = ["*"];
+
+              attr = ["silent-disco"];
+            }
+          ];
+
           autoApprovers.exitNode = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: lib.elem "--advertise-exit-node" host.config.services.tailscale.extraUpFlags) outputs.nixosConfigurations);
         });
 
