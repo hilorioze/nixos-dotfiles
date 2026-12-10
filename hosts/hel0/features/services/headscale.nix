@@ -158,6 +158,12 @@ in {
 
         published = true;
       };
+
+      tab8 = {
+        user = "home";
+
+        preauthKeyPrefix = "Y9xPOWo5CcbF";
+      };
       # keep-sorted end
     };
   };
