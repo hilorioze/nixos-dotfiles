@@ -3,6 +3,7 @@ import datetime
 import json
 import os
 import time
+import urllib.parse
 import uuid
 from collections import Counter
 from collections.abc import Callable
@@ -32,6 +33,8 @@ SESSIONS_PATH: Path = Path(os.environ["STATE_DIRECTORY"]) / "sessions.json"
 CLAUDE_CATALOG_URL: str = "https://downloads.claude.ai/model-catalog/v1/catalog.json"  # what claude orders its own picker by
 
 CLOAK_PREFIX: str = "claude-fable-5-dd-"  # cliproxyapi's disguise for foreign ids: claude lists only claude-like ones
+
+REMOTE_CONTROL_ACCOUNT: str = "hilorioze@gmail.com"  # the chats of every claude login go to this account
 
 BEHAVES_AS: str = "claude-opus-5-5"  # claude knows a foreign model only through a catalog one: set the most capable one claude doesn't gate behind usage credits
 
@@ -472,12 +475,27 @@ async def serve_model_picker(request: web.Request) -> web.Response:
     return web.json_response({"modelPicker": {"replaceBuiltInOptions": True, "options": options}, "modelSettings": settings})
 
 
+async def serve_remote_control_token(request: web.Request) -> web.Response:
+    # the token opens the whole claude.ai account, chats included; keep it away from keys of other people
+    if request.headers.get("Authorization") != f"Bearer {read_key('inference-key')}":
+        raise web.HTTPUnauthorized
+
+    files: list[dict[str, Any]] = (await call_management(method="GET", path="/auth-files"))["files"]
+    name: str = next(file["name"] for file in files if file["provider"] == "claude" and file["email"] == REMOTE_CONTROL_ACCOUNT)
+
+    # cliproxyapi refreshes the login, disabled or not; its holders only read it, a refresh of their own would revoke cliproxyapi's
+    credentials: dict[str, Any] = await call_management(method="GET", path=f"/auth-files/download?name={urllib.parse.quote(name)}")
+
+    return web.json_response({"access_token": credentials["access_token"], "expires_at": credentials["expired"], "organization_uuid": credentials["organization_uuid"]})
+
+
 def main() -> None:
     application: web.Application = web.Application(client_max_size=0)  # prompts with images outgrow the default megabyte
 
     application.add_routes([
         web.get("/model-picker", serve_model_picker),
         web.get("/quotas", serve_quotas),
+        web.get("/remote-control-token", serve_remote_control_token),
         web.route("*", "/{path:.*}", relay),
     ])
 
