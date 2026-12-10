@@ -45,10 +45,12 @@
           ms-vscode.cmake-tools
           ms-vscode.cpptools
           pkief.material-icon-theme
+          redhat.java
           redhat.vscode-yaml
           ritwickdey.liveserver
           rust-lang.rust-analyzer
           vadimcn.vscode-lldb
+          vscjava.vscode-gradle
           wakatime.vscode-wakatime
           # keep-sorted end
         ])
