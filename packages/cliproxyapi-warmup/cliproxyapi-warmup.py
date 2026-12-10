@@ -18,6 +18,7 @@ from cliproxyapi_accounts import (
     ACCOUNT_ERRORS,
     FETCHERS,
     WINDOW_LENGTHS,
+    LoginRejectedError,
     call_management,
     print_account_error,
     read_key,
@@ -587,6 +588,11 @@ async def fetch_entries(accounts: list[dict[str, Any]]) -> tuple[list[dict[str, 
 
         try:
             pools: list[dict[str, Any]] = await FETCHERS[account["provider"]](account)
+        # a rejected login serves no requests either, so the other accounts still measure the whole demand
+        except LoginRejectedError as error:
+            print_account_error(account, error=error)
+
+            continue
         except ACCOUNT_ERRORS as error:
             print_account_error(account, error=error)
             failed.add(account["provider"])

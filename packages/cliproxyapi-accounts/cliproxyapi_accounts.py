@@ -19,6 +19,11 @@ ACCOUNT_ERRORS: tuple[type[Exception], ...] = (aiohttp.ClientError, OSError, Run
 WINDOW_LENGTHS: dict[str, int] = {"5h": 18000, "7d": 604800}
 
 
+# the provider no longer takes the account's login, revoked or expired
+class LoginRejectedError(RuntimeError):
+    pass
+
+
 def read_key(name: str) -> str:
     with open(os.path.join(os.environ["CREDENTIALS_DIRECTORY"], name)) as file:
         return file.read()
@@ -52,6 +57,9 @@ async def send_provider_request(account: dict[str, Any], *, method: str, url: st
             "data": data,
         },
     )
+
+    if response["status_code"] == 401:
+        raise LoginRejectedError(f"{url} answered 401: {' '.join(response['body'].split())}")
 
     if response["status_code"] != 200:
         raise RuntimeError(f"{url} answered {response['status_code']}: {' '.join(response['body'].split())}")  # the provider's error message, on one journal line
