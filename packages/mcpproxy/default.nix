@@ -3,34 +3,39 @@
   fetchzip,
   lib,
   nix-update-script,
+  stdenvNoCC,
   # keep-sorted end
 }:
-fetchzip (finalAttrs: {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "mcpproxy";
 
   version = "0.77.0";
 
-  url = "https://github.com/smart-mcp-proxy/mcpproxy-go/releases/download/v${finalAttrs.version}/mcpproxy-${finalAttrs.version}-linux-arm64.tar.gz";
+  src = fetchzip {
+    url = "https://github.com/smart-mcp-proxy/mcpproxy-go/releases/download/v${finalAttrs.version}/mcpproxy-${finalAttrs.version}-linux-arm64.tar.gz";
 
-  hash = "sha256-CTsmE6Ws+NQQREaJIPcdTLG3VMvH3kvdWbDvkq03O9U=";
+    hash = "sha256-aoiEKb+Xi63DGo0UaXrNU4SEB+aLkKNtyP156bKgOM4=";
 
-  # the archive holds only the static binary
-  stripRoot = false;
-  postFetch = ''
-    mkdir $out/bin
-    mv $out/mcpproxy $out/bin
+    # the archive holds only the static binary
+    stripRoot = false;
+  };
+
+  installPhase = ''
+    runHook preInstall
+
+    install -D --mode=755 mcpproxy $out/bin/mcpproxy
+
+    runHook postInstall
   '';
 
-  # the package is the fetcher itself, which has no `src` for nix-update to find releases from
-  passthru.updateScript.command = nix-update-script {
-    extraArgs = ["--url=https://github.com/smart-mcp-proxy/mcpproxy-go"];
-  };
+  passthru.updateScript.command = nix-update-script {};
 
   meta = {
     description = "Proxy that puts many MCP servers behind one endpoint with tool discovery and quarantine";
     homepage = "https://github.com/smart-mcp-proxy/mcpproxy-go";
 
     license = lib.licenses.mit;
+    sourceProvenance = [lib.sourceTypes.binaryNativeCode];
 
     mainProgram = "mcpproxy";
 
