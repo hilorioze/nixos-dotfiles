@@ -50,7 +50,6 @@ in {
               export CLAUDE_CODE_GATEWAY_HINT_HEADERS=1 # let the gateway distinguish the main conversation from background requests
 
               export CLAUDE_CODE_PROMPT_CACHE_TTL=1h # without a claude.ai login, claude defaults to 5m
-              export ENABLE_TOOL_SEARCH=true # behind a base url other than anthropic's, claude assumes tool search is unsupported: it waits for every mcp server before the first turn and keeps tool search off in a conversation that has run without it
 
               # claude reads the picker once, at launch; its quotas are laid out for this terminal
               if [[ -t 0 ]]; then
@@ -64,7 +63,7 @@ in {
             else
               export HTTPS_PROXY=http://127.0.0.1:${toString remoteControlProxyPort} NODE_EXTRA_CA_CERTS=${config.xdg.stateHome}/${config.systemd.user.services.claude-remote-control-proxy.Service.StateDirectory}/mitmproxy-ca-cert.pem # move remote control to its own account, whatever claude is logged in to
 
-              unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CONFIG_DIR CLAUDE_CODE_GATEWAY_HINT_HEADERS CLAUDE_CODE_PROMPT_CACHE_TTL ENABLE_TOOL_SEARCH # a claude started from a gateway session with `CLAUDE_CODE_GATEWAY=` still inherits them
+              unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CONFIG_DIR CLAUDE_CODE_GATEWAY_HINT_HEADERS CLAUDE_CODE_PROMPT_CACHE_TTL # a claude started from a gateway session with `CLAUDE_CODE_GATEWAY=` still inherits them
             fi
           ''} \
             --add-flags '"''${picker[@]}"'
