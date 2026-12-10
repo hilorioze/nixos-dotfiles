@@ -10,6 +10,10 @@
 }: let
   # claude runs a daemon per config dir, and a background session gets that daemon's env; give gateway sessions a config dir of their own
   gatewayConfigDir = "${config.programs.claude-code.configDir}-gateway";
+
+  gatewayUrl = "https://claude-code-gateway.${outputs.nixosConfigurations.de0.config.networking.fqdn}";
+
+  remoteControlProxyPort = 8319;
 in {
   sops.secrets = {
     "apps/cliproxyapi/inference-key" = {};
@@ -39,7 +43,7 @@ in {
             picker=()
 
             if [[ -n ''${CLAUDE_CODE_GATEWAY-} ]]; then
-              export ANTHROPIC_BASE_URL=https://claude-code-gateway.${outputs.nixosConfigurations.de0.config.networking.fqdn} ANTHROPIC_AUTH_TOKEN=$(<${config.sops.secrets."apps/cliproxyapi/inference-key".path})
+              export ANTHROPIC_BASE_URL=${gatewayUrl} ANTHROPIC_AUTH_TOKEN=$(<${config.sops.secrets."apps/cliproxyapi/inference-key".path})
 
               export CLAUDE_CONFIG_DIR=${gatewayConfigDir}
 
@@ -58,6 +62,8 @@ in {
                 fi
               fi
             else
+              export HTTPS_PROXY=http://127.0.0.1:${toString remoteControlProxyPort} NODE_EXTRA_CA_CERTS=${config.xdg.stateHome}/${config.systemd.user.services.claude-remote-control-proxy.Service.StateDirectory}/mitmproxy-ca-cert.pem # move remote control to its own account, whatever claude is logged in to
+
               unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CONFIG_DIR CLAUDE_CODE_GATEWAY_HINT_HEADERS CLAUDE_CODE_PROMPT_CACHE_TTL ENABLE_TOOL_SEARCH # a claude started from a gateway session with `CLAUDE_CODE_GATEWAY=` still inherits them
             fi
           ''} \
@@ -376,7 +382,12 @@ in {
       "com.anthropic.claude-daemon" = {
         Install.WantedBy = ["default.target"]; # claude starts the unit itself only when a server-side flag is set; otherwise its first client spawns a daemon of its own
 
-        Unit.Description = "Claude daemon";
+        Unit = {
+          Description = "Claude daemon";
+
+          After = ["claude-remote-control-proxy.service"];
+          Wants = ["claude-remote-control-proxy.service"];
+        };
 
         Service = daemonService;
       };
@@ -392,6 +403,29 @@ in {
 
           {Environment = "CLAUDE_CODE_GATEWAY=1";}
         ];
+      };
+
+      # swap the claude.ai login of remote control requests for the one in the `-remote-control` config dir
+      claude-remote-control-proxy = {
+        Install.WantedBy = ["default.target"];
+
+        Unit.Description = "Claude remote control account proxy";
+
+        Service = {
+          StateDirectory = "claude-remote-control-proxy"; # mitmproxy generates its ca here
+
+          # the gateway hands out the remote control account's login that cliproxyapi keeps
+          Environment = [
+            "CLAUDE_CODE_GATEWAY_KEY_PATH=${config.sops.secrets."apps/cliproxyapi/inference-key".path}"
+            "CLAUDE_CODE_GATEWAY_URL=${gatewayUrl}"
+            "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}"
+          ];
+
+          ExecStart = "${lib.getExe' pkgs.mitmproxy "mitmdump"} --quiet --listen-host 127.0.0.1 --listen-port ${toString remoteControlProxyPort} --set confdir=\${STATE_DIRECTORY} --allow-hosts '^api\\\\.anthropic\\\\.com:443$' --scripts ${./claude-remote-control-proxy.py}";
+
+          Restart = "always";
+          RestartSec = 2;
+        };
       };
     };
   };

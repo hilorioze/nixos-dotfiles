@@ -46,6 +46,7 @@
             bleak
             dbus-fast
             firebase-messaging
+            mitmproxy
             plyvel
             pytapo
             zeroconf
