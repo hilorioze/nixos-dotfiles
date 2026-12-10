@@ -368,11 +368,19 @@ def record_session_account(request: web.Request, body: bytes, answer: aiohttp.Cl
     write_session(session, accounts=accounts | {model: index})
 
 
+async def check_key(request: web.Request) -> None:
+    keys: list[str] = (await call_management(method="GET", path="/api-keys"))["api-keys"]
+
+    # every cliproxyapi user may use the gateway with their own key
+    if request.headers.get("Authorization") not in [f"Bearer {key}" for key in keys]:
+        raise web.HTTPUnauthorized
+
+
 async def relay(request: web.Request) -> web.StreamResponse:
     # cliproxyapi sees the key only after the gateway has read the whole body, which lets anyone fill the gateway's memory with one huge body; check the key first
     # gatus checks `/healthz` without a key
-    if request.path != "/healthz" and request.headers.get("Authorization") != f"Bearer {read_key('inference-key')}":
-        raise web.HTTPUnauthorized
+    if request.path != "/healthz":
+        await check_key(request)
 
     body: bytes = await request.read()
     if request.path == "/v1/messages":
@@ -412,8 +420,7 @@ async def relay(request: web.Request) -> web.StreamResponse:
 
 
 async def serve_quotas(request: web.Request) -> web.Response:
-    if request.headers.get("Authorization") != f"Bearer {read_key('inference-key')}":
-        raise web.HTTPUnauthorized
+    await check_key(request)
 
     quotas: dict[str, list[dict[str, Any]]] = await read_quotas(STATUS_LINE_QUOTA_TIMEOUT)
 
@@ -435,8 +442,7 @@ async def serve_quotas(request: web.Request) -> web.Response:
 
 
 async def serve_model_picker(request: web.Request) -> web.Response:
-    if request.headers.get("Authorization") != f"Bearer {read_key('inference-key')}":
-        raise web.HTTPUnauthorized
+    await check_key(request)
 
     models, quotas, lineup = await asyncio.gather(read_catalog(), read_quotas(PICKER_QUOTA_TIMEOUT), read_claude_lineup())
 
@@ -476,7 +482,7 @@ async def serve_model_picker(request: web.Request) -> web.Response:
 
 
 async def serve_remote_control_token(request: web.Request) -> web.Response:
-    # the token opens the whole claude.ai account, chats included; keep it away from keys of other people
+    # the token opens the whole claude.ai account, chats included; only the owner's key gets it
     if request.headers.get("Authorization") != f"Bearer {read_key('inference-key')}":
         raise web.HTTPUnauthorized
 
