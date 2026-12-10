@@ -1,0 +1,20 @@
+diff --git a/lib/coreBundle.js b/lib/coreBundle.js
+index 840b1d0..6a82a41 100644
+--- a/lib/coreBundle.js
++++ b/lib/coreBundle.js
+@@ -69129,6 +69129,7 @@ var init_tab = __esm({
+       }
+       _handleRequest(request2) {
+         this._requests.push(request2);
++        ensureArrayLimit(this._requests, 1e3);
+         const wallTime = request2.timing().startTime || Date.now();
+         this._addLogEntry({ type: "request", wallTime, request: request2 });
+       }
+@@ -69156,6 +69157,7 @@ var init_tab = __esm({
+       }
+       _addLogEntry(entry) {
+         this._recentEventEntries.push(entry);
++        ensureArrayLimit(this._recentEventEntries, 1e3);
+       }
+       _onClose() {
+         this._clearCollectedArtifacts();

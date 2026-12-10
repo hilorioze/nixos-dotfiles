@@ -53,6 +53,7 @@
   (import ./nix-update-skip-update)
   (import ./nix-update-unstable)
   (import ./nsncd-overflow-threads)
+  (import ./patchright-core-tab-buffer-limits)
   (import ./pear-desktop-sponsorblock-replaced-video)
   (import ./pear-desktop-video-toggle-video-mode)
   (import ./plasma-pa-volume-step-snap)
