@@ -26,6 +26,7 @@
     ../../../features/ai/mcp.nix
     ../../../features/android/adb.nix
     ../../../features/android/quickshare.nix
+    ../../../features/android/signing.nix
     ../../../features/audio/oneplus-buds-pro-3.nix
     ../../../features/browsers/chromium
     ../../../features/browsers/librewolf.nix
