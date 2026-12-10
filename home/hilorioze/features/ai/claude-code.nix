@@ -138,30 +138,46 @@ in {
           command = lib.getExe pkgs.claude-code-status-line;
         };
 
-        # keep the computer awake and the displays on while claude works
-        hooks = let
-          # hooks run under `sh -c`, whose parent is the claude process; an inhibitor per process lets parallel sessions release only their own
-          mkInhibitorHook = action: unitType: {
-            type = "command";
-            command = "${lib.getExe' pkgs.systemd "systemctl"} --user ${action} claude-inhibit@$PPID.${unitType}";
-          };
+        hooks = lib.mkMerge [
+          # keep the computer awake and the displays on while claude works
+          (let
+            # hooks run under `sh -c`, whose parent is the claude process; an inhibitor per process lets parallel sessions release only their own
+            mkInhibitorHook = action: unitType: {
+              type = "command";
+              command = "${lib.getExe' pkgs.systemd "systemctl"} --user ${action} claude-inhibit@$PPID.${unitType}";
+            };
 
-          holdInhibitor = mkInhibitorHook "restart" "timer"; # the timer pulls the inhibitor in, restarting it only moves the lease end
-          releaseInhibitor = mkInhibitorHook "stop" "service";
-        in {
-          # a turn starts with a prompt or, woken by a finished background task, with a tool call
-          UserPromptSubmit = [{hooks = [holdInhibitor];}];
-          PreToolUse = [{hooks = [holdInhibitor];}];
+            holdInhibitor = mkInhibitorHook "restart" "timer"; # the timer pulls the inhibitor in, restarting it only moves the lease end
+            releaseInhibitor = mkInhibitorHook "stop" "service";
+          in {
+            # a turn starts with a prompt or, woken by a finished background task, with a tool call
+            UserPromptSubmit = [{hooks = [holdInhibitor];}];
+            PreToolUse = [{hooks = [holdInhibitor];}];
 
-          # not `Stop`: an interrupted turn skips it; `idle_prompt` comes as soon as a turn ends (`messageIdleNotifThresholdMs = 0`) and its background agents are done, `permission_prompt` after 6s of an unanswered permission dialog
-          Notification = [
-            {
-              matcher = "idle_prompt|permission_prompt";
+            # not `Stop`: an interrupted turn skips it; `idle_prompt` comes as soon as a turn ends (`messageIdleNotifThresholdMs = 0`) and its background agents are done, `permission_prompt` after 6s of an unanswered permission dialog
+            Notification = [
+              {
+                matcher = "idle_prompt|permission_prompt";
 
-              hooks = [releaseInhibitor];
-            }
-          ];
-        };
+                hooks = [releaseInhibitor];
+              }
+            ];
+          })
+
+          # keep the memory within its budgets and layout
+          (let
+            mkMemoryLintHook = tool: {
+              type = "command";
+              command = "${lib.getExe pkgs.python3} -I -B ${config.services.syncthing.settings.folders.claude.path}/tools/memory-maintenance/lint.py --hook ${config.programs.claude-code.settings.autoMemoryDirectory}"; # the lint lives next to the memory in the synced folder
+
+              "if" = "${tool}(/${config.programs.claude-code.settings.autoMemoryDirectory}/**)"; # a leading `//` marks an absolute path in permission rules
+            };
+          in {
+            PreToolUse = [{hooks = [(mkMemoryLintHook "Write")];}]; # refuses a new feedback file; rules go into the existing cards
+
+            PostToolUse = [{hooks = map mkMemoryLintHook ["Edit" "Write"];}]; # reports lint problems back to claude
+          })
+        ];
 
         permissions.deny = [
           # subagents aren't worth the quota they consume
