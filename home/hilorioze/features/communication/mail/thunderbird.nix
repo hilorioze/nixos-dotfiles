@@ -29,7 +29,16 @@
       usePKCE = true;
     };
   };
+
+  thunderbirdUserJs = ".thunderbird/${config.programs.thunderbird.profiles.default.name}/user.js";
 in {
+  # render `user.js` through sops to fill in the accounts' secret addresses
+  sops.templates."apps/thunderbird/user.js" = {
+    content = config.home.file.${thunderbirdUserJs}.text;
+
+    path = "${config.home.homeDirectory}/${thunderbirdUserJs}";
+  };
+
   programs = {
     thunderbird = {
       enable = true;
@@ -39,11 +48,12 @@ in {
 
         withExternalGnupg = true; # allow thunderbird to use system gpg-agent via gpgme
 
-        # explicit account display order instead of `accounts.email.accounts` default alphabetical order; also include the manually configured mailbox's id
+        # explicit account display order instead of `accounts.email.accounts` default alphabetical order
         accountsOrder = [
           "hilorioze@hilorioze.com"
           "hilorioze@gmail.com"
-          "account2" # manually configured mailbox's id
+          "mailbox-1"
+          "mailbox-2"
           # home-manager already automatically appends "Local Folders", which thunderbird assigns `account1`
         ];
 
@@ -74,42 +84,46 @@ in {
     plasma.configFile.emaildefaults.PROFILE_Default.EmailClient = "thunderbird.desktop"; # resolve plasma's `preferred://mailer` to thunderbird
   };
 
-  home.activation = let
-    thunderbirdProfileDir = "${config.home.homeDirectory}/.thunderbird/${config.programs.thunderbird.profiles.default.name}";
+  home = {
+    file.${thunderbirdUserJs}.enable = false; # sops writes it instead
 
-    # keep the fingerprint lowercased to match thunderbird's normalized value in the openpgp acceptance database; gpg accepts it as well
-    gpgPrimaryKeyFingerprint = "96715efaa4fb67f96d3b335258da93fdd2d02b8d";
-  in {
-    # merge the public key into thunderbird's `pubring.gpg` because it requires the public key in its rnp keyring even when signing with external gpg via gpgme; also preserve other public keys already imported there
-    exportGpgPublicKeyToThunderbird = lib.hm.dag.entryAfter ["writeBoundary" "importGpgKeys"] ''
-      run ${lib.getExe' pkgs.coreutils "mkdir"} --parents ${thunderbirdProfileDir}
+    activation = let
+      thunderbirdProfileDir = "${config.home.homeDirectory}/.thunderbird/${config.programs.thunderbird.profiles.default.name}";
 
-      ${lib.getExe pkgs.gnupg} --export ${gpgPrimaryKeyFingerprint} | run ${lib.getExe' pkgs.rnp "rnpkeys"} \
-        --homedir ${thunderbirdProfileDir} \
-        --import-keys -
-    '';
-
-    # mark own public key as verified in thunderbird's separate openpgp acceptance database because gpg ownertrust is not imported by gpgme
-    # create the acceptance schema as well, so accepting this key works for both fresh and existing profiles
-    # `personal` requires secret material in rnp; this profile keeps it in external gpg, so accept the exported public key as `verified`
-    acceptOwnGpgPublicKeyInThunderbird = let
-      thunderbirdOpenPgpDatabase = "${thunderbirdProfileDir}/openpgp.sqlite";
-    in
-      lib.hm.dag.entryAfter ["writeBoundary"] ''
+      # keep the fingerprint lowercased to match thunderbird's normalized value in the openpgp acceptance database; gpg accepts it as well
+      gpgPrimaryKeyFingerprint = "96715efaa4fb67f96d3b335258da93fdd2d02b8d";
+    in {
+      # merge the public key into thunderbird's `pubring.gpg` because it requires the public key in its rnp keyring even when signing with external gpg via gpgme; also preserve other public keys already imported there
+      exportGpgPublicKeyToThunderbird = lib.hm.dag.entryAfter ["writeBoundary" "importGpgKeys"] ''
         run ${lib.getExe' pkgs.coreutils "mkdir"} --parents ${thunderbirdProfileDir}
 
-        run ${lib.getExe pkgs.sqlite} -cmd '.timeout 5000' ${thunderbirdOpenPgpDatabase} \
-          "BEGIN;" \
-          "CREATE TABLE IF NOT EXISTS acceptance_email (fpr TEXT NOT NULL, email TEXT NOT NULL, UNIQUE(fpr, email));" \
-          "CREATE TABLE IF NOT EXISTS acceptance_decision (fpr TEXT NOT NULL, decision TEXT NOT NULL, UNIQUE(fpr));" \
-          "CREATE UNIQUE INDEX IF NOT EXISTS acceptance_email_i1 ON acceptance_email(fpr, email);" \
-          "CREATE UNIQUE INDEX IF NOT EXISTS acceptance__decision_i1 ON acceptance_decision(fpr);" \
-          "DELETE FROM acceptance_email WHERE fpr = '${gpgPrimaryKeyFingerprint}';" \
-          "INSERT OR REPLACE INTO acceptance_decision (fpr, decision) VALUES ('${gpgPrimaryKeyFingerprint}', 'verified');" \
-          "INSERT OR IGNORE INTO acceptance_email (fpr, email) VALUES ('${gpgPrimaryKeyFingerprint}', 'hilorioze@hilorioze.com');" \
-          "INSERT OR IGNORE INTO acceptance_email (fpr, email) VALUES ('${gpgPrimaryKeyFingerprint}', 'hilorioze@gmail.com');" \
-          "COMMIT;"
+        ${lib.getExe pkgs.gnupg} --export ${gpgPrimaryKeyFingerprint} | run ${lib.getExe' pkgs.rnp "rnpkeys"} \
+          --homedir ${thunderbirdProfileDir} \
+          --import-keys -
       '';
+
+      # mark own public key as verified in thunderbird's separate openpgp acceptance database because gpg ownertrust is not imported by gpgme
+      # create the acceptance schema as well, so accepting this key works for both fresh and existing profiles
+      # `personal` requires secret material in rnp; this profile keeps it in external gpg, so accept the exported public key as `verified`
+      acceptOwnGpgPublicKeyInThunderbird = let
+        thunderbirdOpenPgpDatabase = "${thunderbirdProfileDir}/openpgp.sqlite";
+      in
+        lib.hm.dag.entryAfter ["writeBoundary"] ''
+          run ${lib.getExe' pkgs.coreutils "mkdir"} --parents ${thunderbirdProfileDir}
+
+          run ${lib.getExe pkgs.sqlite} -cmd '.timeout 5000' ${thunderbirdOpenPgpDatabase} \
+            "BEGIN;" \
+            "CREATE TABLE IF NOT EXISTS acceptance_email (fpr TEXT NOT NULL, email TEXT NOT NULL, UNIQUE(fpr, email));" \
+            "CREATE TABLE IF NOT EXISTS acceptance_decision (fpr TEXT NOT NULL, decision TEXT NOT NULL, UNIQUE(fpr));" \
+            "CREATE UNIQUE INDEX IF NOT EXISTS acceptance_email_i1 ON acceptance_email(fpr, email);" \
+            "CREATE UNIQUE INDEX IF NOT EXISTS acceptance__decision_i1 ON acceptance_decision(fpr);" \
+            "DELETE FROM acceptance_email WHERE fpr = '${gpgPrimaryKeyFingerprint}';" \
+            "INSERT OR REPLACE INTO acceptance_decision (fpr, decision) VALUES ('${gpgPrimaryKeyFingerprint}', 'verified');" \
+            "INSERT OR IGNORE INTO acceptance_email (fpr, email) VALUES ('${gpgPrimaryKeyFingerprint}', 'hilorioze@hilorioze.com');" \
+            "INSERT OR IGNORE INTO acceptance_email (fpr, email) VALUES ('${gpgPrimaryKeyFingerprint}', 'hilorioze@gmail.com');" \
+            "COMMIT;"
+        '';
+    };
   };
 
   xdg.mimeApps.defaultApplications = {

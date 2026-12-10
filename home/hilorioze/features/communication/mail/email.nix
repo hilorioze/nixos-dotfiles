@@ -1,5 +1,23 @@
-{config, ...}: {
-  accounts.email.accounts = {
+{
+  # keep-sorted start
+  config,
+  lib,
+  # keep-sorted end
+  ...
+}: {
+  sops.secrets = {
+    # keep-sorted start numeric=yes
+    "apps/thunderbird/accounts/mailbox-1/domain" = {};
+    "apps/thunderbird/accounts/mailbox-1/local-part" = {};
+    "apps/thunderbird/accounts/mailbox-2/domain" = {};
+    "apps/thunderbird/accounts/mailbox-2/local-part" = {};
+    # keep-sorted end
+  };
+
+  accounts.email.accounts = let
+    # join the parts around a literal `@` because home-manager types `address` with `strMatching ".*@.*"`; sops fills them in only in thunderbird's `user.js`
+    mkMailboxAddress = name: "${config.sops.placeholder."apps/thunderbird/accounts/${name}/local-part"}@${config.sops.placeholder."apps/thunderbird/accounts/${name}/domain"}";
+  in {
     "hilorioze@hilorioze.com" = rec {
       primary = true;
 
@@ -51,5 +69,45 @@
 
       thunderbird.enable = true;
     };
+
+    "mailbox-1" = {
+      address = mkMailboxAddress "mailbox-1";
+      realName = "";
+
+      flavor = "gmail.com";
+
+      thunderbird.enable = true;
+    };
+
+    "mailbox-2" = rec {
+      address = mkMailboxAddress "mailbox-2";
+      realName = "";
+
+      flavor = "outlook.office365.com-ews"; # microsoft office's client gets no imap or smtp tokens (`AADSTS65002`), only ews ones
+
+      thunderbird = {
+        enable = true;
+
+        settings = _id:
+          {
+            "experimental.mail.ews.overrideOAuth.enabled" = true; # gates the per-account oauth overrides
+          }
+          # sign in as microsoft office, which every tenant has preapproved; the tenant requires admin approval for thunderbird's own client
+          // lib.mapAttrs' (name: lib.nameValuePair "mail.ews.server.details.${config.accounts.email.accounts."mailbox-2".ews.host}.${address}.${name}") {
+            useCustomDetails = true;
+
+            applicationId = "d3590ed6-52b3-4102-aeff-aad2292ab01c";
+            oauthScopes = "https://outlook.office365.com/EWS.AccessAsUser.All offline_access";
+
+            redirectUri = "https://login.microsoftonline.com/common/oauth2/nativeclient";
+            useExternalBrowser = false; # only thunderbird's own window catches the `nativeclient` redirect; office's client takes no loopback one
+
+            usePKCE = true;
+          };
+      };
+    };
   };
+
+  # empty the `git send-email` identities home-manager derives from every account; git config is a store file where the sops placeholders never resolve
+  programs.git.iniContent = lib.genAttrs ["sendemail.mailbox-1"] (_: lib.mkForce {});
 }
