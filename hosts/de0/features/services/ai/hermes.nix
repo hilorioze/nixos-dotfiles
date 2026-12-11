@@ -206,8 +206,6 @@
                 base_file_url = apiUrl;
               };
 
-            telegram.gateway_restart_notification = false; # every deploy restarts the gateway; drop its "shutting down" and "gateway online" messages from the chat
-
             display.platforms.telegram = {
               tool_progress = "verbose"; # telegram hides tool calls by default; show each one as it runs, with a terminal command whole, while "all" cuts it to one line
 

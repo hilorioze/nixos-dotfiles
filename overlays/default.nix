@@ -42,6 +42,7 @@
   (import ./hermes-agent-image-cache-model-path)
   (import ./hermes-agent-model-switch-configured-key)
   (import ./hermes-agent-openai-native-web-search-chat)
+  (import ./hermes-agent-skip-home-channel-restart-notices)
   (import ./hermes-agent-ssh-remote-kill)
   (import ./hermes-agent-sync-back-skip-runtime-cache)
   (import ./konsole-wayland-tab-dnd-fix)
