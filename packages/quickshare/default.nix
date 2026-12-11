@@ -3,6 +3,7 @@
   appimageTools,
   fetchurl,
   lib,
+  nix-update-script,
   # keep-sorted end
 }: let
   pname = "quickshare";
@@ -42,6 +43,11 @@ in
     extraInstallCommands = ''
       cp --recursive ${contents}/usr/share $out/
     '';
+
+    # upstream pushes a version tag before the release that carries the appimage, such as `v0.7`; follow published releases
+    passthru.updateScript.command = nix-update-script {
+      extraArgs = ["--use-github-releases"];
+    };
 
     meta = {
       description = "Implementation of Google's Nearby Connections, Nearby Presence, Fast Pair and QuickShare";
