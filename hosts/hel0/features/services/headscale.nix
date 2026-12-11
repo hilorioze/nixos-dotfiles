@@ -637,10 +637,10 @@ in {
         ensure_user() {
           local user_name=$1
 
-          local user_json=$($headscale_cmd users list --output json --name $user_name 2>/dev/null)
+          local user_id=$($headscale_cmd users list --output json --name $user_name 2>/dev/null | ${lib.getExe pkgs.jq} --raw-output '.[0].id // empty') # a missing user lists as `null`
 
-          if [[ -n $user_json && $user_json != "[]" ]]; then
-            ${lib.getExe pkgs.jq} --raw-output '.[0].id' <<<$user_json
+          if [[ -n $user_id ]]; then
+            echo $user_id
           else
             $headscale_cmd users create $user_name --output json 2>/dev/null | ${lib.getExe pkgs.jq} --raw-output '.id'
           fi
