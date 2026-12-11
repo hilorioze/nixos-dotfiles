@@ -164,6 +164,7 @@
                 "browser" # the agentbox's playwright behind its mcpproxy drives the browser instead
                 "computer_use" # would drive the desktop of de0, not of the agentbox
                 "connections" # installs catalog mcp servers as processes on de0 without asking in telegram, instead of behind the agentbox's mcpproxy
+                "delegation" # a subagent works in the same agentbox, but telegram never shows its tool calls
                 # keep-sorted end
               ];
 
