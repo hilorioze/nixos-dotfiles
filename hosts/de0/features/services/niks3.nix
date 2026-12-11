@@ -87,6 +87,7 @@
               # keep-sorted start
               "repo:hilorioze@107206970/cstrike-mod@1128394709:ref:refs/heads/main"
               "repo:hilorioze@107206970/hilot@1388112599:ref:refs/heads/main"
+              "repo:hilorioze@107206970/internet-tile@1491989165:ref:refs/heads/main"
               "repo:hilorioze@107206970/mud@1434581637:ref:refs/heads/main"
               "repo:hilorioze@107206970/nixos-dotfiles@1247733377:ref:refs/heads/main"
               # keep-sorted end
@@ -101,6 +102,7 @@
               # keep-sorted start
               "repo:hilorioze@107206970/cstrike-mod@1128394709:pull_request"
               "repo:hilorioze@107206970/hilot@1388112599:pull_request"
+              "repo:hilorioze@107206970/internet-tile@1491989165:pull_request"
               "repo:hilorioze@107206970/mud@1434581637:pull_request"
               "repo:hilorioze@107206970/nixos-dotfiles@1247733377:pull_request"
               # keep-sorted end
