@@ -1,0 +1,26 @@
+on:
+  workflow_call:
+    outputs:
+      tag-name:
+        description: Tag of the release this push created; empty when it created none
+
+        value: ${{ jobs.release-please.outputs.tag-name }}
+
+jobs:
+  release-please:
+    concurrency:
+      # one workflow run at a time; latest completes last
+      group: ${{ github.workflow }}
+
+      cancel-in-progress: false
+
+    outputs:
+      tag-name: ${{ steps.release-please.outputs.tag_name }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - id: release-please
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_PAT }} # workflows don't run on pull requests opened with `GITHUB_TOKEN`
