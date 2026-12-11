@@ -58,6 +58,7 @@
     ../../../features/development/wakatime.nix
     ../../../features/files/ark.nix
     ../../../features/files/dolphin.nix
+    ../../../features/files/poppler-utils.nix
     ../../../features/files/qbittorrent.nix
     ../../../features/files/syncthing/syncthing.nix
     ../../../features/files/syncthing/tray.nix
