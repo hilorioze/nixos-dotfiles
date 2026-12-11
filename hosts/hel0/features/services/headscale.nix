@@ -74,6 +74,15 @@ in {
         tagged = true;
       };
 
+      danil = {
+        user = "danil";
+
+        preauthKeyPrefix = "glX42okPf4g2";
+
+        shared = true; # each computer registers a node of its own
+        ephemeral = false; # a computer back from sleep or a reboot stays signed in
+      };
+
       de0 = {
         user = "servers";
 
@@ -512,6 +521,22 @@ in {
 
               app."https://tailscale.com/cap/wake-on-lan" = [{}];
             }
+
+            # danil goes out to the internet only through the exit nodes at home
+            {
+              src = ["danil@"];
+
+              dst = ["autogroup:internet"];
+
+              via = [
+                # keep-sorted start
+                "tag:cex-nixos"
+                "tag:fakesynology-nixos"
+                # keep-sorted end
+              ];
+
+              ip = ["*"];
+            }
           ];
 
           nodeAttrs = [
@@ -689,13 +714,14 @@ in {
           local preauth_key_hash_path=$4
           local is_tagged=$5
           local is_shared=$6
+          local is_ephemeral=$7
 
           local node_tags='[]'
           if [[ $is_tagged == true ]]; then
             node_tags="[\"tag:$name\"]"
           fi
 
-          local key_id=$(reconcile_preauth_key ''${user_ids[$user]} $preauth_key_prefix $preauth_key_hash_path "$node_tags" $is_shared $is_shared) # unquoted, the brackets of the json would expand as a glob
+          local key_id=$(reconcile_preauth_key ''${user_ids[$user]} $preauth_key_prefix $preauth_key_hash_path "$node_tags" $is_shared $is_ephemeral) # unquoted, the brackets of the json would expand as a glob
 
           if [[ $is_shared == true ]]; then
             return
@@ -712,10 +738,10 @@ in {
           rename_node_by_node_id "$node_id" $name
         }
 
-        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: device: "reconcile_device ${name} ${device.user} ${device.preauthKeyPrefix} ${config.sops.secrets."services/headscale/preauth-keys/${name}/bcrypt-hash".path} ${lib.boolToString device.tagged} ${lib.boolToString device.shared}") config.networking.tailnet.devices)}
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: device: "reconcile_device ${name} ${device.user} ${device.preauthKeyPrefix} ${config.sops.secrets."services/headscale/preauth-keys/${name}/bcrypt-hash".path} ${lib.boolToString device.tagged} ${lib.boolToString device.shared} ${lib.boolToString device.ephemeral}") config.networking.tailnet.devices)}
 
         # every agentbox of de0, tagged by its name
-        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: "reconcile_device agentbox-${name} agentboxes ${machine.preauthKeyPrefix} ${config.sops.secrets."services/headscale/preauth-keys/agentbox-${name}/bcrypt-hash".path} true false") agentboxes.machines)}
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: "reconcile_device agentbox-${name} agentboxes ${machine.preauthKeyPrefix} ${config.sops.secrets."services/headscale/preauth-keys/agentbox-${name}/bcrypt-hash".path} true false false") agentboxes.machines)}
       '';
     };
   };

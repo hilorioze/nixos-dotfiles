@@ -8,6 +8,7 @@
           user = lib.mkOption {
             type = enum [
               # keep-sorted start
+              "danil"
               "deployer"
               "guests"
               "home"
@@ -27,11 +28,18 @@
             default = false;
           };
 
-          # any number of nodes register through the key, and each goes away 2 min after going offline
+          # any number of nodes register through the key
           shared = lib.mkOption {
             type = bool;
 
             default = false;
+          };
+
+          # each node goes away 2 min after going offline
+          ephemeral = lib.mkOption {
+            type = bool;
+
+            default = config.shared;
           };
 
           # tailnet clients resolve the device's name in the public domain to its tailnet addresses
