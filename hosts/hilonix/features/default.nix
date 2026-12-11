@@ -16,6 +16,7 @@
     ../../common/features/gaming/mangohud.nix
     ../../common/features/gaming/steam.nix
     ../../common/features/hardware/bluetooth.nix
+    ../../common/features/hardware/display-watch
     ../../common/features/hardware/uinput.nix
     ../../common/features/media/gpu-screen-recorder.nix
     ../../common/features/network/avahi.nix
