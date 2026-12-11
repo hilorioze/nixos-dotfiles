@@ -21,6 +21,7 @@
         plugins = {
           # keep-sorted start
           bypass-age-restrictions.enabled = true;
+          do-not-track.enabled = true; # strip ads from the player; off by default
           quality-changer.enabled = true;
           sponsorblock.enabled = true;
           # keep-sorted end
