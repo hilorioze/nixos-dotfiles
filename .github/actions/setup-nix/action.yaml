@@ -5,14 +5,18 @@ runs:
   using: composite
 
   steps:
-    - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+    - uses: DeterminateSystems/determinate-nix-action@cd3e3d6d91e9e7ba9b416a3ad5e5ea1fbc2c072f # v3.25.0
       with:
-        extra_nix_config: |
+        extra-conf: |
           accept-flake-config = true
+
+          eval-cores = 0 # evaluate on every core (speeds up evaluation)
 
           fsync-metadata = false # performance over durability in ci; store is transient
 
           fallback = true # build from source when a substituter fails mid-download instead of failing the job
+
+        diagnostic-endpoint: "" # keep installer diagnostics from being sent to determinate systems
 
     # `nixConfig` applies only to flake commands; pass it to `--expr` and `--file` calls too
     - shell: bash
