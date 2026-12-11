@@ -29,6 +29,7 @@
     ../../common/features/network/tailscale/tailscale.nix
     ../../common/features/network/wake-on-demand
     ../../common/features/network/wol.nix
+    ../../common/features/nix/determinate-nix.nix
     ../../common/features/nix/home-manager.nix
     ../../common/features/nix/idle-builds.nix
     ../../common/features/nix/nix-monitored.nix
