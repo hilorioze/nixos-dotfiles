@@ -692,11 +692,11 @@
         "uv2nix": "uv2nix_3"
       },
       "locked": {
-        "lastModified": 1796680083,
-        "narHash": "sha256-BonDeNu+1nUgoCEHE2ufahvCrD5yhX79QpC0NS5wRyc=",
+        "lastModified": 1797009640,
+        "narHash": "sha256-0u7nDLXGzC0gDBgYYFutkxN2cCr1LfpSzHnMtYFRVIc=",
         "owner": "hilorioze",
         "repo": "hilot",
-        "rev": "6477a654d0d2259e7998bf9c15bb1498975208a6",
+        "rev": "44926301ed5f281ab5d432c240a31285107e49ff",
         "type": "github"
       },
       "original": {
