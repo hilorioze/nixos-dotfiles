@@ -71,5 +71,6 @@
   (import ./switch-to-configuration-user-units-after-wrappers)
   (import ./tailscale-multiple-wake-macs)
   (import ./traefik-skip-unused-cert-renewal)
+  (import ./yubikey-touch-detector-retry-flood-refusal)
   # keep-sorted end
 ]

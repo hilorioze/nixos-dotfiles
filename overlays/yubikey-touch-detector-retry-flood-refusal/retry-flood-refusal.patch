@@ -1,0 +1,47 @@
+diff --git a/notifier/libnotify.go b/notifier/libnotify.go
+index 9fc43a1..8299b42 100644
+--- a/notifier/libnotify.go
++++ b/notifier/libnotify.go
+@@ -2,6 +2,7 @@ package notifier
+ 
+ import (
+ 	"sync"
++	"time"
+ 
+ 	"github.com/esiqveland/notify"
+ 	"github.com/godbus/dbus/v5"
+@@ -13,6 +14,10 @@ const notificationsInterface = "org.freedesktop.Notifications"
+ const notificationsClosedSignal = notificationsInterface + ".NotificationClosed"
+ const notificationsPath dbus.ObjectPath = "/org/freedesktop/Notifications"
+ const nameHasNoOwnerError = "org.freedesktop.DBus.Error.NameHasNoOwner"
++const excessNotificationGenerationError = "org.freedesktop.Notifications.Error.ExcessNotificationGeneration"
++
++// KDE Plasma refuses a notification identical to the previous one within this time
++const excessNotificationGenerationDelay = time.Second
+ 
+ type notificationReference struct {
+ 	owner string
+@@ -122,6 +127,11 @@ func showNotification(conn *dbus.Conn, reference *notificationReference, notific
+ 	reference.useOwner(owner)
+ 	notification.ReplacesID = reference.id
+ 	id, err := sendNotification(conn, owner, *notification)
++	if isExcessNotificationGenerationError(err) {
++		// a new touch request right after the previous one was closed looks like a flood to plasma
++		time.Sleep(excessNotificationGenerationDelay)
++		id, err = sendNotification(conn, owner, *notification)
++	}
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -168,6 +178,11 @@ func isNameHasNoOwnerError(err error) bool {
+ 	return errors.As(err, &dbusError) && dbusError.Name == nameHasNoOwnerError
+ }
+ 
++func isExcessNotificationGenerationError(err error) bool {
++	var dbusError dbus.Error
++	return errors.As(err, &dbusError) && dbusError.Name == excessNotificationGenerationError
++}
++
+ func sendNotification(conn *dbus.Conn, owner string, notification notify.Notification) (uint32, error) {
+ 	actions := make([]string, 0, len(notification.Actions)*2)
+ 	for _, action := range notification.Actions {
