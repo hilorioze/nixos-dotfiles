@@ -1,0 +1,85 @@
+on:
+  push:
+    branches:
+      - main
+
+    paths:
+      - .github/workflows/update-hilot.yaml
+      - .github/actions/setup-nix/action.yaml
+
+      - flake.nix
+
+  schedule:
+    # run weekly on mondays at 00:00 utc
+    - cron: '0 0 * * 1'
+
+  workflow_dispatch:
+
+jobs:
+  update-hilot:
+    concurrency:
+      # one workflow run at a time; latest completes last
+      group: ${{ github.workflow }}
+
+      cancel-in-progress: false
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-nix
+
+      - id: update-hilot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pinned_tag=$(jq --raw-output .nodes.hilot.original.ref flake.lock)
+
+          # the releases after the pinned one, newest first
+          releases=$(gh api --paginate repos/hilorioze/hilot/releases --jq '.[] | {tag: .tag_name, notes: .body}' | jq --slurp --compact-output --arg pinned_tag $pinned_tag '
+            def version: ltrimstr("v") | split(".") | map(tonumber);
+
+            map(select((.tag | version) > ($pinned_tag | version))) | sort_by(.tag | version) | reverse
+          ')
+
+          if [[ $releases == '[]' ]]; then
+            exit 0
+          fi
+
+          latest_tag=$(jq --raw-output '.[0].tag' <<<$releases)
+
+          sed --in-place "s|\"github:hilorioze/hilot/$pinned_tag\"|\"github:hilorioze/hilot/$latest_tag\"|" flake.nix
+
+          nix flake update hilot
+
+          body=$RUNNER_TEMP/hilot-body.md
+
+          jq --raw-output --arg pinned_tag $pinned_tag '
+            "Updates [`hilot`](https://github.com/hilorioze/hilot) from `\($pinned_tag)` to `\(.[0].tag)`\n\n" +
+            (map(.notes) | join("\n\n"))
+          ' <<<$releases >$body
+
+          printf 'tag=%s\nbody-path=%s\n' $latest_tag $body >>$GITHUB_OUTPUT
+
+      - if: steps.update-hilot.outputs.body-path
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ secrets.HILOT_UPDATE_PAT }}
+
+          branch: automation/update-hilot
+          delete-branch: true
+
+          assignees: hilorioze
+          labels: |
+            dependencies
+            nix
+            flake
+            automated
+
+          commit-message: 'chore(deps/hilot): update to ${{ steps.update-hilot.outputs.tag }}'
+          title: 'chore(deps/hilot): update to ${{ steps.update-hilot.outputs.tag }}'
+
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> # defaults to the user who triggered the run
+
+          body-path: ${{ steps.update-hilot.outputs.body-path }}
