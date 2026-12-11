@@ -135,7 +135,7 @@ groups:
       - alert: camera_offline
 
         expr: router_host_active == 0 and on (mac) tapo_camera
-        for: 10m
+        for: 30m # the router marks a camera inactive for minutes at a time while it still answers
 
         labels:
           severity: critical
