@@ -285,4 +285,17 @@ groups:
         annotations:
           summary: "High system temperature on {{ $labels.instance }}"
       # keep-sorted end
+
+  - name: tapo
+    rules:
+      # an unreachable camera or a missing sd card leaves its recordings on the camera
+      - alert: camera_saving_failed
+
+        expr: tapo_camera_saving_failed == 1
+        for: 15m # the next detection's saver picks up what a failed one left
+
+        labels:
+          severity: critical
+        annotations:
+          summary: "Recordings of camera {{ $labels.alias }} aren't saved"
   # keep-sorted end

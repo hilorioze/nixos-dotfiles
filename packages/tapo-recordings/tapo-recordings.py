@@ -84,7 +84,9 @@ DETECTIONS_PATH: Path = STATE_PATH / "detections.json"  # the time of every rece
 LATEST_PATH: Path = STATE_PATH / "cameras.json"  # the alias and the time of the latest detection of every camera by its mac address
 SAVED_PATH: Path = STATE_PATH / "saved"  # a folder per camera with a file per saved recording, named by its start time
 
-METRICS_PATH: Path = Path(os.environ["RUNTIME_DIRECTORY"]) / "tapo-cameras.prom"  # every camera of the account, for the alerts to pick the cameras out of the router's hosts
+RUNTIME_PATH: Path = Path(os.environ["RUNTIME_DIRECTORY"])
+CAMERAS_METRICS_PATH: Path = RUNTIME_PATH / "tapo-cameras.prom"  # every camera of the account, for the alerts to pick the cameras out of the router's hosts
+SAVING_METRICS_PATH: Path = RUNTIME_PATH / "tapo-saving.prom"  # whether the latest saving thread of every camera saved all its recordings
 
 seen: dict[str, int] = json.loads(DETECTIONS_PATH.read_text()) if DETECTIONS_PATH.exists() else {}
 cameras: dict[str, str] = {}  # the mac address of every camera by its device id
@@ -95,6 +97,8 @@ latest: dict[str, dict[str, Any]] = json.loads(LATEST_PATH.read_text()) if LATES
 last_detected_at: dict[str, float] = {}  # when a new detection or a restart last asked its saving thread to keep going
 savers: dict[str, threading.Thread] = {}  # the thread saving its recordings
 savers_lock: threading.Lock = threading.Lock()  # a detection either reaches a running saver or starts a new one, never one that is quitting
+saving_failed: dict[str, bool] = {}  # whether its latest saving thread left a recording unsaved
+saving_failed_lock: threading.Lock = threading.Lock()  # savers of several cameras rewrite the same metrics file
 
 
 def post_cloud(*, path: str, parameters: dict[str, Any], query: dict[str, str]) -> dict[str, Any]:
@@ -171,11 +175,20 @@ def fetch_cameras() -> dict[str, str]:
     return {device["deviceId"]: device["deviceMac"] for device in devices}
 
 
-def export_cameras() -> None:
+def format_mac(mac: str) -> str:
     # the notation of the router's hosts metrics, which the alerts join on
-    macs: list[str] = [":".join(mac[index : index + 2] for index in range(0, len(mac), 2)).lower() for mac in cameras.values()]
+    return ":".join(mac[index : index + 2] for index in range(0, len(mac), 2)).lower()
 
-    write_file(METRICS_PATH, text="".join(f'tapo_camera{{mac="{mac}"}} 1\n' for mac in macs))
+
+def export_cameras() -> None:
+    write_file(CAMERAS_METRICS_PATH, text="".join(f'tapo_camera{{mac="{format_mac(mac)}"}} 1\n' for mac in cameras.values()))
+
+
+def export_saving(mac: str, *, failed: bool) -> None:
+    with saving_failed_lock:
+        saving_failed[mac] = failed
+
+        write_file(SAVING_METRICS_PATH, text="".join(f'tapo_camera_saving_failed{{mac="{format_mac(camera)}",alias="{latest[camera]["alias"]}"}} {int(camera_failed)}\n' for camera, camera_failed in saving_failed.items()))
 
 
 def register_push() -> None:
@@ -297,7 +310,7 @@ def import_clip(clip_path: Path, *, recording: dict[str, Any], camera_path: Path
             path.rename(destination_path)
 
 
-def save_recordings(mac: str) -> None:
+def save_recordings(mac: str) -> bool:
     camera_path: Path = IMPORT_PATH / mac
     saved_path: Path = SAVED_PATH / mac
 
@@ -372,7 +385,16 @@ def save_recordings(mac: str) -> None:
             if last_detected_at[mac] < listed_at:
                 del savers[mac]
 
-                return
+                return not failed
+
+
+def run_saver(mac: str) -> None:
+    saved: bool = False
+
+    try:
+        saved = save_recordings(mac)
+    finally:
+        export_saving(mac, failed=not saved)  # an unreachable camera or a missing sd card ends the thread with an exception
 
 
 def start_saving(mac: str) -> None:
@@ -381,7 +403,7 @@ def start_saving(mac: str) -> None:
         last_detected_at[mac] = time.time()
 
         if mac not in savers or not savers[mac].is_alive():
-            savers[mac] = threading.Thread(target=save_recordings, args=(mac,), daemon=True)  # a daemon, so that a failed cloud request still ends the process
+            savers[mac] = threading.Thread(target=run_saver, args=(mac,), daemon=True)  # a daemon, so that a failed cloud request still ends the process
             savers[mac].start()
 
 
