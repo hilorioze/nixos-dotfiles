@@ -20,6 +20,8 @@ jobs:
     permissions:
       id-token: write # required so niks3 can authenticate via oidc
 
+      contents: read # required to check out private repos
+
     concurrency:
       # one cache upload per branch; latest completes last
       group: ${{ github.workflow }}-${{ github.ref }}

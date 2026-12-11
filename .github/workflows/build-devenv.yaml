@@ -30,6 +30,8 @@ jobs:
     permissions:
       id-token: write # required so niks3 can authenticate via oidc
 
+      contents: read # required to check out private repos
+
     concurrency:
       # one run per pull request number or branch; latest completes last
       group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
