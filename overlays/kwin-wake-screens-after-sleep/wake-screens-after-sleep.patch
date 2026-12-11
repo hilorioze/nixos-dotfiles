@@ -1,0 +1,30 @@
+diff --git a/src/workspace.cpp b/src/workspace.cpp
+index 7f906db..51e664b 100644
+--- a/src/workspace.cpp
++++ b/src/workspace.cpp
+@@ -82,6 +82,7 @@
+ #include <KLocalizedString>
+ #include <QCryptographicHash>
+ #include <QDBusConnection>
++#include <QDBusInterface>
+ #include <QDBusPendingCall>
+ #include <QMetaProperty>
+ #include <ranges>
+@@ -383,6 +384,17 @@ void Workspace::init()
+     });
+     connect(kwinApp()->session(), &Session::awoke, this, [this]() {
+         m_sleepPending = false;
++        // The input that woke the system may never reach us, for example if
++        // the kernel switched to its suspend console, so wake the screens up
++        // unless the lid is closed. That includes the lid switch events, so
++        // ask logind about the lid.
++        const QDBusInterface login1(QStringLiteral("org.freedesktop.login1"),
++                                    QStringLiteral("/org/freedesktop/login1"),
++                                    QStringLiteral("org.freedesktop.login1.Manager"),
++                                    QDBusConnection::systemBus());
++        if (!login1.property("LidClosed").toBool()) {
++            requestDpmsState(DpmsState::On);
++        }
+     });
+ 
+     m_sleepInhibitor = kwinApp()->session()->delaySleep("turning screens off");
