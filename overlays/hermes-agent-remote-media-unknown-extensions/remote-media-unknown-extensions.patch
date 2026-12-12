@@ -1,0 +1,49 @@
+diff --git a/gateway/media_fetch.py b/gateway/media_fetch.py
+index 72bab43c..5a773ad3 100644
+--- a/gateway/media_fetch.py
++++ b/gateway/media_fetch.py
+@@ -76,6 +76,28 @@ def _active_remote_env():
+     return get_active_env(get_session_env("HERMES_SESSION_ID") or get_session_env("HERMES_SESSION_KEY") or "default")
+ 
+ 
++def remote_media_candidate(path: str) -> Optional[str]:
++    """Sandbox path a ``MEDIA:`` tag may name when the host cannot see it, else None. A string check
++    only (no fetch), cheap enough for tag scans; ``fetch_remote_media`` does the real fetch at delivery."""
++    from gateway.media_policy import media_delivery_strict
++    if media_delivery_strict():
++        return None
++    env = _active_remote_env()
++    if env is None:
++        return None
++    from gateway.platforms.base import _normalize_media_tag_path
++
++    remote_home = getattr(env, "_remote_home", None)
++    candidate = posixpath.normpath(_normalize_media_tag_path(str(path)) or "")
++    if candidate == "~" or candidate.startswith("~/"):
++        if not remote_home:
++            return None
++        candidate = posixpath.normpath(posixpath.join(remote_home, candidate[2:]))
++    if not candidate.startswith("/") or remote_path_is_denied(candidate, remote_home):
++        return None
++    return candidate
++
++
+ def fetch_remote_media(path: str) -> Optional[str]:
+     """Host path of a validated copy of sandbox file ``path``, or None (never raises). Only fires
+     when a remote backend is active; the caller has already failed local validation."""
+diff --git a/gateway/platforms/base.py b/gateway/platforms/base.py
+index d34672f8..dee1a7c7 100644
+--- a/gateway/platforms/base.py
++++ b/gateway/platforms/base.py
+@@ -1258,7 +1258,10 @@ def _match_extensionless_path(scan_text: str, match: re.Match) -> Optional[tuple
+         if safe:
+             return safe, start + tok_end
+         pos = tok_end
+-    return None
++    # A path the host cannot see may live in the remote sandbox; delivery fetches it (#466).
++    from gateway.media_fetch import remote_media_candidate
++    remote = remote_media_candidate(path)
++    return (remote, match.end("path")) if remote else None
+ 
+ 
+ def _normalize_media_tag_path(raw: str) -> str:
