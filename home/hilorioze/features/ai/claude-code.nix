@@ -131,6 +131,8 @@ in {
 
         verbose = true; # show full tool output
 
+        tui = "default"; # print into the terminal's scrollback and leave the mouse to konsole
+
         env = {
           CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1"; # disable the "How is Claude doing this session?" survey
 
