@@ -1,7 +1,11 @@
 import asyncio
+import base64
 import datetime
+import hashlib
+import html
 import json
 import os
+import secrets
 import time
 import urllib.parse
 import uuid
@@ -28,7 +32,15 @@ from cliproxyapi_accounts import (
 HOST: str = os.environ["CLAUDE_CODE_GATEWAY_HOST"]
 PORT: int = int(os.environ["CLAUDE_CODE_GATEWAY_PORT"])
 
+GATEWAY_URL: str = os.environ["CLAUDE_CODE_GATEWAY_URL"]
+
+OIDC_ISSUER: str = os.environ["CLAUDE_CODE_GATEWAY_OIDC_ISSUER"]
+OIDC_CLIENT_ID: str = os.environ["CLAUDE_CODE_GATEWAY_OIDC_CLIENT_ID"]
+
 SESSIONS_PATH: Path = Path(os.environ["STATE_DIRECTORY"]) / "sessions.json"
+LOGINS_PATH: Path = Path(os.environ["STATE_DIRECTORY"]) / "logins.json"
+
+USERS: dict[str, str] = json.loads(read_key("users.json"))  # the cliproxyapi key each authentik user's logins spend
 
 CLAUDE_CATALOG_URL: str = "https://downloads.claude.ai/model-catalog/v1/catalog.json"  # what claude orders its own picker by
 
@@ -54,6 +66,16 @@ REVIEWERS: dict[str, str] = {
 HELPERS: dict[str, str] = {
     "codex": "codex/gpt-6-luna",
 }
+
+ACCESS_TOKEN_LIFETIME: int = 3600  # a deactivated authentik user loses access at the next refresh
+LOGIN_IDLE_LIMIT: int = 30 * 24 * 3600  # authentik's default refresh token validity
+DEVICE_CODE_LIFETIME: int = 600
+
+DEVICE_GRANT: str = "urn:ietf:params:oauth:grant-type:device_code"
+
+USER_CODE_ALPHABET: str = "BCDFGHJKLMNPQRSTVWXZ"  # rfc 8628's: no vowels, so no words
+
+USER_CODE_FORM: str = '<form action="/device"><input name="user_code" placeholder="XXXX-XXXX" autofocus> <button>Sign in</button></form>'
 
 QUOTA_MIN_AGE: float = 30  # the status line renders many times per turn
 QUOTA_MAX_AGE: float = 300  # the subscriptions are spent outside cliproxyapi too
@@ -90,6 +112,32 @@ def write_session(session: str, **updates: Any) -> None:
 
 
 sessions: dict[str, dict[str, Any]] = read_sessions()
+
+
+def read_logins() -> dict[str, dict[str, Any]]:
+    if LOGINS_PATH.is_file():
+        return json.loads(LOGINS_PATH.read_text())
+
+    return {}
+
+
+def write_logins() -> None:
+    now: float = time.time()
+
+    for idle in [refresh_hash for refresh_hash, login in logins.items() if now - login["refreshed_at"] > LOGIN_IDLE_LIMIT]:
+        del logins[idle]
+
+    for login in logins.values():
+        login["access_tokens"] = {access_hash: expires_at for access_hash, expires_at in login["access_tokens"].items() if expires_at > now}
+
+    write_file(LOGINS_PATH, text=json.dumps(logins))
+
+
+# by the hash of each login's refresh token
+logins: dict[str, dict[str, Any]] = read_logins()
+
+# sign-ins in progress, by device code
+authorizations: dict[str, dict[str, Any]] = {}
 
 
 def read_claude_quota(quota: dict[str, Any]) -> list[dict[str, Any]]:
@@ -248,17 +296,21 @@ async def read_catalog() -> list[dict[str, Any]]:
 
     providers: list[str] = sorted({split_model(model["id"])[0] for model in models})
 
-    # cliproxyapi's claude model list omits thinking support; read its full definitions
+    # cliproxyapi's model list omits thinking support, descriptions and tool use; read its full definitions
     definitions: list[dict[str, Any]] = await asyncio.gather(*(call_management(method="GET", path=f"/model-definitions/{provider}") for provider in providers))
 
-    limits: dict[tuple[str, str], str] = {}
-    for provider, definition in zip(providers, definitions, strict=True):
-        for model in definition["models"]:
-            levels: list[str] = [level for level in EFFORT_LEVELS if level in model.get("thinking", {}).get("levels", [])]
-            if levels:
-                limits[provider, model["id"]] = levels[-1]
+    known: dict[tuple[str, str], dict[str, Any]] = {(provider, model["id"]): model for provider, definition in zip(providers, definitions, strict=True) for model in definition["models"]}
 
-    return [{**model, "max_effort_level": limits.get(split_model(model["id"]))} for model in models]
+    return [{**model, "definition": known[split_model(model["id"])]} for model in models]
+
+
+async def read_session_catalog() -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    models, quotas, lineup = await asyncio.gather(read_catalog(), read_quotas(PICKER_QUOTA_TIMEOUT), read_claude_lineup())
+
+    # claude needs models that answer in text, which leaves out the image ones
+    usable: list[dict[str, Any]] = [model for model in models if "text" in model["definition"].get("supportedOutputModalities", [])]
+
+    return order_models(catalog=usable, lineup=lineup, quotas=quotas), quotas
 
 
 async def read_claude_lineup() -> list[str] | None:
@@ -304,6 +356,48 @@ def label_model(model: dict[str, Any]) -> str:
     provider, _ = split_model(model["id"])
 
     return model["display_name"] if provider == "claude" else f"{provider.capitalize()} · {model['display_name']}"
+
+
+def read_max_effort_level(definition: dict[str, Any]) -> str | None:
+    levels: list[str] = [level for level in EFFORT_LEVELS if level in definition.get("thinking", {}).get("levels", [])]
+
+    return levels[-1] if levels else None
+
+
+def build_picker(catalog: list[dict[str, Any]], *, descriptions: list[str]) -> dict[str, Any]:
+    options: list[dict[str, str]] = []
+    settings: dict[str, dict[str, str]] = {}
+    for model, description in zip(catalog, descriptions, strict=True):
+        # under its own id a foreign model gets its own effort in `modelSettings`, not the one of the disguise
+        model_id: str = uncloak_model(model["id"])
+
+        option: dict[str, str] = {
+            "model": model_id,
+            "label": label_model(model),
+            "description": description,
+        }
+
+        if split_model(model["id"])[0] != "claude":
+            option["behavesAs"] = BEHAVES_AS
+
+        options.append(option)
+
+        max_effort_level: str | None = read_max_effort_level(model["definition"])
+        if max_effort_level is not None:
+            settings[model_id] = {"maxEffortLevel": max_effort_level}
+
+    # the built-in rows would repeat or add claude models besides the catalog's
+    return {"modelPicker": {"replaceBuiltInOptions": True, "options": options}, "modelSettings": settings}
+
+
+def build_login_settings(catalog: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "env": {
+            "CLAUDE_CODE_PROMPT_CACHE_TTL": "1h",  # without a claude.ai login, claude defaults to 5m
+            "CLAUDE_CODE_GATEWAY_HINT_HEADERS": "1",  # let the gateway distinguish the main conversation from background requests
+        },
+        **build_picker(catalog, descriptions=[model["definition"].get("description", "") for model in catalog]),  # cliproxyapi describes only the newer claude models
+    }
 
 
 def resolve_helper(provider: str, model: str) -> str | None:
@@ -368,19 +462,86 @@ def record_session_account(request: web.Request, body: bytes, answer: aiohttp.Cl
     write_session(session, accounts=accounts | {model: index})
 
 
-async def check_key(request: web.Request) -> None:
+def hash_token(token: str) -> str:
+    # the state keeps only hashes, so a copy of it signs nobody in
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def find_login(access_token: str) -> dict[str, Any] | None:
+    access_hash: str = hash_token(access_token)
+    now: float = time.time()
+
+    return next((login for login in logins.values() if login["access_tokens"].get(access_hash, 0) > now), None)
+
+
+async def resolve_key(request: web.Request) -> str:
+    credential: str = request.headers.get("Authorization", "").removeprefix("Bearer ")
+
+    # a login spends its user's key; a user removed from `USERS` loses it at once
+    login: dict[str, Any] | None = find_login(credential)
+    if login is not None and login["user"] in USERS:
+        return USERS[login["user"]]
+
     keys: list[str] = (await call_management(method="GET", path="/api-keys"))["api-keys"]
 
     # every cliproxyapi user may use the gateway with their own key
-    if request.headers.get("Authorization") not in [f"Bearer {key}" for key in keys]:
-        raise web.HTTPUnauthorized
+    if credential not in keys:
+        # without `x-should-retry` claude retries for about three minutes before it asks to log in again
+        raise web.HTTPUnauthorized(
+            text=json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "unknown or expired credential"}}),
+            content_type="application/json",
+            headers={"x-should-retry": "false"},
+        )
+
+    return credential
+
+
+def answer_oauth_error(error: str, *, status: int = 400) -> web.Response:
+    return web.json_response({"error": error}, status=status)
+
+
+def answer_page(text: str, *, status: int = 200) -> web.Response:
+    return web.Response(text=f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Claude Code</title><p>{text}', content_type="text/html", status=status)
+
+
+async def read_oidc_configuration() -> dict[str, Any]:
+    async with aiohttp.ClientSession(raise_for_status=True) as client, client.get(f"{OIDC_ISSUER}.well-known/openid-configuration") as answer:
+        return await answer.json()
+
+
+async def request_oidc_tokens(form: dict[str, str]) -> dict[str, Any] | None:
+    configuration: dict[str, Any] = await read_oidc_configuration()
+
+    async with aiohttp.ClientSession() as client, client.post(configuration["token_endpoint"], data={**form, "client_id": OIDC_CLIENT_ID}) as answer:
+        # authentik refuses a used code and the refresh of a deactivated user, whose tokens it deletes
+        if answer.status == 400:
+            return None
+
+        answer.raise_for_status()
+
+        return await answer.json()
+
+
+def issue_tokens(login: dict[str, Any]) -> dict[str, Any]:
+    access_token: str = secrets.token_urlsafe(32)
+    refresh_token: str = secrets.token_urlsafe(32)
+
+    login["access_tokens"][hash_token(access_token)] = time.time() + ACCESS_TOKEN_LIFETIME
+    logins[hash_token(refresh_token)] = login
+
+    write_logins()
+
+    # claude shows the email and asks to confirm it; a user without one signs in at once
+    return {"access_token": access_token, "token_type": "Bearer", "expires_in": ACCESS_TOKEN_LIFETIME, "refresh_token": refresh_token, "email": login["email"]}
 
 
 async def relay(request: web.Request) -> web.StreamResponse:
+    headers: list[tuple[str, str]] = [(name, value) for name, value in request.headers.items() if name.lower() not in FRAMING_HEADERS | {"authorization"}]
+
     # cliproxyapi sees the key only after the gateway has read the whole body, which lets anyone fill the gateway's memory with one huge body; check the key first
     # gatus checks `/healthz` without a key
     if request.path != "/healthz":
-        await check_key(request)
+        headers.append(("Authorization", f"Bearer {await resolve_key(request)}"))  # cliproxyapi knows no logins, only their users' keys
 
     body: bytes = await request.read()
 
@@ -395,8 +556,6 @@ async def relay(request: web.Request) -> web.StreamResponse:
             return routed
 
         body = routed
-
-    headers: list[tuple[str, str]] = [(name, value) for name, value in request.headers.items() if name.lower() not in FRAMING_HEADERS]
 
     # claude hanging up cancels the handler, which closes the upstream connection
     # the body stays compressed, as its `content-encoding` says
@@ -422,7 +581,7 @@ async def relay(request: web.Request) -> web.StreamResponse:
 
 
 async def serve_quotas(request: web.Request) -> web.Response:
-    await check_key(request)
+    await resolve_key(request)
 
     quotas: dict[str, list[dict[str, Any]]] = await read_quotas(STATUS_LINE_QUOTA_TIMEOUT)
 
@@ -444,11 +603,9 @@ async def serve_quotas(request: web.Request) -> web.Response:
 
 
 async def serve_model_picker(request: web.Request) -> web.Response:
-    await check_key(request)
+    await resolve_key(request)
 
-    models, quotas, lineup = await asyncio.gather(read_catalog(), read_quotas(PICKER_QUOTA_TIMEOUT), read_claude_lineup())
-
-    catalog: list[dict[str, Any]] = order_models(catalog=models, lineup=lineup, quotas=quotas)
+    catalog, quotas = await read_session_catalog()
 
     account_labels: set[str] = collect_labels(quotas)
 
@@ -457,30 +614,209 @@ async def serve_model_picker(request: web.Request) -> web.Response:
     # a row is the padding, pointer, index, the longest label, the current model's checkmark and the gaps between them; claude puts its "Default (recommended)" row on top of these
     width: int = int(request.query["width"]) - max(map(len, labels)) - len(f"{len(catalog) + 1}.") - 12
 
-    options: list[dict[str, str]] = []
-    settings: dict[str, dict[str, str]] = {}
-    for model, label in zip(catalog, labels, strict=True):
+    descriptions: list[str] = []
+    for model in catalog:
         provider, name = split_model(model["id"])
 
-        # under its own id a foreign model gets its own effort in `modelSettings`, not the one of the disguise
-        model_id: str = uncloak_model(model["id"])
+        descriptions.append(describe_quota(name, quotas.get(provider, []), account_labels, width))
 
-        option: dict[str, str] = {
-            "model": model_id,
-            "label": label,
-            "description": describe_quota(name, quotas.get(provider, []), account_labels, width),
-        }
+    return web.json_response(build_picker(catalog, descriptions=descriptions))
 
-        if provider != "claude":
-            option["behavesAs"] = BEHAVES_AS
 
-        options.append(option)
+async def serve_authorization_server(request: web.Request) -> web.Response:
+    del request
 
-        if model["max_effort_level"] is not None:
-            settings[option["model"]] = {"maxEffortLevel": model["max_effort_level"]}
+    return web.json_response({
+        "issuer": GATEWAY_URL,
+        "device_authorization_endpoint": f"{GATEWAY_URL}/oauth/device_authorization",
+        "token_endpoint": f"{GATEWAY_URL}/oauth/token",
+        "revocation_endpoint": f"{GATEWAY_URL}/oauth/revoke",
+        "grant_types_supported": [DEVICE_GRANT, "refresh_token"],
+    })
 
-    # the built-in rows would repeat the claude models of the catalog
-    return web.json_response({"modelPicker": {"replaceBuiltInOptions": True, "options": options}, "modelSettings": settings})
+
+async def serve_device_authorization(request: web.Request) -> web.Response:
+    del request
+
+    now: float = time.time()
+
+    for expired in [device_code for device_code, authorization in authorizations.items() if authorization["expires_at"] < now]:
+        del authorizations[expired]
+
+    device_code: str = secrets.token_urlsafe(32)
+
+    letters: str = "".join(secrets.choice(USER_CODE_ALPHABET) for _ in range(8))
+    user_code: str = f"{letters[:4]}-{letters[4:]}"
+
+    authorizations[device_code] = {"user_code": user_code, "expires_at": now + DEVICE_CODE_LIFETIME}
+
+    return web.json_response({
+        "device_code": device_code,
+        "user_code": user_code,
+        "verification_uri": f"{GATEWAY_URL}/device",
+        "verification_uri_complete": f"{GATEWAY_URL}/device?user_code={user_code}",
+        "expires_in": DEVICE_CODE_LIFETIME,
+        "interval": 5,
+    })
+
+
+async def serve_device(request: web.Request) -> web.Response:
+    if "user_code" not in request.query:
+        return answer_page(USER_CODE_FORM)
+
+    # a typed code may come in any case and without the dash
+    letters: str = request.query["user_code"].upper().replace("-", "")
+    now: float = time.time()
+
+    authorization: dict[str, Any] | None = next((authorization for authorization in authorizations.values() if authorization["user_code"].replace("-", "") == letters and authorization["expires_at"] > now), None)
+    if authorization is None:
+        return answer_page(f"Unknown or expired code.{USER_CODE_FORM}", status=404)
+
+    verifier: str = secrets.token_urlsafe(64)
+    challenge: str = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+
+    authorization.update(state=secrets.token_urlsafe(32), code_verifier=verifier)
+
+    configuration: dict[str, Any] = await read_oidc_configuration()
+
+    query: str = urllib.parse.urlencode({
+        "response_type": "code",
+        "client_id": OIDC_CLIENT_ID,
+        "redirect_uri": f"{GATEWAY_URL}/device/callback",
+        "scope": "openid profile email offline_access",
+        "state": authorization["state"],
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+    })
+
+    # the authentik sign-in approves the code
+    raise web.HTTPFound(f"{configuration['authorization_endpoint']}?{query}")
+
+
+async def serve_device_callback(request: web.Request) -> web.Response:
+    authorization: dict[str, Any] | None = next((authorization for authorization in authorizations.values() if authorization.get("state") == request.query["state"]), None)
+    if authorization is None or authorization["expires_at"] < time.time():
+        return answer_page("The code has expired; sign in again from claude.", status=400)
+
+    if "error" in request.query:
+        authorization["denied"] = True
+
+        return answer_page("Sign-in was cancelled.", status=403)
+
+    tokens: dict[str, Any] | None = await request_oidc_tokens({
+        "grant_type": "authorization_code",
+        "code": request.query["code"],
+        "redirect_uri": f"{GATEWAY_URL}/device/callback",
+        "code_verifier": authorization["code_verifier"],
+    })
+    if tokens is None:
+        return answer_page("The sign-in link was already used; open the one from claude again.", status=400)
+
+    # the id token comes straight from authentik, so its claims need no signature check
+    claims: dict[str, Any] = json.loads(base64.urlsafe_b64decode(tokens["id_token"].split(".")[1] + "=="))
+    user: str = claims["preferred_username"]
+
+    if user not in USERS:
+        authorization["denied"] = True
+
+        return answer_page(f"{html.escape(user)} has no access to the gateway.", status=403)
+
+    authorization["login"] = {
+        "user": user,
+        "email": claims["email"],
+        "oidc_refresh_token": tokens["refresh_token"],
+        "refreshed_at": time.time(),
+        "access_tokens": {},
+    }
+
+    return answer_page(f"Signed in as {html.escape(user)}; return to claude.")
+
+
+async def serve_token(request: web.Request) -> web.Response:
+    form: dict[str, str] = dict(urllib.parse.parse_qsl(await request.text()))
+
+    if form["grant_type"] == DEVICE_GRANT:
+        authorization: dict[str, Any] | None = authorizations.get(form["device_code"])
+        if authorization is None or authorization["expires_at"] < time.time():
+            return answer_oauth_error("expired_token")
+
+        if authorization.get("denied"):
+            del authorizations[form["device_code"]]
+
+            return answer_oauth_error("access_denied")
+
+        if "login" not in authorization:
+            return answer_oauth_error("authorization_pending")
+
+        del authorizations[form["device_code"]]
+
+        return web.json_response(issue_tokens(authorization["login"]))
+
+    refresh_hash: str = hash_token(form["refresh_token"])
+
+    login: dict[str, Any] | None = logins.get(refresh_hash)
+    if login is None:
+        return answer_oauth_error("invalid_grant", status=401)
+
+    tokens: dict[str, Any] | None = await request_oidc_tokens({"grant_type": "refresh_token", "refresh_token": login["oidc_refresh_token"]})
+
+    del logins[refresh_hash]
+
+    if tokens is None or login["user"] not in USERS:
+        write_logins()
+
+        return answer_oauth_error("invalid_grant", status=401)
+
+    login.update(oidc_refresh_token=tokens["refresh_token"], refreshed_at=time.time())
+
+    # the previous access token stays valid until it expires; sessions started before the refresh still hold it
+    return web.json_response(issue_tokens(login))
+
+
+async def serve_revocation(request: web.Request) -> web.Response:
+    form: dict[str, str] = dict(urllib.parse.parse_qsl(await request.text()))
+    token_hash: str = hash_token(form["token"])
+
+    # claude revokes the access token, then the refresh token, which ends the whole login
+    logins.pop(token_hash, None)
+    for login in logins.values():
+        login["access_tokens"].pop(token_hash, None)
+
+    write_logins()
+
+    return web.Response()
+
+
+async def serve_managed_settings(request: web.Request) -> web.Response:
+    await resolve_key(request)
+
+    catalog, _ = await read_session_catalog()
+
+    settings: dict[str, Any] = build_login_settings(catalog)
+
+    # claude sends the checksum of the settings it holds as `If-None-Match`
+    checksum: str = "sha256:" + hashlib.sha256(json.dumps(settings, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    headers: dict[str, str] = {"ETag": f'"{checksum}"'}
+
+    if request.headers.get("If-None-Match") == headers["ETag"]:
+        return web.Response(status=304, headers=headers)
+
+    return web.json_response({"uuid": checksum, "checksum": checksum, "settings": settings}, headers=headers)
+
+
+async def serve_bootstrap(request: web.Request) -> web.Response:
+    # claude desktop asks without a token first; a 401 makes it sign in
+    await resolve_key(request)
+
+    catalog, _ = await read_session_catalog()
+
+    return web.json_response({
+        "inferenceProvider": "gateway",
+        "inferenceGatewayBaseUrl": GATEWAY_URL,
+        "inferenceCredentialKind": "interactive",
+        "inferenceGatewayManagedClaudeCode": True,  # the code tab takes `/managed/settings` too
+        "inferenceModels": [{"name": model["id"], "labelOverride": label_model(model)} for model in catalog],  # claude desktop takes only claude-like ids, which the cloaked ones are
+    })
 
 
 async def serve_remote_control_token(request: web.Request) -> web.Response:
@@ -501,9 +837,19 @@ def main() -> None:
     application: web.Application = web.Application(client_max_size=0)  # prompts with images outgrow the default megabyte
 
     application.add_routes([
+        # keep-sorted start
+        web.get("/.well-known/oauth-authorization-server", serve_authorization_server),
+        web.get("/device", serve_device),
+        web.get("/device/callback", serve_device_callback),
+        web.get("/managed/settings", serve_managed_settings),
         web.get("/model-picker", serve_model_picker),
         web.get("/quotas", serve_quotas),
         web.get("/remote-control-token", serve_remote_control_token),
+        web.get("/user/bootstrap", serve_bootstrap),
+        web.post("/oauth/device_authorization", serve_device_authorization),
+        web.post("/oauth/revoke", serve_revocation),
+        web.post("/oauth/token", serve_token),
+        # keep-sorted end
         web.route("*", "/{path:.*}", relay),
     ])
 
