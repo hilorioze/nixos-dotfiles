@@ -180,7 +180,7 @@ in {
               "if" = "${tool}(/${config.programs.claude-code.settings.autoMemoryDirectory}/**)"; # a leading `//` marks an absolute path in permission rules
             };
           in {
-            PreToolUse = [{hooks = [(mkMemoryLintHook "Write")];}]; # refuses a new feedback file; rules go into the existing cards
+            PreToolUse = [{hooks = map mkMemoryLintHook ["Edit" "Write"];}]; # refuses a new feedback file; saves the facts a card edit drops into its history
 
             PostToolUse = [{hooks = map mkMemoryLintHook ["Edit" "Write"];}]; # reports lint problems back to claude
           })
