@@ -1,0 +1,27 @@
+diff --git a/plugins/platforms/telegram/adapter.py b/plugins/platforms/telegram/adapter.py
+index bc36b2b9..757f9bae 100644
+--- a/plugins/platforms/telegram/adapter.py
++++ b/plugins/platforms/telegram/adapter.py
+@@ -6145,21 +6145,10 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+                 return self._note_instead_of_media(event, f"Document '{display}' could not be cached.")
+             event.media_urls = [cached.path]
+             event.media_types = [cached.media_type]
+-            event.media_text_inlined = [False]  # flipped below once the text is actually injected
++            event.media_text_inlined = [False]  # the agent reads the cached file itself when it needs the text
+             if cached.kind == "audio":
+                 event.message_type = MessageType.AUDIO
+             logger.info("[Telegram] Cached user %s at %s (%s)", cached.kind, cached.path, cached.media_type)
+-            # Inject text-readable content (≤100 KB); gate on extension/MIME, not a blind UTF-8 decode (PDF/zip/docx
+-            # have ASCII headers). Text under a /command caption stays path-only: the command must lead to parse.
+-            MAX_TEXT_INJECT_BYTES = 100 * 1024
+-            _is_text = (ext in _TEXT_INJECT_EXTENSIONS or (doc_mime or "").startswith("text/")) and not caption_is_command(event.text)
+-            if _is_text and len(raw_bytes) <= MAX_TEXT_INJECT_BYTES:
+-                try:
+-                    text_content = raw_bytes.decode("utf-8")
+-                    display_name = re.sub(r'[^\w.\- ]', '_', original_filename or f"document{ext or '.txt'}")
+-                    inline_item_text(event, f"[Content of {display_name}]:\n{text_content}")
+-                except UnicodeDecodeError:
+-                    pass  # binary — agent has the cached path
+         except Exception as e:
+             logger.warning("[Telegram] Failed to cache document: %s", _redact_telegram_error_text(e), exc_info=True)
+             await self._surface_media_cache_failure(msg, event, "attachment", e, display_name=getattr(doc, "file_name", None) or None)

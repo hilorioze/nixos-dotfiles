@@ -46,6 +46,7 @@
   (import ./hermes-agent-skip-home-channel-restart-notices)
   (import ./hermes-agent-ssh-remote-kill)
   (import ./hermes-agent-sync-back-skip-runtime-cache)
+  (import ./hermes-agent-telegram-documents-by-path)
   (import ./konsole-wayland-tab-dnd-fix)
   (import ./kwin-placement-restore-work-area)
   (import ./kwin-wake-screens-after-sleep)
