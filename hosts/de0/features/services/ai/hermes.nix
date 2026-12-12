@@ -182,6 +182,8 @@
 
                 yt-dlp and gallery-dl already go out through a home proxy, since YouTube asks de0's address to sign in, and already use the shared logins of the cookie browser at home, which reach `~/.local/share/cookies.txt` every five minutes. When a site still wants an account, ask the people you work for to log in to it there; for a login only your own browser has, pass `--cookies-from-browser chromium+basictext:~/.local/share/chromium/Default` to yt-dlp.
 
+                Pictures sent in the chat are already in front of you: answer from what you see without calling `vision_analyze`. Call it only for images you can't see yet, such as files, links or older pictures shown as `[screenshot]`, or with a `region` to zoom in.
+
                 Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
               '';
             };
