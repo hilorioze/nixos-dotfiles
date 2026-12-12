@@ -1,5 +1,5 @@
 locals {
-  # lan hosts' A records are handled by `services.cloudflare-ddns`
+  # lan hosts' and `home` A records are handled by cloudflare-ddns
   servers = jsondecode(file("${path.module}/../../hosts/servers.json")) # the hosts' own configurations read the addresses too
 }
 
