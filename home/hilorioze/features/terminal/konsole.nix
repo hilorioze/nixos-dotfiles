@@ -11,6 +11,8 @@
       };
 
       Interaction.AllowEscapedLinks = true; # open links hidden behind text (osc 8) on ctrl+click
+
+      "Terminal Features".KittyKeyboardEnabled = false; # keep shift+pgup/pgdn scrolling konsole while claude code runs
     };
 
     extraConfig.KonsoleWindow.UseSingleInstance = true; # let tabs move between windows
