@@ -21,6 +21,8 @@
 
         pull.rebase = true;
 
+        rebase.autoSquash = true; # fold `fixup!` commits into their targets on `git rebase -i`
+
         alias = {
           aa = "add --all";
           cm = "commit --message";
