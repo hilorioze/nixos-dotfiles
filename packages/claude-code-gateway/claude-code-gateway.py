@@ -383,9 +383,11 @@ async def relay(request: web.Request) -> web.StreamResponse:
         await check_key(request)
 
     body: bytes = await request.read()
-    if request.path == "/v1/messages":
+
+    # claude desktop's own requests (model probe, one-shot prompts) carry no session and keep their model
+    session: str | None = request.headers.get("X-Claude-Code-Session-Id")
+    if request.path == "/v1/messages" and session is not None:
         # subagents share the session id but may use another provider
-        session: str = request.headers["X-Claude-Code-Session-Id"]
         agent: str | None = request.headers.get("X-Claude-Code-Agent-Id")
 
         routed: bytes | web.Response = route_request(f"{session}/{agent}" if agent else session, body)
