@@ -115,7 +115,7 @@
               // {
                 provider = "custom";
 
-                default = "codex/gpt-6.1-sol"; # 6.2-sol reasons worse and its safeguards block almost anything past small talk
+                default = "codex/gpt-6.3-astra"; # smarter than sol at about the same plus quota
 
                 supports_vision = true; # hermes looks vision up in models.dev, which doesn't know the prefixed ids, and would describe a picture with a separate call instead of attaching it
               };
