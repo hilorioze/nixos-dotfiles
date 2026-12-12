@@ -76,6 +76,7 @@
     ../../../features/gaming/umu-launcher.nix
     ../../../features/gaming/vr/bs-manager.nix
     ../../../features/gaming/vr/yaas.nix
+    ../../../features/media/ffmpeg.nix
     ../../../features/media/gpu-screen-recorder.nix
     ../../../features/media/handbrake.nix
     ../../../features/media/haruna.nix
