@@ -34,6 +34,9 @@
           # nixpkgs' wrapper defaults to `chromium`, which playwright treats as chrome for testing and starts with `--no-sandbox` when the browser isn't running yet; with `--executable-path` set, the channel only decides that flag
           "--browser=chrome"
 
+          # let uploads and `run_code` scripts take any path instead of only the output dir and workspace
+          "--allow-unrestricted-file-access"
+
           # keep snapshots and console logs out of the workspace (defaults to `./.playwright-mcp`)
           "--output-dir=${config.xdg.cacheHome}/playwright-mcp"
         ];
