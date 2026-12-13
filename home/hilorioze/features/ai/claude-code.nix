@@ -171,16 +171,31 @@ in {
             ];
           })
 
-          # keep the memory within its budgets and layout
+          # keep the memory within its budgets and layout, and the cards each action needs (`gates.toml`) in context
           (let
+            mkMemoryToolCommand = script: "${lib.getExe pkgs.python3} -I -B ${config.services.syncthing.settings.folders.claude.path}/tools/memory-maintenance/${script} ${config.programs.claude-code.settings.autoMemoryDirectory}"; # the tools live next to the memory in the synced folder
+
             mkMemoryLintHook = tool: {
               type = "command";
-              command = "${lib.getExe pkgs.python3} -I -B ${config.services.syncthing.settings.folders.claude.path}/tools/memory-maintenance/lint.py --hook ${config.programs.claude-code.settings.autoMemoryDirectory}"; # the lint lives next to the memory in the synced folder
+              command = "${mkMemoryToolCommand "lint.py"} --hook";
 
               "if" = "${tool}(/${config.programs.claude-code.settings.autoMemoryDirectory}/**)"; # a leading `//` marks an absolute path in permission rules
             };
           in {
-            PreToolUse = [{hooks = map mkMemoryLintHook ["Edit" "Write"];}]; # refuses a new feedback file; saves the facts a card edit drops into its history
+            PreToolUse = [
+              {hooks = map mkMemoryLintHook ["Edit" "Write"];} # refuses a new feedback file; saves the facts a card edit drops into its history
+
+              # holds a call until the cards it needs are read since the last compaction, and a push, deploy or change on github until it quotes the user's go
+              {
+                hooks = [
+                  {
+                    type = "command";
+
+                    command = mkMemoryToolCommand "gate.py";
+                  }
+                ];
+              }
+            ];
 
             PostToolUse = [{hooks = map mkMemoryLintHook ["Edit" "Write"];}]; # reports lint problems back to claude
           })
