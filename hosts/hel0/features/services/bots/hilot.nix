@@ -253,8 +253,8 @@ in {
           wantedBy = ["timers.target"];
 
           timerConfig = {
-            OnCalendar = "daily";
-            Persistent = true; # a day the host was off is caught up after its boot
+            OnCalendar = "hourly";
+            Persistent = true; # a run missed while the host was off is caught up after its boot
           };
         };
       }
@@ -290,8 +290,10 @@ in {
           bucket = "hilot";
         };
 
-        # the bucket expires the files a day after their upload, see `garage-setup`
-        stored_file.reuse_period = "12:00:00";
+        stored_file = {
+          reuse_period = "12:00:00";
+          lifetime = "13:00:00"; # `hilot-cleanup` deletes the files within an hour after it
+        };
 
         disk = {
           min_free_space = "2 GiB";
@@ -345,39 +347,39 @@ in {
         serviceConfig.DynamicUser = true;
       };
 
-      # shared by every hilot service: they exchange tasks through nats and files through garage
-      shared = {
-        wantedBy = ["multi-user.target"];
+      # shared by the hilot programs on the bucket
+      s3 = {
+        after = ["garage-setup.service"];
+        requires = ["garage-setup.service"];
 
-        after = [
-          # keep-sorted start
-          "garage-setup.service"
-          "nats.service"
-          # keep-sorted end
+        serviceConfig.LoadCredential = [
+          "S3__ACCESS_KEY_ID:${config.sops.secrets."services/hilot/s3-access-key-id".path}"
+          "S3__SECRET_ACCESS_KEY:${config.sops.secrets."services/hilot/s3-secret-access-key".path}"
         ];
-        requires = [
-          # keep-sorted start
-          "garage-setup.service"
-          "nats.service"
-          # keep-sorted end
-        ];
-
-        serviceConfig = {
-          PrivateTmp = true; # `DynamicUser` implies `disconnected`, a tmpfs of a tenth of the ram, which no download fits into; `true` keeps it on the disk
-
-          LoadCredential = [
-            "NATS__TOKEN:${config.sops.secrets."services/hilot/nats-token".path}"
-
-            "S3__ACCESS_KEY_ID:${config.sops.secrets."services/hilot/s3-access-key-id".path}"
-            "S3__SECRET_ACCESS_KEY:${config.sops.secrets."services/hilot/s3-secret-access-key".path}"
-          ];
-
-          KillMode = "mixed"; # the default `control-group` kills `ffmpeg` along with the service; `mixed` lets the service finish its running tasks first
-
-          Restart = "always";
-          RestartSec = 2;
-        };
       };
+
+      # shared by every hilot service: they exchange tasks through nats and files through garage
+      shared = lib.mkMerge [
+        s3
+
+        {
+          wantedBy = ["multi-user.target"];
+
+          after = ["nats.service"];
+          requires = ["nats.service"];
+
+          serviceConfig = {
+            PrivateTmp = true; # `DynamicUser` implies `disconnected`, a tmpfs of a tenth of the ram, which no download fits into; `true` keeps it on the disk
+
+            LoadCredential = ["NATS__TOKEN:${config.sops.secrets."services/hilot/nats-token".path}"];
+
+            KillMode = "mixed"; # the default `control-group` kills `ffmpeg` along with the service; `mixed` lets the service finish its running tasks first
+
+            Restart = "always";
+            RestartSec = 2;
+          };
+        }
+      ];
 
       # shared by the services on the database: postgresql's peer auth takes the role from the user name
       database = {
@@ -659,8 +661,12 @@ in {
             }
           ];
 
-          # delete the cached data that has expired
+          # delete the cached data and the files in the bucket that have expired
           hilot-cleanup = lib.mkMerge [
+            credentials
+
+            s3
+
             database
 
             {
@@ -668,8 +674,6 @@ in {
 
               serviceConfig = {
                 Type = "oneshot";
-
-                DynamicUser = true;
 
                 ExecStart = lib.getExe' pkgs.hilot "hilot-cleanup";
               };
@@ -686,7 +690,7 @@ in {
             garage key info $access_key_id >/dev/null 2>&1 || garage key import --yes -n hilot $access_key_id $secret_access_key
             garage bucket allow --read --write --owner hilot --key $access_key_id
 
-            # the bot leaves the sent files for the other accounts to send, so the bucket expires every object, also the leftovers of a killed service, a day after its upload
+            # expire every object a day after its upload, in case `hilot-cleanup` stops deleting them
             ${lib.getExe pkgs.curl} --fail-with-body --silent --show-error \
               --config - <<<"user = $access_key_id:$secret_access_key" \
               --aws-sigv4 aws:amz:${config.services.garage.settings.s3_api.s3_region}:s3 \
