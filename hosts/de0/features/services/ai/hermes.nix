@@ -185,6 +185,8 @@
                 Pictures sent in the chat are already in front of you: answer from what you see without calling `vision_analyze`. Call it only for images you can't see yet, such as files, links or older pictures shown as `[screenshot]`, or with a `region` to zoom in.
 
                 Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
+
+                To stay silent in Telegram, reply with exactly `[SILENT]`. An empty response triggers retries.
               '';
             };
 
@@ -204,6 +206,8 @@
               base_url = apiUrl;
 
               base_file_url = apiUrl;
+
+              allow_silence = true; # accept `[SILENT]` even on replies to the bot
             };
 
             display = {
