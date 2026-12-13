@@ -198,15 +198,13 @@
 
             streaming.enabled = true; # stream replies as they're written; a group gets edits of one message, a dm telegram's native drafts
 
-            # the bot that goes through hel0's bot api server and takes files of up to 2 GB, see `hosts/hel0/features/services/bots/telegram-bot-api.nix`
             platforms.telegram.extra = let
-              apiUrl = "https://telegram-bot-api.${config.networking.domain}";
-            in
-              lib.optionalAttrs (name == "hilorioze") {
-                base_url = apiUrl;
+              apiUrl = "https://telegram-bot-api.${config.networking.domain}"; # hel0's bot api server takes files up to 2 GB
+            in {
+              base_url = apiUrl;
 
-                base_file_url = apiUrl;
-              };
+              base_file_url = apiUrl;
+            };
 
             display = {
               busy_input_mode = "steer"; # a message sent during a turn reaches the agent after its next tool call instead of interrupting the turn; its pictures and files arrive as paths

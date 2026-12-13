@@ -14,7 +14,14 @@
   filesPort = 8082;
 
   # any bot can use the server after `logOut` from telegram's, and a `--local` one sends files of its own disk by their path, so traefik lets only these bots through
-  botIds = [8658908506];
+  botIds = [
+    # keep-sorted start numeric=yes
+    8345829350
+    8658908506
+    8972588675
+    9221430877
+    # keep-sorted end
+  ];
 
   # the official telegram desktop; telegram refuses bots the published key of the android app, which hilot logs in with
   telegram = {
@@ -41,7 +48,7 @@
     ];
   };
 in {
-  # the bot of hilorioze's hermes on de0, which takes files of up to 2 GB from it, and through which hilot sends rich messages of up to 2 GB;
+  # the hermes bots on de0 take files up to 2 GB here; hilot also sends rich messages through `@hilorioze_agentbot`
   # a bot moves here after `curl https://api.telegram.org/bot<token>/logOut`, and back to telegram's server after `logOut` here
   users = {
     users.telegram-bot-api = {
