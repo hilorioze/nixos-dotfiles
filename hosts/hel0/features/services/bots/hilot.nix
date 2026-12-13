@@ -436,6 +436,12 @@ in {
 
                       max_message_age = "0:30:00";
 
+                      # the groups of hilorioze's and shared's hermes on de0
+                      commands_only_chats = [
+                        (-1003877047703)
+                        (-1003983310201)
+                      ];
+
                       # only the accounts that have started the bot check in
                       check_ins = [
                         {
