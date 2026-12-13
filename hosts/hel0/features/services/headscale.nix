@@ -551,16 +551,20 @@ in {
           autoApprovers.exitNode = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: lib.elem "--advertise-exit-node" host.config.services.tailscale.extraUpFlags) outputs.nixosConfigurations);
         });
 
-        derp.server = {
-          enabled = true;
+        derp = {
+          urls = []; # russian dpi freezes connections to tailscale's public relays, so clients get only ours
 
-          region_id = 999;
-          region_code = "hs-hel0";
-          region_name = "Headscale Helsinki";
+          server = {
+            enabled = true;
 
-          stun_listen_addr = "0.0.0.0:3478";
+            region_id = 999;
+            region_code = "hs-hel0";
+            region_name = "Headscale Helsinki";
 
-          private_key_path = config.sops.secrets."services/headscale/derp/private-key".path;
+            stun_listen_addr = "0.0.0.0:3478";
+
+            private_key_path = config.sops.secrets."services/headscale/derp/private-key".path;
+          };
         };
 
         dns = {
