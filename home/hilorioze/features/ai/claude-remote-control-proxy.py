@@ -12,7 +12,7 @@ LOGIN_CONFIG_DIR: str = os.environ["CLAUDE_CONFIG_DIR"]
 GATEWAY_URL: str = os.environ["CLAUDE_CODE_GATEWAY_URL"]
 GATEWAY_KEY_PATH: str = os.environ["CLAUDE_CODE_GATEWAY_KEY_PATH"]
 
-REMOTE_CONTROL_PATH: re.Pattern[str] = re.compile(r"^/(v1/(environments|sessions|code)|api/oauth/files)(/|\?|$)")
+REMOTE_CONTROL_PATH: re.Pattern[str] = re.compile(r"^/(v1/(environments|sessions|code|files)|api/oauth/files)(/|\?|$)")
 
 remote_control_login: dict[str, Any] | None = None
 
