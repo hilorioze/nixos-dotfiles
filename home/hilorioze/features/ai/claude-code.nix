@@ -8,7 +8,7 @@
   # keep-sorted end
   ...
 }: let
-  # claude runs a daemon per config dir, and a background session gets that daemon's env; give gateway sessions a config dir of their own
+  # gateway sessions get a config dir of their own, so their `/model` pick doesn't become the native default
   gatewayConfigDir = "${config.programs.claude-code.configDir}-gateway";
 
   gatewayUrl = "https://claude-code-gateway.${outputs.nixosConfigurations.de0.config.networking.fqdn}";
@@ -109,7 +109,7 @@ in {
 
         autoMemoryDirectory = "${config.services.syncthing.settings.folders.claude.path}/memory"; # global memory; shared between hosts
 
-        worktree.bgIsolation = "none"; # let background sessions edit the main checkout
+        disableAgentView = true; # disable background sessions: `claude agents`, `--bg`, `/background`, ← and the daemon behind them
 
         attribution = false; # requires claude 2.1.281+; older versions skip the whole settings file
 
@@ -382,45 +382,12 @@ in {
       StopWhenUnneeded = true; # otherwise it stays active after the lease runs out, until the next turn of that claude process or for good once it exits
     };
 
-    services = let
-      daemonService = {
-        ExecStart = "${lib.getExe config.programs.claude-code.finalPackage} daemon run";
-
-        KillMode = "process"; # the default `control-group` kills the sessions along with the daemon; `process` leaves them for the new daemon to adopt
-      };
-    in {
+    services = {
       # held by the claude hooks for the claude process given as the instance; `waitpid` also releases it when that process dies mid-turn
       "claude-inhibit@" = {
         Unit.Description = "Claude sleep inhibitor";
 
         Service.ExecStart = "${lib.getExe' pkgs.kdePackages.kde-cli-tools "kde-inhibit"} --power --screenSaver ${lib.getExe' pkgs.util-linux "waitpid"} %i"; # `--power` blocks suspend, `--screenSaver` dimming and turning the displays off
-      };
-
-      # the unit name claude looks for before spawning a daemon of its own
-      "com.anthropic.claude-daemon" = {
-        Install.WantedBy = ["default.target"]; # claude starts the unit itself only when a server-side flag is set; otherwise its first client spawns a daemon of its own
-
-        Unit = {
-          Description = "Claude daemon";
-
-          After = ["claude-remote-control-proxy.service"];
-          Wants = ["claude-remote-control-proxy.service"];
-        };
-
-        Service = daemonService;
-      };
-
-      # with `CLAUDE_CONFIG_DIR` claude looks for no unit and connects to whichever daemon serves that config dir; run one for the gateway's
-      claude-gateway-daemon = {
-        Install.WantedBy = ["default.target"]; # otherwise the first gateway client spawns a transient daemon in its terminal's cgroup
-
-        Unit.After = ["sops-nix.service"];
-
-        Service = lib.mkMerge [
-          daemonService
-
-          {Environment = "CLAUDE_CODE_GATEWAY=1";}
-        ];
       };
 
       # swap the claude.ai login of remote control requests for the one in the `-remote-control` config dir
