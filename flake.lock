@@ -788,16 +788,16 @@
         "uv2nix": "uv2nix_3"
       },
       "locked": {
-        "lastModified": 1797171838,
-        "narHash": "sha256-E9LxMtbm4SsGlzDkw3puPWm3WSqa3mlCZsmTQOgBIfA=",
+        "lastModified": 1797174047,
+        "narHash": "sha256-NWvNVDeoO0ctRN8FfVWIntvGLuDVZjzQAqJrX7ag8+g=",
         "owner": "hilorioze",
         "repo": "hilot",
-        "rev": "100e4b84f77afc0cb29f06cedb925938ccb1f3cc",
+        "rev": "f11f0e00b1c6925fa8c9d2b09ebfa2f49a044d6c",
         "type": "github"
       },
       "original": {
         "owner": "hilorioze",
-        "ref": "v0.2.0",
+        "ref": "v0.2.1",
         "repo": "hilot",
         "type": "github"
       }

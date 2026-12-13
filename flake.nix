@@ -100,7 +100,7 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable"; # node of upstream's own nixpkgs pin segfaults building the tui on aarch64
     };
 
-    hilot.url = "github:hilorioze/hilot/v0.2.0"; # keep their inputs for binary cache
+    hilot.url = "github:hilorioze/hilot/v0.2.1"; # keep their inputs for binary cache
 
     mud.url = "github:hilorioze/mud"; # keep their inputs for binary cache
 
