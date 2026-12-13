@@ -115,7 +115,7 @@
               // {
                 provider = "custom";
 
-                default = "codex/gpt-6.1-sol"; # scores about as well as astra on codex radar at a fifth of its price
+                default = "codex/gpt-6.3-astra"; # at its default medium effort it beats sol at max on artificial analysis' index for less
 
                 supports_vision = true; # hermes looks vision up in models.dev, which doesn't know the prefixed ids, and would describe a picture with a separate call instead of attaching it
               };
@@ -159,8 +159,6 @@
             };
 
             agent = {
-              reasoning_effort = "xhigh"; # without it codex runs medium, where sol scores clearly lower
-
               disabled_toolsets = [
                 # keep-sorted start
                 "browser" # the agentbox's playwright behind its mcpproxy drives the browser instead
