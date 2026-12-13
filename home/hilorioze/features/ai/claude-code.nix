@@ -151,6 +151,7 @@ in {
             # hooks run under `sh -c`, whose parent is the claude process; an inhibitor per process lets parallel sessions release only their own
             mkInhibitorHook = action: unitType: {
               type = "command";
+
               command = "${lib.getExe' pkgs.systemd "systemctl"} --user ${action} claude-inhibit@$PPID.${unitType}";
             };
 
@@ -177,6 +178,7 @@ in {
 
             mkMemoryLintHook = tool: {
               type = "command";
+
               command = "${mkMemoryToolCommand "lint.py"} --hook";
 
               "if" = "${tool}(/${config.programs.claude-code.settings.autoMemoryDirectory}/**)"; # a leading `//` marks an absolute path in permission rules
