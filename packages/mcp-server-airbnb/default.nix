@@ -9,17 +9,17 @@
 buildNpmPackage (finalAttrs: {
   pname = "mcp-server-airbnb";
 
-  version = "0.3.0";
+  version = "0.4.0";
 
   src = fetchFromGitHub {
     owner = "openbnb-org";
     repo = "mcp-server-airbnb";
 
     tag = "v${finalAttrs.version}";
-    hash = "sha256-nhAL0LGBmDpmIQ4nLc0rzYi7OI2sRW/pMSE+5ScqGXk=";
+    hash = "sha256-5O3Sd09P9kT120BlCrFV0MdSeBwvIO97hvBXO+bOLdc=";
   };
 
-  npmDepsHash = "sha256-GQKfkuuEAUKqWAUA4o2ag2KWktz1RDTkAxpJzxRQNds=";
+  npmDepsHash = "sha256-VRhZvnI1TAbjCN0bXtL1dVUqWWRfuqrE/Pf+zq80tuI=";
 
   # outside the US `www.airbnb.com` answers with a javascript redirect to the country domain, which the scraper can't follow and reports as a changed page structure
   postPatch = ''

@@ -1,16 +1,16 @@
 diff --git a/lib/coreBundle.js b/lib/coreBundle.js
-index 840b1d0..6a82a41 100644
+index c46cef9..2cd52a7 100644
 --- a/lib/coreBundle.js
 +++ b/lib/coreBundle.js
-@@ -69129,6 +69129,7 @@ var init_tab = __esm({
+@@ -70405,6 +70405,7 @@ var init_tab = __esm({
        }
-       _handleRequest(request2) {
-         this._requests.push(request2);
+       _addRequest(request2) {
+         this._requests.push({ index: ++this._lastRequestIndex, request: request2 });
 +        ensureArrayLimit(this._requests, 1e3);
-         const wallTime = request2.timing().startTime || Date.now();
-         this._addLogEntry({ type: "request", wallTime, request: request2 });
        }
-@@ -69156,6 +69157,7 @@ var init_tab = __esm({
+       _markRequestsNavigation() {
+         const earlierRequestCount = this._requests.length;
+@@ -70467,6 +70468,7 @@ var init_tab = __esm({
        }
        _addLogEntry(entry) {
          this._recentEventEntries.push(entry);

@@ -9,12 +9,12 @@
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "patchright-core";
 
-  version = "1.64.3";
+  version = "1.66.0";
 
   src = fetchzip {
     url = "https://registry.npmjs.org/patchright-core/-/patchright-core-${finalAttrs.version}.tgz";
 
-    hash = "sha256-KF7TDJ4RuX/yfUAvK8ZYf2Wsd8tlq4V1MUquN5Q5wV8=";
+    hash = "sha256-G8LOwZxUGiWDxXWOI50Jp+n5MrrLQMcMi9N5CAHi8mM=";
   };
 
   installPhase = ''
