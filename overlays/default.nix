@@ -44,6 +44,7 @@
   (import ./hermes-agent-openai-native-web-search-chat)
   (import ./hermes-agent-remote-media-unknown-extensions)
   (import ./hermes-agent-skip-home-channel-restart-notices)
+  (import ./hermes-agent-steer-attachments-by-path)
   (import ./hermes-agent-telegram-documents-by-path)
   (import ./konsole-wayland-tab-dnd-fix)
   (import ./kwin-placement-restore-work-area)

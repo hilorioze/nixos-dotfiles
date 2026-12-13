@@ -1,0 +1,50 @@
+diff --git a/gateway/run_busy.py b/gateway/run_busy.py
+index 704a4dcf..6acd860b 100644
+--- a/gateway/run_busy.py
++++ b/gateway/run_busy.py
+@@ -967,15 +967,15 @@ class GatewayBusySessionMixin:
+         )
+         if effective_mode == "steer":
+             steer_text = await self._prepare_busy_steer_text(event)
+-            # Steerable: plain text, OR every attachment is voice media folded into steer_text.
+-            # A follow-up qualifies for steering when it is plain text, OR when every attachment is
+-            # STT-eligible voice media whose transcript was just folded into steer_text — otherwise a voice
+-            # note in steer mode silently degrades to queue mode (#58780).
++            # Every other attachment rides as a path note, as audio files and videos do in a turn-opening message.
++            image_paths, _, audio_file_paths, video_paths = self._classify_inbound_media(event, True)
++            steer_text = self._prepend_inbound_document_notes(event, self._prepend_inbound_media_file_notes(
++                steer_text, audio_file_paths, video_paths, self._inbound_original_names(event), image_paths)).strip()
++            # Steerable: plain text, OR attachments folded into steer_text (voice as its transcript, the
++            # rest as path notes) — otherwise a follow-up with media in steer mode silently degrades to
++            # queue mode (#58780).
+             _steer_media_urls = getattr(event, "media_urls", None) or []
+-            _steer_all_voice = bool(_steer_media_urls) and (
+-                len(self._pending_event_audio_paths(event)) == len(_steer_media_urls)
+-            )
+-            if steer_text and (plain_text or _steer_all_voice) and agent_live and hasattr(running_agent, "steer"):
++            if steer_text and (plain_text or _steer_media_urls) and agent_live and hasattr(running_agent, "steer"):
+                 steered = self._try_agent_verb(
+                     running_agent, "steer", steer_text, session_key, event=event
+                 )
+diff --git a/gateway/run_inbound.py b/gateway/run_inbound.py
+index d1d09b43..0b6c0b86 100644
+--- a/gateway/run_inbound.py
++++ b/gateway/run_inbound.py
+@@ -1629,13 +1629,15 @@ class GatewayInboundMixin(
+     @classmethod
+     def _prepend_inbound_media_file_notes(
+         cls, message_text: str, audio_file_paths: list[str], video_paths: list[str],
+-        original_names: Optional[dict[str, str]] = None,
++        original_names: Optional[dict[str, str]] = None, image_paths: Optional[list[str]] = None,
+     ) -> str:
+-        """Prepend a path-pointing note per audio-file / video attachment (content is not inlined)."""
++        """Prepend a path-pointing note per audio-file / video attachment, and per image for a steer,
++        which carries text only (content is not inlined)."""
+         names = original_names or {}
+         for kind, noun, verb, tool, paths in (
+             ("an audio file attachment", "audio", "transcribe or process", "a transcription or media tool", audio_file_paths),
+             ("a video attachment", "video", "inspect or process", "a video analysis or media tool", video_paths),
++            ("an image attachment", "image", "look at", "vision_analyze", image_paths or []),
+         ):
+             for _path in paths:
+                 _display, _agent_path = cls._inbound_attachment_display_name(_path, names.get(_path, ""))

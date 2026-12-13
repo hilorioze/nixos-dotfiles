@@ -208,10 +208,14 @@
                 base_file_url = apiUrl;
               };
 
-            display.platforms.telegram = {
-              tool_progress = "verbose"; # telegram hides tool calls by default; show each one as it runs, with a terminal command whole, while "all" cuts it to one line
+            display = {
+              busy_input_mode = "steer"; # a message sent during a turn reaches the agent after its next tool call instead of interrupting the turn; its pictures and files arrive as paths
 
-              tool_preview_length = 0; # telegram cuts the arguments of the other tools to 40 characters by default; 0 shows them whole, split over as many messages as needed
+              platforms.telegram = {
+                tool_progress = "verbose"; # telegram hides tool calls by default; show each one as it runs, with a terminal command whole, while "all" cuts it to one line
+
+                tool_preview_length = 0; # telegram cuts the arguments of the other tools to 40 characters by default; 0 shows them whole, split over as many messages as needed
+              };
             };
           };
         in ''
