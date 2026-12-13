@@ -1,8 +1,8 @@
 diff --git a/gateway/media_fetch.py b/gateway/media_fetch.py
-index 72bab43c..5a773ad3 100644
+index 84c5618f..c1a3b1a2 100644
 --- a/gateway/media_fetch.py
 +++ b/gateway/media_fetch.py
-@@ -76,6 +76,28 @@ def _active_remote_env():
+@@ -89,6 +89,28 @@ def _active_remote_env():
      return get_active_env(get_session_env("HERMES_SESSION_ID") or get_session_env("HERMES_SESSION_KEY") or "default")
  
  
@@ -32,10 +32,10 @@ index 72bab43c..5a773ad3 100644
      """Host path of a validated copy of sandbox file ``path``, or None (never raises). Only fires
      when a remote backend is active; the caller has already failed local validation."""
 diff --git a/gateway/platforms/base.py b/gateway/platforms/base.py
-index d34672f8..dee1a7c7 100644
+index 8e63d13b..4fed0c6d 100644
 --- a/gateway/platforms/base.py
 +++ b/gateway/platforms/base.py
-@@ -1258,7 +1258,10 @@ def _match_extensionless_path(scan_text: str, match: re.Match) -> Optional[tuple
+@@ -1238,7 +1238,10 @@ def _match_extensionless_path(scan_text: str, match: re.Match) -> Optional[tuple
          if safe:
              return safe, start + tok_end
          pos = tok_end

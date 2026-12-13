@@ -1,5 +1,5 @@
 diff --git a/cron/monitor.py b/cron/monitor.py
-index b5bafca..00fe346 100644
+index d84a952c..1d52e206 100644
 --- a/cron/monitor.py
 +++ b/cron/monitor.py
 @@ -129,6 +129,34 @@ def _fetch_monitor_url(url: str) -> tuple[bool, str]:

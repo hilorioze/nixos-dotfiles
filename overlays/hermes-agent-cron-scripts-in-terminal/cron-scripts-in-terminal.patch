@@ -1,5 +1,5 @@
 diff --git a/cron/scheduler_script.py b/cron/scheduler_script.py
-index 82ca6447..b5afb504 100644
+index f238f6c0..75989405 100644
 --- a/cron/scheduler_script.py
 +++ b/cron/scheduler_script.py
 @@ -12,6 +12,7 @@ import contextlib
@@ -10,9 +10,9 @@ index 82ca6447..b5afb504 100644
  import shutil
  import signal
  import stat
-@@ -465,6 +466,9 @@ def _run_job_script(
+@@ -471,6 +472,9 @@ def _run_job_script(
      if path is None:
-         return False, err
+         return False, err or "invalid script path"
      script_timeout = _get_script_timeout()
 +    from tools.terminal_tool import _get_env_config
 +    if _get_env_config()["env_type"] != "local":
@@ -20,7 +20,7 @@ index 82ca6447..b5afb504 100644
      try:
          argv, env_overlay, err = _script_argv(path, interpreter)
          if argv is None:
-@@ -555,6 +559,40 @@ def _run_job_script(
+@@ -561,6 +565,40 @@ def _run_job_script(
          return False, f"Script execution failed: {exc}"
  
  
@@ -60,4 +60,4 @@ index 82ca6447..b5afb504 100644
 +
  def _start_heartbeat_thread(loop_fn, name: str, fail_log) -> Optional[threading.Thread]:
      """Start ``loop_fn`` on a daemon thread inside a copy of the current context (multiplexed
-     profile ContextVars). On failure calls ``fail_log()`` inside the except (traceback intact) and
+     profile ContextVars). On failure calls ``fail_log(exc)`` and returns None."""

@@ -1,8 +1,8 @@
 diff --git a/gateway/run_shutdown.py b/gateway/run_shutdown.py
-index 011b857e..bb751451 100644
+index fa0cf2ef..f8267854 100644
 --- a/gateway/run_shutdown.py
 +++ b/gateway/run_shutdown.py
-@@ -1118,9 +1118,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
+@@ -1099,9 +1099,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
                  presented = await present_notification(_send_active, platform=platform, diagnostic=restart_key != dedup_key)
              if not presented:
                  notified.add(dedup_key)  # suppressed: latch so the home-channel pass does not re-target it
@@ -12,7 +12,7 @@ index 011b857e..bb751451 100644
  
      # Agent finalization / resource cleanup
      @staticmethod
-@@ -2030,15 +2027,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
+@@ -2004,15 +2001,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
          # Stuck-loop counter: sessions active across 3 consecutive restarts are auto-suspended next boot.
          if ctx.active_agents:
              self._increment_restart_failure_counts(set(ctx.active_agents.keys()))

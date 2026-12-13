@@ -1,8 +1,8 @@
 diff --git a/agent/chat_completion_helpers.py b/agent/chat_completion_helpers.py
-index 0806bfaedd..6dd541e500 100644
+index 93468feb..1ceab0a2 100644
 --- a/agent/chat_completion_helpers.py
 +++ b/agent/chat_completion_helpers.py
-@@ -1363,6 +1363,22 @@ def _alias_tool_search_bridge_for_xai(agent, transport, tools_for_api):
+@@ -1358,6 +1358,22 @@ def _alias_tool_search_bridge_for_xai(agent, transport, tools_for_api):
      return tools_for_api
  
  
@@ -25,7 +25,7 @@ index 0806bfaedd..6dd541e500 100644
  def _consume_ephemeral_max_output(agent):
      """Pop the one-shot ephemeral output cap; whichever path builds the request consumes it."""
      ephemeral_out = getattr(agent, "_ephemeral_max_output_tokens", None)
-@@ -1433,6 +1449,7 @@ def _build_codex_kwargs(agent, api_messages, tools_for_api, reasoning_config, re
+@@ -1424,6 +1440,7 @@ def _build_codex_kwargs(agent, api_messages, tools_for_api, reasoning_config, re
  def _build_chat_completions_kwargs(agent, api_messages, tools_for_api, reasoning_config, request_overrides, cache_scope_id):
      transport = agent._get_transport()
      tools_for_api = _alias_tool_search_bridge_for_xai(agent, transport, tools_for_api)

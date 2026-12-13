@@ -95,7 +95,7 @@
     };
 
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent/v0.23.3"; # a release tag; `main` takes dozens of commits a day
+      url = "github:NousResearch/hermes-agent/v1.0.3"; # a release tag; `main` takes dozens of commits a day
 
       inputs.nixpkgs.follows = "nixpkgs-unstable"; # node of upstream's own nixpkgs pin segfaults building the tui on aarch64
     };
