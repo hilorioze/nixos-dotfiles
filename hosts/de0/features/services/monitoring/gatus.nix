@@ -269,6 +269,19 @@
               ];
             }
 
+            {
+              name = "codex-radar";
+              group = "services";
+
+              url = "https://codex-radar.${config.networking.domain}/healthz";
+
+              conditions = [
+                "[STATUS] == 200"
+
+                "[BODY].status == ok"
+              ];
+            }
+
             (mkCookieBrowserEndpoint cexNixosConfig)
 
             (mkCookieBrowserEndpoint fakesynologyNixosConfig)
