@@ -24,8 +24,9 @@
           email=$(git config user.email)
 
           unsigned=$(
-            while read -r _ local_sha _ remote_sha; do
+            while read -r local_ref local_sha _ remote_sha; do
               [[ $local_sha =~ ^0+$ ]] && continue # a deleted ref pushes no commits
+              [[ $(git rev-parse --verify --quiet "$local_ref") != "$local_sha" ]] && continue # a hook before this one rewrote the ref and stopped the push already
 
               known=(--remotes="$remote")
               git cat-file -e "$remote_sha^{commit}" 2>/dev/null && known+=("$remote_sha") # also covers pushes to a url without remote-tracking refs
