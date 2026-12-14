@@ -32,7 +32,7 @@ def main() -> None:
 
     try:
         token: str | None = read_token(storage)
-    except (OSError, plyvel.Error):
+    except OSError, plyvel.Error:
         return
 
     if token:

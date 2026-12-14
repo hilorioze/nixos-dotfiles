@@ -360,7 +360,7 @@ async def read_claude_lineup() -> list[str] | None:
 
         models: list[str] = [model["id"] for model in selector["models"]]
         expires_at: float = datetime.datetime.fromisoformat(catalog["expires_at"]).timestamp()
-    except (aiohttp.ClientError, TimeoutError, LookupError, ValueError):
+    except aiohttp.ClientError, TimeoutError, LookupError, ValueError:
         return None  # downloaded from claude's servers; the picker keeps cliproxyapi's order without it
 
     claude_lineup.update(models=models, expires_at=expires_at)

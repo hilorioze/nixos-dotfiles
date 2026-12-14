@@ -1,5 +1,7 @@
 line-length = 320 # long lines are intentional; ruff allows no more
 
+target-version = "py314" # the python of the nixpkgs the hosts run; ruff assumes 3.10 otherwise
+
 [lint]
 extend-select = ["I"]
 
