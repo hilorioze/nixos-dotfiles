@@ -1,0 +1,4 @@
+name: cliproxyapi-quotas
+kind: model-provider
+version: 1.0.0
+description: What is left of the subscriptions behind cliproxyapi, under replies and in `/usage`

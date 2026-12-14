@@ -1,0 +1,383 @@
+diff --git a/agent/account_usage.py b/agent/account_usage.py
+index eb3ee72..5df2388 100644
+--- a/agent/account_usage.py
++++ b/agent/account_usage.py
+@@ -60,6 +60,8 @@ class AccountUsageSnapshot:
+     # Each model's share of the usage so far (persistent pooled allowances): proportions of one
+     # allowance, never per-model windows or caps.
+     model_shares: tuple[tuple[str, float], ...] = ()
++    # The details already cover every window; keep the structured rows for the model picker.
++    details_only: bool = False
+ 
+     @property
+     def available(self) -> bool:
+@@ -191,6 +193,8 @@ def render_account_usage_lines(snapshot: Optional[AccountUsageSnapshot], *, mark
+     if snapshot.usage_window:
+         return _render_usage_window_lines(snapshot)
+     bold = "**" if markdown else ""
++    if snapshot.details_only:
++        return [f"📈 {bold}{snapshot.title}{bold}", *snapshot.details]
+     plan = f" ({snapshot.plan})" if snapshot.plan else ""
+     lines = [f"📈 {bold}{snapshot.title}{bold}", f"Provider: {snapshot.provider}{plan}"]
+     for window in snapshot.windows:
+diff --git a/agent/conversation_loop.py b/agent/conversation_loop.py
+index 4863bf2..1bcbd19 100644
+--- a/agent/conversation_loop.py
++++ b/agent/conversation_loop.py
+@@ -33,6 +33,7 @@ from agent.prompt_caching import (
+ )
+ from agent.repetition_guard import REPETITION_LOOP_INTERRUPTED, is_runaway_repetition
+ from agent.runtime_cwd import resolve_agent_cwd
++from agent.served_model import capture_response_route
+ from agent.surface_switch import (
+     identity_line_value, note_inert_pinned_tools, runtime_host_value, stage_surface_switch_note,
+ )
+@@ -1539,6 +1540,7 @@ class _LoopState:
+     _retry: Any = None
+     finish_reason: str = "stop"
+     response: Any = None  # None when every retry failed
++    response_route: Optional[dict] = None
+     api_kwargs: Any = None  # None until built; read by the except handlers
+     api_request_id: Any = None
+     _original_api_kwargs: Any = None
+@@ -1586,6 +1588,7 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
+ 
+     Returns a turn result dict when a phase ends the turn, else None once the loop is left
+     (success, a restart armed on ``s._retry``, interrupt, or retries exhausted)."""
++    s.response_route = None
+     while s.retry_count < s.max_retries:
+         _ng = _run_phase(nous_rate_limit_guard, agent, s)
+         if _ng.action == "return":
+@@ -1594,9 +1597,10 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
+             return None
+         try:
+             _run_phase(build_api_request, agent, s)
+-            if _run_phase(perform_api_call, agent, s).action == "break":
+-                return None
+-            _rc = _run_phase(check_api_response, agent, s)
++            with capture_response_route(s.api_kwargs) as route:
++                if _run_phase(perform_api_call, agent, s).action == "break":
++                    return None
++            _rc = _run_phase(check_api_response, agent, s, response_route=route)
+             if _rc.action == "return":
+                 return _rc.result
+             if _rc.action == "break":
+diff --git a/agent/managed_worker.py b/agent/managed_worker.py
+index 1da476c..26e7293 100644
+--- a/agent/managed_worker.py
++++ b/agent/managed_worker.py
+@@ -34,6 +34,7 @@ RESULT_FIELDS = ('final_response', 'failed', 'interrupted', 'completed', 'partia
+                  'cache_read_tokens', 'cache_write_tokens', 'reasoning_tokens',
+                  'estimated_cost_usd', 'cost_status', 'cost_source', 'service_tier', 'failure_reason',
+                  'session_id', 'requested_model', 'served_model', '_turn_input_tokens', '_turn_output_tokens',
++                 'served_account', 'reasoning_effort',
+                  'failure_retryable', 'failure_resets_at', 'auth_kind', 'billing_block', 'free_tier', 'free_plan_limit', 'usage_window_message',
+                  'refused_turn_boundary_row_id', 'pending_steer')
+ # Person-authored text kept whole (``MAX_FRAME`` bounds the frame): a cut leftover /steer is a lost one.
+diff --git a/agent/served_model.py b/agent/served_model.py
+index f1f1c31..fc98f04 100644
+--- a/agent/served_model.py
++++ b/agent/served_model.py
+@@ -13,6 +13,8 @@ value never outlives the request that produced it). Consumers: ``agent/turn_fina
+ from __future__ import annotations
+ 
+ import logging
++from contextlib import contextmanager
++from contextvars import ContextVar
+ from typing import Any, Optional
+ 
+ logger = logging.getLogger(__name__)
+@@ -21,6 +23,22 @@ SERVED_MODEL_HEADERS: tuple[str, ...] = ("x-litellm-model-id", "x-litellm-model-
+ _HOOK_MARK = "_hermes_served_model_hook"
+ 
+ 
++_response_route: ContextVar[Optional[dict]] = ContextVar("response_route", default=None)
++
++
++@contextmanager
++def capture_response_route(api_kwargs: dict):
++    """The SDK workers copy the context. Give each main attempt its own slot, even on a reused client."""
++    reasoning = api_kwargs.get("reasoning")
++    effort = api_kwargs.get("reasoning_effort") or (reasoning.get("effort") if isinstance(reasoning, dict) else None)
++    route = {"reasoning_effort": effort} if effort else {}
++    token = _response_route.set(route)
++    try:
++        yield route
++    finally:
++        _response_route.reset(token)
++
++
+ def served_model_from_headers(headers: Any) -> Optional[str]:
+     """First non-empty served-model header, or ``None``."""
+     if headers is None or not hasattr(headers, "get"):
+@@ -45,6 +63,13 @@ def install_served_model_capture(agent: Any, client: Any) -> None:
+         try:
+             if 200 <= int(getattr(response, "status_code", 0)) < 300:
+                 agent.last_served_model = served_model_from_headers(getattr(response, "headers", None))
++                route = _response_route.get()
++                if route is not None:
++                    from providers import get_provider_profile
++                    profile = get_provider_profile(agent.provider)
++                    identify = getattr(profile, "served_account_from_headers", None)
++                    if identify:
++                        route["served_account"] = identify(response.headers)
+         except Exception:
+             logger.debug("served-model header capture skipped", exc_info=True)
+ 
+diff --git a/agent/turn_finalizer.py b/agent/turn_finalizer.py
+index ca92584..a881794 100644
+--- a/agent/turn_finalizer.py
++++ b/agent/turn_finalizer.py
+@@ -672,7 +672,7 @@ def finalize_turn(
+     agent, *, final_response, api_call_count, interrupted, failed, messages, conversation_history,
+     effective_task_id, turn_id, user_message, original_user_message, _should_review_memory,
+     _turn_exit_reason, _pending_verification_response=None,
+-    _pending_verification_response_previewed=False,
++    _pending_verification_response_previewed=False, response_route=None,
+ ):
+     """Run the post-loop finalization and return the turn ``result`` dict."""
+     from agent.conversation_loop import logger
+@@ -859,6 +859,7 @@ def finalize_turn(
+         "model": agent.model,
+         # requested_model / served_model: proxy-reported deployment or Hermes' own fallback route.
+         **result_model_fields(agent),
++        **(response_route or {}),
+         "provider": agent.provider,
+         "base_url": agent.base_url,
+         **{key: getattr(agent, f"session_{key}") for key in _SESSION_TOKEN_KEYS},
+diff --git a/agent/turn_response_check.py b/agent/turn_response_check.py
+index 9db6102..8f7eb9b 100644
+--- a/agent/turn_response_check.py
++++ b/agent/turn_response_check.py
+@@ -44,6 +44,7 @@ class ResponseCheckVerdict:
+     _last_preflight_pressure: Any
+     api_duration: Any
+     result: Optional[dict[str, Any]] = None
++    response_route: Optional[dict] = None
+ 
+ 
+ def _codex_finish_reason(response: Any) -> str:
+@@ -99,6 +100,7 @@ def check_api_response(
+     truncated_tool_call_retries: Any, current_turn_user_idx: Any, api_call_count: Any,
+     api_request_id: Any, api_start_time: Any, effective_task_id: Any, turn_id: Any,
+     _preflight_compression_blocked: Any, _last_preflight_pressure: Any,
++    response_route: Optional[dict] = None,
+ ) -> ResponseCheckVerdict:
+     """Verify ``response`` in the original order. The retry buffer is NOT cleared on success
+     (bytes back != usable content); ``_preflight_compression_blocked``/``_last_preflight_pressure``
+@@ -229,7 +231,9 @@ def check_api_response(
+ 
+     relay_llm.complete_logical_call(api_request_id, outcome="success")
+     agent._touch_activity(f"API call #{api_call_count} completed")
+-    return _verdict("break")
++    verdict = _verdict("break")
++    verdict.response_route = response_route
++    return verdict
+ 
+ 
+ @dataclass
+diff --git a/gateway/run_turn.py b/gateway/run_turn.py
+index f7f6bf3..9a41130 100644
+--- a/gateway/run_turn.py
++++ b/gateway/run_turn.py
+@@ -241,8 +241,9 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
+             if _intentional_silence:
+                 self._hmwa_pause_typing_after_silence(event, source)
+             response = self._usage_window_chat_wording(agent_result, self._hmwa_prepend_reasoning(agent_result, response, source, _intentional_silence))
+-            _footer_line = self._hmwa_runtime_footer_line(agent_result, source, _turn_seconds)
+-            from gateway.runtime_footer import FooteredReply  # streamed: the footer goes out as a trailing send instead
++            _footer_line = "" if _intentional_silence else await asyncio.to_thread(
++                self._hmwa_runtime_footer_line, agent_result, source, _turn_seconds)
++            from gateway.runtime_footer import FooteredReply
+             if _footer_line and response and not agent_result.get("already_sent") and not _intentional_silence:
+                 response = FooteredReply(response, _footer_line)  # its send may put it on a photo caption (#74547)
+             await self._hmwa_post_turn_hooks(hook_ctx, agent_result, response)
+@@ -1805,6 +1806,10 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
+             logger.info("Suppressing normal final send for session %s: final delivery already confirmed (streamed=%s previewed=%s content_delivered=%s).", _sk, _streamed, _previewed, _content_delivered)
+             # A stream send counted as shown on a timeout may be lost: the ledger resends it marked.
+             response["already_sent"], response["delivery_uncertain"] = True, getattr(_sc, "delivery_uncertain", False) is True
++            # A matching commentary or earlier segment need not own the current message id.
++            if (source.platform == Platform.TELEGRAM and owns_reconcilable_preview(_sc)
++                    and _sc._shown_as(_final, (_sc._visible_prefix(),))):
++                response["_footer_target"] = (_sc.message_id, _sc._display_payload(_final))
+         elif not _transformed and _stale_finalized and _sc is not None:
+             # Stale finalize: edit the streamed message up to the complete response (on failure the
+             # normal send delivers). Not for split delivery — message_id is only the LAST chunk.
+diff --git a/gateway/run_turn_persistence.py b/gateway/run_turn_persistence.py
+index 0fcd4c6..4dd4870 100644
+--- a/gateway/run_turn_persistence.py
++++ b/gateway/run_turn_persistence.py
+@@ -278,7 +278,7 @@ class GatewayTurnPersistenceMixin:
+         the printed answer itself."""
+         from gateway.run import _load_gateway_config, _platform_config_key, _terminal_scope_cwd
+         from gateway.session_finite import finite_turn_required
+-        # A bot peer gets the model's words only: a streamed reply sends the footer as its own message.
++        # A bot peer gets the model's words only.
+         if finite_turn_required() is True or not automatic_notices_allowed(source):
+             return ""
+         try:
+@@ -291,6 +291,11 @@ class GatewayTurnPersistenceMixin:
+                 cwd=_terminal_scope_cwd(""), turn_seconds=_turn_seconds,
+                 requested_model=agent_result.get("requested_model"),
+                 served_model=agent_result.get("served_model"),
++                reasoning_effort=agent_result.get("reasoning_effort"),
++                provider=agent_result.get("provider"),
++                served_account=(agent_result.get("served_account") if getattr(source, "chat_type", None) != "guest"
++                                and not agent_result.get("failed") and not agent_result.get("interrupted") else None),
++                session_id=agent_result.get("session_id"),
+             )
+         except Exception as _footer_err:
+             logger.debug("runtime_footer build failed: %s", _footer_err)
+@@ -852,10 +857,15 @@ class GatewayTurnPersistenceMixin:
+             # when show_reasoning is on, the answer is not streamed, so this turn is not already_sent).
+             if response and adapter and agent_result.get("delivery_uncertain"):
+                 await self._ledger_uncertain_streamed_final(event, session_key, response, adapter)
+-            # Streaming delivered the body, but the footer was held back (`not already_sent` gate).
+             if _footer_line and adapter and not _intentional_silence and not _footer_captioned:
++                from gateway.runtime_footer import edit_streamed_footer
++                metadata = self._event_thread_metadata(event, source)
++                attached = await edit_streamed_footer(
++                    adapter, source.chat_id, agent_result.get("_footer_target"), _footer_line, metadata,
++                    still_current=lambda: self._is_session_run_current(session_key, run_generation))
+                 try:
+-                    await adapter.send(source.chat_id, _footer_line, metadata=self._event_thread_metadata(event, source))
++                    if not attached:
++                        await adapter.send(source.chat_id, _footer_line, metadata=metadata)
+                 except Exception as _e:
+                     logger.debug("trailing footer send failed: %s", _e)
+             # Return None so the body isn't sent twice; stash the delivered text on the event for the
+diff --git a/gateway/run_turn_runner.py b/gateway/run_turn_runner.py
+index 3a2f458..a6d6f85 100644
+--- a/gateway/run_turn_runner.py
++++ b/gateway/run_turn_runner.py
+@@ -1627,7 +1627,8 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
+             "last_prompt_tokens": getattr(comp, "last_prompt_tokens", 0) if has_comp else 0,
+             "input_tokens": getattr(agent, "session_prompt_tokens", 0) if has_comp else 0,
+             "output_tokens": getattr(agent, "session_completion_tokens", 0) if has_comp else 0,
+-            "model": getattr(agent, "model", None) if agent else None,
++            "model": result.get("model") or getattr(agent, "model", None),
++            **{k: result[k] for k in ("requested_model", "served_model", "served_account", "reasoning_effort") if k in result},
+             # Most failed results name no provider; the error card's sign-in / update-key action needs it.
+             "provider": getattr(agent, "provider", None) if agent else None,
+             "context_length": (getattr(comp, "context_length", 0) or 0) if has_comp else 0,
+diff --git a/gateway/runtime_footer.py b/gateway/runtime_footer.py
+index 4760d4f..4bc8015 100644
+--- a/gateway/runtime_footer.py
++++ b/gateway/runtime_footer.py
+@@ -18,6 +18,7 @@ photo renders; Telegram: 1024) and only when it fits; otherwise it is sent as be
+ from __future__ import annotations
+ 
+ import dataclasses
++import logging
+ import os
+ from pathlib import Path
+ from typing import Any, Iterable, Optional
+@@ -86,6 +87,8 @@ def format_runtime_footer(*, model: Optional[str], context_tokens: int,
+                           context_length: Optional[int], cwd: Optional[str] = None,
+                           turn_seconds: Optional[float] = None,
+                           requested_model: Optional[str] = None, served_model: Optional[str] = None,
++                          reasoning_effort: Optional[str] = None, model_label: Optional[str] = None,
++                          account_quota: Optional[str] = None, session_id: Optional[str] = None,
+                           fields: Iterable[str] = _DEFAULT_FIELDS) -> str:
+     """Render the footer line, or "" if no fields have data. Fields whose data is missing (and
+     unknown field names) are skipped silently — a partial footer beats ``?%`` or empty slots."""
+@@ -103,6 +106,10 @@ def format_runtime_footer(*, model: Optional[str], context_tokens: int,
+ 
+     renderers = {
+         "model": lambda: _model_short(model),
++        "model_effort": lambda: " ".join(filter(None, (model_label or _model_short(model), reasoning_effort))),
++        "account_quota": lambda: account_quota or "",
++        "context_usage": lambda: f"Context {pct} used" if (pct := context_pct()) else "",
++        "session_id": lambda: session_id or "",
+         "served_model": served,
+         "context_pct": context_pct,
+         # Skipped when the caller did not measure (None) or the value is negative.
+@@ -115,7 +122,9 @@ def format_runtime_footer(*, model: Optional[str], context_tokens: int,
+ def build_footer_line(*, user_config: dict[str, Any] | None, platform_key: str | None,
+                       model: Optional[str], context_tokens: int, context_length: Optional[int],
+                       cwd: Optional[str] = None, turn_seconds: Optional[float] = None,
+-                      requested_model: Optional[str] = None, served_model: Optional[str] = None) -> str:
++                      requested_model: Optional[str] = None, served_model: Optional[str] = None,
++                      reasoning_effort: Optional[str] = None, provider: Optional[str] = None,
++                      served_account: Optional[str] = None, session_id: Optional[str] = None) -> str:
+     """Entry point for gateway/run.py: footer text, or "" when disabled / no data. Callers append it
+     to the final response themselves, preserving a single blank line of separation.
+     ``turn_seconds`` is the caller-measured (``time.monotonic()``) run duration; ``None`` skips the
+@@ -123,10 +132,35 @@ def build_footer_line(*, user_config: dict[str, Any] | None, platform_key: str |
+     cfg = resolve_footer_config(user_config, platform_key)
+     if not cfg.get("enabled"):
+         return ""
++    fields = cfg.get("fields") or _DEFAULT_FIELDS
++    model_label, account_quota = _describe_provider_fields(fields, provider=provider, model=model,
++                                                           served_account=served_account)
+     return format_runtime_footer(model=model, context_tokens=context_tokens,
+                                  context_length=context_length, cwd=cwd, turn_seconds=turn_seconds,
+                                  requested_model=requested_model, served_model=served_model,
+-                                 fields=cfg.get("fields") or _DEFAULT_FIELDS)
++                                 reasoning_effort=reasoning_effort, model_label=model_label,
++                                 account_quota=account_quota, session_id=session_id, fields=fields)
++
++
++def _describe_provider_fields(fields: Iterable[str], *, provider: Optional[str], model: Optional[str],
++                              served_account: Optional[str]) -> tuple[str, str]:
++    """The provider profile's model label and served account's quota; "" for what it can't name in time."""
++    from providers import get_provider_profile
++    from agent.deadline import run_bounded_sync
++
++    profile = get_provider_profile(provider) if provider and model else None
++    format_model = getattr(profile, "format_model", None) if "model_effort" in fields else None
++    format_quota = getattr(profile, "format_account_quota", None) if served_account and "account_quota" in fields else None
++    if not format_model and not format_quota:
++        return "", ""
++    try:
++        described = run_bounded_sync(lambda: (format_model(model=model) if format_model else "",
++                                              format_quota(model=model, account=served_account) if format_quota else ""),
++                                     1.0, label="footer-provider-fields")
++        return described.value or ("", "")
++    except Exception:
++        logging.getLogger(__name__).debug("Provider footer fields unavailable", exc_info=True)
++        return "", ""
+ 
+ 
+ class FooteredReply(str):
+@@ -147,6 +181,25 @@ class FooteredReply(str):
+         return (self[:self._text_len], self[self._text_len + 2:]), {}
+ 
+ 
++async def edit_streamed_footer(adapter, chat_id, target, footer, metadata, *, still_current) -> bool:
++    from gateway.run_turn_final_reconcile import TURN_REPLACED, edit_preview_to_final
++
++    if not target:
++        return False
++    message_id, body = target
++    content = FooteredReply(body, footer)
++    # Don't split an answer that already reached the chat just to add the footer.
++    if adapter.message_len_fn(content) > adapter.MAX_MESSAGE_LENGTH:
++        return False
++    try:
++        result = await edit_preview_to_final(adapter, chat_id, message_id, content, metadata,
++                                             still_current=still_current)
++        return result is TURN_REPLACED or result.success
++    except Exception as exc:
++        logging.getLogger(__name__).debug("streamed footer edit failed: %s", exc)
++        return False
++
++
+ class _FooterCaption(str):
+     """A photo caption that carries the runtime footer (``caption_with_footer``)."""
+     runtime_footer: str
+diff --git a/gateway/slash_commands_status.py b/gateway/slash_commands_status.py
+index 9a72eda..c0b0d56 100644
+--- a/gateway/slash_commands_status.py
++++ b/gateway/slash_commands_status.py
+@@ -758,7 +758,9 @@ class GatewayStatusCommandsMixin:
+ 
+         # Account usage off the event loop so slow provider APIs don't block the gateway;
+         # failures are non-fatal (account_lines stays []).
+-        if provider and await asyncio.to_thread(self._declares_usage_policy, source, provider):
++        if getattr(source, "chat_type", None) == "guest":
++            account_lines = []
++        elif provider and await asyncio.to_thread(self._declares_usage_policy, source, provider):
+             # A provider that declares account_usage_policy() is read under its owning profile
+             # (its plugin and login), bound inside the worker thread.
+             # Rendering reads the same declared policy, so it runs in that scope too.

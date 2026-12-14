@@ -38,6 +38,7 @@
   (import ./gpu-screen-recorder-ui-unused-gpu-fix)
   (import ./headscale-wake-on-lan-grants)
   (import ./hermes-agent inputs.hermes-agent)
+  (import ./hermes-agent-account-quota-footer)
   (import ./hermes-agent-cron-agent-reasoning-effort)
   (import ./hermes-agent-cron-monitor-url-in-terminal)
   (import ./hermes-agent-cron-scripts-in-terminal)

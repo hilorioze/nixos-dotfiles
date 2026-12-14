@@ -24,7 +24,7 @@ from cliproxyapi_accounts import (
     call_management,
     read_key,
 )
-from cliproxyapi_format import describe_quota
+from cliproxyapi_format import describe_quota, label_model, split_provider, uncloak_model
 
 HOST: str = os.environ["CLAUDE_CODE_GATEWAY_HOST"]
 PORT: int = int(os.environ["CLAUDE_CODE_GATEWAY_PORT"])
@@ -42,8 +42,6 @@ LOGINS_PATH: Path = Path(os.environ["STATE_DIRECTORY"]) / "logins.json"
 USERS: dict[str, str] = json.loads(read_key("users.json"))  # the cliproxyapi key each authentik user's logins spend
 
 CLAUDE_CATALOG_URL: str = "https://downloads.claude.ai/model-catalog/v1/catalog.json"  # what claude orders its own picker by
-
-CLOAK_PREFIX: str = "claude-fable-5-dd-"  # cliproxyapi's disguise for foreign ids: claude lists only claude-like ones
 
 REMOTE_CONTROL_ACCOUNT: str = "hilorioze@gmail.com"  # the chats of every claude login go to this account
 
@@ -152,21 +150,12 @@ async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
         return await answer.json()
 
 
-def uncloak_model(model_id: str) -> str:
-    return model_id.removeprefix(CLOAK_PREFIX)[::-1] if model_id.startswith(CLOAK_PREFIX) else model_id
-
-
 def normalize_model(model_id: str) -> str:
     return uncloak_model(model_id).removesuffix("[1m]")
 
 
 def split_model(model_id: str) -> tuple[str, str]:
-    name: str = uncloak_model(model_id)
-
-    # every account but the claude one carries its provider as the model prefix
-    provider, separator, model = name.partition("/")
-
-    return (provider, model) if separator else ("claude", name)
+    return split_provider(uncloak_model(model_id))
 
 
 def collect_labels(quotas: dict[str, list[dict[str, Any]]]) -> set[str]:
@@ -242,12 +231,6 @@ def order_models(*, catalog: list[dict[str, Any]], lineup: list[str] | None, quo
     return claude + sorted(others, key=lambda model: (rows[split_model(model["id"])[0]], split_model(model["id"])[0]))
 
 
-def label_model(model: dict[str, Any]) -> str:
-    provider, _ = split_model(model["id"])
-
-    return model["display_name"] if provider == "claude" else f"{provider.capitalize()} · {model['display_name']}"
-
-
 def read_max_effort_level(definition: dict[str, Any]) -> str | None:
     levels: list[str] = [level for level in EFFORT_LEVELS if level in definition.get("thinking", {}).get("levels", [])]
 
@@ -261,13 +244,15 @@ def build_picker(catalog: list[dict[str, Any]], *, descriptions: list[str]) -> d
         # under its own id a foreign model gets its own effort in `modelSettings`, not the one of the disguise
         model_id: str = uncloak_model(model["id"])
 
+        provider, _ = split_model(model["id"])
+
         option: dict[str, str] = {
             "model": model_id,
-            "label": label_model(model),
+            "label": label_model(provider=provider, display_name=model["display_name"]),
             "description": description,
         }
 
-        if split_model(model["id"])[0] != "claude":
+        if provider != "claude":
             option["behavesAs"] = BEHAVES_AS
 
         options.append(option)
@@ -702,7 +687,7 @@ async def serve_bootstrap(request: web.Request) -> web.Response:
         "inferenceGatewayBaseUrl": GATEWAY_URL,
         "inferenceCredentialKind": "interactive",
         "inferenceGatewayManagedClaudeCode": True,  # the code tab takes `/managed/settings` too
-        "inferenceModels": [{"name": model["id"], "labelOverride": label_model(model)} for model in catalog],  # claude desktop takes only claude-like ids, which the cloaked ones are
+        "inferenceModels": [{"name": model["id"], "labelOverride": label_model(provider=split_model(model["id"])[0], display_name=model["display_name"])} for model in catalog],  # claude desktop takes only claude-like ids, which the cloaked ones are
     })
 
 

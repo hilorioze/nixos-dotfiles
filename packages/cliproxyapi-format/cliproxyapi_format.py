@@ -3,6 +3,8 @@ import re
 import time
 from typing import Any
 
+CLOAK_PREFIX: str = "claude-fable-5-dd-"  # cliproxyapi's disguise for foreign ids: claude lists only claude-like ones
+
 
 def match_pools(*, model: str, pools: list[dict[str, Any]]) -> list[dict[str, Any]]:
     matching: list[dict[str, Any]] = [pool for pool in pools if pool["name"] and any(word in model for word in re.findall(r"[a-z]{3,}", pool["name"].lower()))]
@@ -82,3 +84,18 @@ def describe_quota(*, accounts: list[dict[str, Any]], model: str = "", labels: s
     quotas: list[str] = [format_account(account=account, pool=pool, labels=labels, width=width, now=now) for account in accounts for pool in match_pools(model=model, pools=account["pools"])]
 
     return "\n".join(quotas)
+
+
+def uncloak_model(model_id: str) -> str:
+    return model_id.removeprefix(CLOAK_PREFIX)[::-1] if model_id.startswith(CLOAK_PREFIX) else model_id
+
+
+def split_provider(model_id: str) -> tuple[str, str]:
+    # every account but the claude one carries its provider as the model prefix
+    provider, separator, model = model_id.partition("/")
+
+    return (provider, model) if separator else ("claude", model_id)
+
+
+def label_model(*, provider: str, display_name: str) -> str:
+    return display_name if provider == "claude" else f"{provider.capitalize()} · {display_name}"

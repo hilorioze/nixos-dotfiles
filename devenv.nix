@@ -153,7 +153,12 @@
       files = "(^|/)secrets\\.yaml$"; # the default `^secrets` matches only the repo root
     };
 
-    pyright.enable = true;
+    pyright = {
+      enable = true;
+
+      # hermes plugins import hermes' own modules, which exist only in its environment
+      excludes = ["^packages/hermes-"];
+    };
 
     shellcheck = {
       enable = true;

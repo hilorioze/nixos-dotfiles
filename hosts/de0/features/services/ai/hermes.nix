@@ -98,7 +98,11 @@
           # keep-sorted end
         ];
 
-        environment.HERMES_HOME = "%S/${serviceConfig.StateDirectory}";
+        environment = {
+          HERMES_HOME = "%S/${serviceConfig.StateDirectory}";
+
+          CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
+        };
 
         # hermes writes `config.yaml` itself, but only to record which hints it has shown; everything else is replaced by the settings here on every start
         preStart = let
@@ -213,6 +217,18 @@
             display = {
               busy_input_mode = "steer"; # a message sent during a turn reaches the agent after its next tool call instead of interrupting the turn; its pictures and files arrive as paths
 
+              # show the model, what is left on the account that served the reply, how full the context is and the session, in the order of claude code's status line
+              runtime_footer = {
+                enabled = true;
+
+                fields = [
+                  "model_effort"
+                  "account_quota"
+                  "context_usage"
+                  "session_id"
+                ];
+              };
+
               platforms.telegram = {
                 tool_progress = "verbose"; # telegram hides tool calls by default; show each one as it runs, with a terminal command whole, while "all" cuts it to one line
 
@@ -221,6 +237,12 @@
             };
           };
         in ''
+          mkdir --parents $HERMES_HOME/plugins/model-providers
+
+          # hermes copies the provider directory with its permissions and can't rename a read-only copy; link the files into a writable directory
+          ln --symbolic --force --no-dereference ${pkgs.hermes-cliproxyapi-quotas}/* $RUNTIME_DIRECTORY
+          ln --symbolic --force --no-dereference $RUNTIME_DIRECTORY $HERMES_HOME/plugins/model-providers/cliproxyapi-quotas
+
           config_file=$HERMES_HOME/config.yaml
           settings_file=${pkgs.writeText "hermes-${name}-settings.json" (builtins.toJSON settings)}
 
@@ -234,6 +256,7 @@
         serviceConfig = {
           User = config.users.users."hermes-${name}".name;
 
+          RuntimeDirectory = "hermes-${name}/cliproxyapi-quotas";
           StateDirectory = "hermes/${name}";
 
           LoadCredential = ["ssh-key:${config.sops.secrets."services/hermes/agents/${name}/ssh/private-key".path}"]; # the sandbox hides `/run/secrets`
