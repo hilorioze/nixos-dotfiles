@@ -10,6 +10,7 @@
     ./shell/aliases.nix
     ./shell/fastfetch.nix
     ./shell/jq.nix
+    ./shell/python.nix
     ./shell/ripgrep.nix
     ./shell/yq.nix
     ./shell/zsh
