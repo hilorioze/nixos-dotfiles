@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   buildPythonPackage,
+  cliproxyapi-format,
   python,
   # keep-sorted end
 }:
@@ -12,6 +13,8 @@ buildPythonPackage {
   src = ./.;
 
   format = "other";
+
+  dependencies = [cliproxyapi-format];
 
   installPhase = ''
     install -D --mode=644 claude_code_status.py $out/${python.sitePackages}/claude_code_status.py

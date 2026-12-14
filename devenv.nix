@@ -55,7 +55,7 @@
             # imported by the scripts in `packages`
             # keep-sorted start
             (callPackage ./packages/atomic-file {})
-            (callPackage ./packages/claude-code-status {})
+            (callPackage ./packages/claude-code-status {cliproxyapi-format = callPackage ./packages/cliproxyapi-format {};})
             (callPackage ./packages/cliproxyapi-accounts {})
             (callPackage ./packages/tailnet-wake {})
             # keep-sorted end

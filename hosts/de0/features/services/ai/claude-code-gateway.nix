@@ -69,6 +69,8 @@ in {
       CLAUDE_CODE_GATEWAY_OIDC_CLIENT_ID = "claude-code-gateway";
 
       inherit (config.systemd.services.cliproxyapi-warmup.environment) CLIPROXYAPI_CODEX_HEADERS CLIPROXYAPI_URL;
+
+      CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
     };
 
     serviceConfig = {

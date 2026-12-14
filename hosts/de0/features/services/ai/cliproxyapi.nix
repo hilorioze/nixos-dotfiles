@@ -13,6 +13,7 @@
       "services/cliproxyapi/management-key".restartUnits = [
         # keep-sorted start
         "cliproxyapi-cooldown-reset.service"
+        "cliproxyapi-quotas.service"
         "cliproxyapi-warmup.service"
         "cliproxyapi.service"
         # keep-sorted end
@@ -133,6 +134,20 @@
       shared
 
       {serviceConfig.ExecStart = lib.getExe pkgs.cliproxyapi-cooldown-reset;}
+    ];
+
+    # tells cliproxyapi's clients what is left of each account's windows, from the headers of its last answer or the provider's usage api
+    cliproxyapi-quotas = lib.mkMerge [
+      shared
+
+      {
+        environment = {
+          CLIPROXYAPI_QUOTAS_HOST = "127.0.0.1";
+          CLIPROXYAPI_QUOTAS_PORT = "8316";
+        };
+
+        serviceConfig.ExecStart = lib.getExe pkgs.cliproxyapi-quotas;
+      }
     ];
 
     # starts 5h windows when the learned demand gets the most out of them, longer ones once the 5h one runs; routes to the account whose 5h window resets soonest

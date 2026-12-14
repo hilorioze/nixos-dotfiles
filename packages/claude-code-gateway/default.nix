@@ -3,6 +3,7 @@
   atomic-file,
   claude-code-status,
   cliproxyapi-accounts,
+  cliproxyapi-format,
   python3Packages,
   writers,
   # keep-sorted end
@@ -13,6 +14,7 @@
     atomic-file
     claude-code-status
     cliproxyapi-accounts
+    cliproxyapi-format
     python3Packages.aiohttp
     # keep-sorted end
   ];

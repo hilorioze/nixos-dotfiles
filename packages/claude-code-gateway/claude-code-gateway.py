@@ -11,24 +11,20 @@ import time
 import urllib.parse
 import uuid
 from collections import Counter
-from collections.abc import Callable
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import aiohttp
 from aiohttp import web
 from atomic_file import write_file
-from claude_code_status import compose_status_line, describe_quota, is_reset, measure_part
+from claude_code_status import compose_status_line
 from cliproxyapi_accounts import (
-    ACCOUNT_ERRORS,
     CLIPROXYAPI_TIMEOUT,
     CLIPROXYAPI_URL,
-    FETCHERS,
     call_management,
-    format_window_length,
-    print_account_error,
     read_key,
 )
+from cliproxyapi_format import describe_quota
 
 HOST: str = os.environ["CLAUDE_CODE_GATEWAY_HOST"]
 PORT: int = int(os.environ["CLAUDE_CODE_GATEWAY_PORT"])
@@ -37,6 +33,8 @@ GATEWAY_URL: str = os.environ["CLAUDE_CODE_GATEWAY_URL"]
 
 OIDC_ISSUER: str = os.environ["CLAUDE_CODE_GATEWAY_OIDC_ISSUER"]
 OIDC_CLIENT_ID: str = os.environ["CLAUDE_CODE_GATEWAY_OIDC_CLIENT_ID"]
+
+CLIPROXYAPI_QUOTAS_URL: str = os.environ["CLIPROXYAPI_QUOTAS_URL"]
 
 SESSIONS_PATH: Path = Path(os.environ["STATE_DIRECTORY"]) / "sessions.json"
 LOGINS_PATH: Path = Path(os.environ["STATE_DIRECTORY"]) / "logins.json"
@@ -79,9 +77,6 @@ USER_CODE_ALPHABET: str = "BCDFGHJKLMNPQRSTVWXZ"  # rfc 8628's: no vowels, so no
 
 USER_CODE_FORM: str = '<form action="/device"><input name="user_code" placeholder="XXXX-XXXX" autofocus> <button>Sign in</button></form>'
 
-QUOTA_MIN_AGE: float = 30  # the status line renders many times per turn
-QUOTA_MAX_AGE: float = 300  # the subscriptions are spent outside cliproxyapi too
-
 PICKER_QUOTA_TIMEOUT: float = 2  # the picker comes with the managed settings, which claude fetches at startup
 PICKER_CATALOG_TIMEOUT: float = 2
 STATUS_LINE_QUOTA_TIMEOUT: float = 1
@@ -93,11 +88,6 @@ STATUS_LINE_COMMAND: str = "\n".join([
     "#> > $null",
     f"curl.exe --silent --fail --max-time 2 --data-binary '@-' \"{GATEWAY_URL}/status-line?width=$env:COLUMNS\"",  # windows powershell aliases `curl` to `Invoke-WebRequest`
 ])
-
-refreshes: dict[str, asyncio.Task[None]] = {}
-
-attempted_at: dict[str, float] = {}
-snapshots: dict[str, dict[str, Any]] = {}
 
 claude_lineup: dict[str, Any] = {}
 
@@ -154,144 +144,12 @@ logins: dict[str, dict[str, Any]] = read_logins()
 authorizations: dict[str, dict[str, Any]] = {}
 
 
-def read_claude_quota(quota: dict[str, Any]) -> list[dict[str, Any]]:
-    signals: dict[str, str] = quota["signals"]
-
-    return [
-        {
-            "label": window,
-            "remaining": 100 - float(signals[f"anthropic-ratelimit-unified-{window}-utilization"]) * 100,
-            "resets_at": float(signals[f"anthropic-ratelimit-unified-{window}-reset"]),
-        }
-        for window in ("5h", "7d")
-        if f"anthropic-ratelimit-unified-{window}-utilization" in signals
-    ]
-
-
-def read_codex_quota(quota: dict[str, Any]) -> list[dict[str, Any]]:
-    signals: dict[str, str] = quota["signals"]
-    observed_at: float = datetime.datetime.fromisoformat(quota["observed_at"]).timestamp()
-
-    windows: list[dict[str, Any]] = []
-
-    for name in ("primary", "secondary"):
-        if f"x-codex-{name}-used-percent" not in signals:
-            continue
-
-        reset_at: str | None = signals.get(f"x-codex-{name}-reset-at")
-
-        windows.append({
-            "label": format_window_length(int(signals[f"x-codex-{name}-window-minutes"]) * 60),  # the primary window is 5h on plus, 30d on free
-            "remaining": 100 - float(signals[f"x-codex-{name}-used-percent"]),
-            "resets_at": float(reset_at) if reset_at else observed_at + float(signals[f"x-codex-{name}-reset-after-seconds"]),
-        })
-
-    return windows
-
-
-# rate limit headers of an account's last answer
-OBSERVERS: dict[str, Callable[[dict[str, Any]], list[dict[str, Any]]]] = {
-    "claude": read_claude_quota,
-    "codex": read_codex_quota,
-}
-
-
-def is_outdated(account: dict[str, Any], now: float) -> bool:
-    snapshot: dict[str, Any] | None = snapshots.get(account["auth_index"])
-    if snapshot is None:
-        return True
-
-    aged: bool = now - snapshot["fetched_at"] > QUOTA_MAX_AGE
-
-    return snapshot["observed"] or aged or is_reset(snapshot, now)  # a snapshot from headers stands only while `observe_quota` accepts them, then a fetch replaces it
-
-
-def observe_quota(account: dict[str, Any], now: float) -> bool:
-    quota: dict[str, Any] = account["quota"]
-    if not quota["signals"]:
-        return False
-
-    # the account is spent outside cliproxyapi too; headers of an old answer miss that
-    observed_at: float = datetime.datetime.fromisoformat(quota["observed_at"]).timestamp()
-    if now - observed_at > QUOTA_MAX_AGE:
-        return False
-
-    signals: dict[str, str] = {name.lower(): value for name, value in quota["signals"].items()}
-
-    windows: list[dict[str, Any]] = OBSERVERS[account["provider"]]({**quota, "signals": signals})
-    snapshot: dict[str, Any] = {"pools": [{"name": None, "windows": windows}], "fetched_at": observed_at, "observed": True}
-
-    # a lone `retry-after` carries no windows, headers past a reset describe the previous window
-    if not windows or is_reset(snapshot, now):
-        return False
-
-    snapshots[account["auth_index"]] = snapshot
-
-    return True
-
-
-async def refresh_quota(account: dict[str, Any], started_at: float) -> None:
-    try:
-        pools: list[dict[str, Any]] = await FETCHERS[account["provider"]](account)
-    except ACCOUNT_ERRORS as error:
-        print_account_error(account, error=error)  # the last known quota stays and gets marked stale
-
-        return
-
-    snapshots[account["auth_index"]] = {"pools": pools, "fetched_at": started_at, "observed": False}
-
-
 async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
-    files: list[dict[str, Any]] = (await call_management(method="GET", path="/auth-files"))["files"]
-    accounts: list[dict[str, Any]] = [account for account in files if not account["disabled"]]
-
-    now: float = time.time()
-
-    for account in accounts:
-        index: str = account["auth_index"]
-
-        observed: bool = account["provider"] in OBSERVERS and observe_quota(account, now)
-
-        if not observed and is_outdated(account, now) and now - attempted_at.get(index, 0) > QUOTA_MIN_AGE:
-            attempted_at[index] = now
-            refreshes[index] = asyncio.create_task(refresh_quota(account, now))
-
-    pending: list[asyncio.Task[None]] = [refreshes[account["auth_index"]] for account in accounts if account["auth_index"] in refreshes]
-
-    if pending:
-        await asyncio.wait(pending, timeout=timeout)
-
-    quotas: dict[str, list[dict[str, Any]]] = {}
-
-    # in spending order: cliproxyapi spends the highest priority first; an account logged in since the last warmup round has none yet and counts as `0`
-    for account in sorted(accounts, key=lambda account: -account.get("priority", 0)):
-        snapshot: dict[str, Any] = snapshots.get(account["auth_index"], {"pools": [{"name": None, "windows": []}], "fetched_at": now})
-
-        quotas.setdefault(account["provider"], []).append({
-            "auth_index": account["auth_index"],
-            "label": account["label"],  # cliproxyapi's name for any account; the email of an oauth one
-            "variant": name_variant(account, accounts=accounts),
-            "pools": snapshot["pools"],
-            "stale": snapshot["fetched_at"] < attempted_at.get(account["auth_index"], 0) or is_reset(snapshot, now),
-        })
-
-    return quotas
-
-
-# tells apart the logins of one email: by plan, on a shared plan also by workspace
-def name_variant(account: dict[str, Any], *, accounts: list[dict[str, Any]]) -> str | None:
-    namesakes: list[dict[str, Any]] = [other for other in accounts if other["provider"] == account["provider"] and other["label"] == account["label"]]
-    if len(namesakes) == 1:
-        return None
-
-    plan: str = account["id_token"]["plan_type"]
-    if sum(other["id_token"]["plan_type"] == plan for other in namesakes) == 1:
-        return plan
-
-    workspace: str = account["id_token"]["chatgpt_account_id"]
-    workspaces: set[str] = {other["id_token"]["chatgpt_account_id"] for other in namesakes}
-
-    return f"{plan} {workspace[: measure_part(workspace, workspaces)]}"
+    async with (
+        aiohttp.ClientSession(raise_for_status=True) as client,
+        client.get(f"{CLIPROXYAPI_QUOTAS_URL}/quotas", params={"timeout": timeout}, headers={"Authorization": f"Bearer {read_key('management-key')}"}) as answer,
+    ):
+        return await answer.json()
 
 
 def uncloak_model(model_id: str) -> str:
