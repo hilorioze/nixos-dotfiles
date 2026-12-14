@@ -18,7 +18,7 @@ from typing import Any
 import aiohttp
 from aiohttp import web
 from atomic_file import write_file
-from claude_code_status import compose_status_line, describe_quota, is_reset
+from claude_code_status import compose_status_line, describe_quota, is_reset, measure_part
 from cliproxyapi_accounts import (
     ACCOUNT_ERRORS,
     CLIPROXYAPI_TIMEOUT,
@@ -270,11 +270,28 @@ async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
         quotas.setdefault(account["provider"], []).append({
             "auth_index": account["auth_index"],
             "label": account["label"],  # cliproxyapi's name for any account; the email of an oauth one
+            "variant": name_variant(account, accounts=accounts),
             "pools": snapshot["pools"],
             "stale": snapshot["fetched_at"] < attempted_at.get(account["auth_index"], 0) or is_reset(snapshot, now),
         })
 
     return quotas
+
+
+# tells apart the logins of one email: by plan, on a shared plan also by workspace
+def name_variant(account: dict[str, Any], *, accounts: list[dict[str, Any]]) -> str | None:
+    namesakes: list[dict[str, Any]] = [other for other in accounts if other["provider"] == account["provider"] and other["label"] == account["label"]]
+    if len(namesakes) == 1:
+        return None
+
+    plan: str = account["id_token"]["plan_type"]
+    if sum(other["id_token"]["plan_type"] == plan for other in namesakes) == 1:
+        return plan
+
+    workspace: str = account["id_token"]["chatgpt_account_id"]
+    workspaces: set[str] = {other["id_token"]["chatgpt_account_id"] for other in namesakes}
+
+    return f"{plan} {workspace[: measure_part(workspace, workspaces)]}"
 
 
 def uncloak_model(model_id: str) -> str:

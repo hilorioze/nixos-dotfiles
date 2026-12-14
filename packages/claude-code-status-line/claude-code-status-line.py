@@ -28,7 +28,7 @@ def read_own_accounts(session: dict[str, Any]) -> list[dict[str, Any]]:
     if not windows:
         return []
 
-    return [{"label": read_login(), "pools": [{"name": None, "windows": windows}], "stale": False}]
+    return [{"label": read_login(), "variant": None, "pools": [{"name": None, "windows": windows}], "stale": False}]
 
 
 def main() -> None:

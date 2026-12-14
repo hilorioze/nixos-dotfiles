@@ -76,7 +76,7 @@ def format_account(account: dict[str, Any], pool: dict[str, Any], labels: set[st
 
     windows: list[str] = [describe_window(window, now) for window in pool["windows"]]
 
-    quota: str = " ".join(filter(None, [*windows, "(stale)" if account["stale"] else None]))
+    quota: str = " ".join(filter(None, [account["variant"], *windows, "(stale)" if account["stale"] else None]))
 
     return " ".join(filter(None, [abbreviate_label(account["label"], labels, width - len(quota) - 1), quota]))
 
