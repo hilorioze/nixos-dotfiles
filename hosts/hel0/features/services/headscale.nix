@@ -563,6 +563,9 @@ in {
 
             stun_listen_addr = "0.0.0.0:3478";
 
+            # let clients dial the relay without resolving its name
+            inherit ((lib.importJSON ../../../servers.json).${config.networking.hostName}) ipv4 ipv6;
+
             private_key_path = config.sops.secrets."services/headscale/derp/private-key".path;
           };
         };
