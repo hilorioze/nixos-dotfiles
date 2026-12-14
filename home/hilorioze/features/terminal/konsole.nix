@@ -15,6 +15,10 @@
       "Terminal Features".KittyKeyboardEnabled = false; # keep shift+pgup/pgdn scrolling konsole while claude code runs
     };
 
-    extraConfig.KonsoleWindow.UseSingleInstance = true; # let tabs move between windows
+    extraConfig.KonsoleWindow = {
+      UseSingleInstance = true; # let tabs move between windows
+
+      EnableSecuritySensitiveDBusAPI = true; # let local programs type into tabs over d-bus (`sendText`)
+    };
   };
 }
