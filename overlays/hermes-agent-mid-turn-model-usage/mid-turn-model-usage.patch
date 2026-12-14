@@ -1,0 +1,28 @@
+diff --git a/gateway/run_busy.py b/gateway/run_busy.py
+index 704a4dc..b5890ed 100644
+--- a/gateway/run_busy.py
++++ b/gateway/run_busy.py
+@@ -1351,6 +1351,9 @@ class GatewayBusySessionMixin:
+         enqueue, /model's custom reject text). 2. 3. See #5057, #6252, #10370.
+         """
+         kind, target = self._busy_slash_route(cmd_def)
++        # Only the argument-free forms are read-only; keep switches and /usage reset idle-only.
++        if cmd_def.name in ("model", "usage") and not event.get_command_args().strip():
++            kind, target = "plain", self._gateway_idle_command_handlers()[cmd_def.name]
+         if kind == "reject" and cmd_def.name == "model":
+             from hermes_cli.codex_runtime_switch import runtime_flag_args
+             if runtime_flag_args(event.get_command_args() or "") is not None:  # /model --runtime: its own reject text
+diff --git a/gateway/slash_commands_model.py b/gateway/slash_commands_model.py
+index 39d7100..f50df60 100644
+--- a/gateway/slash_commands_model.py
++++ b/gateway/slash_commands_model.py
+@@ -371,6 +371,9 @@ class GatewayModelCommandsMixin:
+         Entry for the picker / cost-confirm callbacks, which fire outside ``_handle_model_command``
+         and take the switch lock themselves; the typed path already holds it."""
+         async with self._model_switch_lock():
++            # A picker or cost confirmation can outlive the turn in which it was opened.
++            if self._is_session_running(ctx.session_key):
++                return t("gateway.busy.reject_model")
+             return await self._commit_model_switch_locked(result, ctx, source=source, picker=picker)
+ 
+     def _channel_override_for(self, source):

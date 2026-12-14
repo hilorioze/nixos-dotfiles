@@ -43,6 +43,7 @@
   (import ./hermes-agent-cron-monitor-url-in-terminal)
   (import ./hermes-agent-cron-scripts-in-terminal)
   (import ./hermes-agent-image-cache-model-path)
+  (import ./hermes-agent-mid-turn-model-usage)
   (import ./hermes-agent-model-switch-configured-key)
   (import ./hermes-agent-openai-native-web-search-chat)
   (import ./hermes-agent-remote-media-unknown-extensions)
