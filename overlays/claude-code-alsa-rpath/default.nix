@@ -14,6 +14,7 @@ _final: prev: {
             ++ [
               (unstableFinal.fetchpatch {
                 url = "https://github.com/NixOS/patchelf/commit/efc11141bdc373a219db53a1c699bc4fde3a23b8.patch";
+
                 hash = "sha256-H3oPqD1UucM5/+nVEZ1FJNUwbvDSVckIFty0Fid+3oA=";
 
                 includes = ["src/patchelf.cc"];
