@@ -18,7 +18,10 @@
         # keep-sorted end
       ];
 
+      # keep-sorted start
       "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
+      "services/cliproxyapi/low-priority-accounts/codex/zikkk" = {};
+      # keep-sorted end
 
       # keep-sorted start
       "services/cliproxyapi/users/danil/inference-key" = cliproxyapiSecret;
@@ -33,8 +36,9 @@
       claude = [config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/zikkk"];
 
       codex = [
-        "valerykiracofercykk@googlemail.com"
-        "montonoraadelle.sia@gmail.com"
+        "norecha.ris@gmail.com plus"
+        "norecha.ris@gmail.com"
+        config.sops.placeholder."services/cliproxyapi/low-priority-accounts/codex/zikkk"
       ];
     };
 

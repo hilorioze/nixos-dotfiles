@@ -545,6 +545,15 @@ def is_free(account: dict[str, Any]) -> bool:
     return account["provider"] == "codex" and account["id_token"]["plan_type"] == "free"
 
 
+# an entry names an account by its email, or by email and plan when one email has several codex logins
+def find_low_priority(account: dict[str, Any]) -> int | None:
+    names: set[str] = {account["email"], f"{account['email']} {account['id_token']['plan_type']}"} if account["provider"] == "codex" else {account["email"]}
+
+    positions: list[int] = [position for position, entry in enumerate(LOW_PRIORITY_ACCOUNTS.get(account["provider"], [])) if entry in names]
+
+    return min(positions, default=None)
+
+
 async def route_spending(*, entries: list[dict[str, Any]], priorities: dict[str, int]) -> None:
     accounts: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
 
@@ -558,10 +567,10 @@ async def route_spending(*, entries: list[dict[str, Any]], priorities: dict[str,
     for name, account_entries in accounts.items():
         account: dict[str, Any] = account_entries[0]["account"]
 
-        low_priority_accounts: list[str] = LOW_PRIORITY_ACCOUNTS.get(account["provider"], [])
+        position: int | None = find_low_priority(account)
 
-        if account["email"] in low_priority_accounts:
-            next_priorities[name] = -low_priority_accounts.index(account["email"])  # each one is spent only after the one before it
+        if position is not None:
+            next_priorities[name] = -position  # each one is spent only after the one before it
         else:
             providers[account["provider"]].append(name)
 
