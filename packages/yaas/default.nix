@@ -27,8 +27,8 @@
     owner = "skrimix";
     repo = "yaas";
 
-    rev = "22cbbbbe66fb7e42ac3b87f8b1b86908aa62d8a6";
-    hash = "sha256-bvE+RoWBX7/5oJZNubCpiQKM7bj5KPS/kV9IiOb8vh8=";
+    rev = "09aad16e6a47d67837355aa3b67a0e5bb9a51ce5";
+    hash = "sha256-StmIhWA8u0cELexqTiA+gfv6cHTsNa3YTfjC/3jSSa0=";
   };
 
   rustDep = rustPlatform.buildRustPackage {
