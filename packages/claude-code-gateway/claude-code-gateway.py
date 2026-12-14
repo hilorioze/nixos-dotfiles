@@ -263,7 +263,8 @@ async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
 
     quotas: dict[str, list[dict[str, Any]]] = {}
 
-    for account in accounts:
+    # in spending order: cliproxyapi spends the highest priority first; an account logged in since the last warmup round has none yet and counts as `0`
+    for account in sorted(accounts, key=lambda account: -account.get("priority", 0)):
         snapshot: dict[str, Any] = snapshots.get(account["auth_index"], {"pools": [{"name": None, "windows": []}], "fetched_at": now})
 
         quotas.setdefault(account["provider"], []).append({
