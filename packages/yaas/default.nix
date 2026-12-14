@@ -21,14 +21,14 @@
 }: let
   pname = "yaas";
 
-  version = "0-unstable-2026-11-18";
+  version = "0-unstable-2026-12-14";
 
   src = fetchFromGitHub {
     owner = "skrimix";
     repo = "yaas";
 
-    rev = "1cb671ae3d55d17b8d17cde63e682eb94281c11d";
-    hash = "sha256-fhJLq3rqJQi0DUy1eMwJEANUw1QKnNY/yB2vmGa0bso=";
+    rev = "22cbbbbe66fb7e42ac3b87f8b1b86908aa62d8a6";
+    hash = "sha256-bvE+RoWBX7/5oJZNubCpiQKM7bj5KPS/kV9IiOb8vh8=";
   };
 
   rustDep = rustPlatform.buildRustPackage {
