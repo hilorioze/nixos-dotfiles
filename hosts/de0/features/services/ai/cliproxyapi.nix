@@ -21,8 +21,8 @@
       "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
 
       # keep-sorted start
-      "services/cliproxyapi/users/claude-code-gateway/inference-key" = cliproxyapiSecret;
       "services/cliproxyapi/users/danil/inference-key" = cliproxyapiSecret;
+      "services/cliproxyapi/users/hilorioze/inference-key" = cliproxyapiSecret;
       # keep-sorted end
     }
     // lib.mapAttrs' (name: _machine: lib.nameValuePair "services/cliproxyapi/users/hermes-${name}/inference-key" cliproxyapiSecret) config.virtualisation.agentbox.machines;
@@ -68,8 +68,8 @@
         access.api-keys =
           [
             # keep-sorted start
-            {_secret = config.sops.secrets."services/cliproxyapi/users/claude-code-gateway/inference-key".path;}
             {_secret = config.sops.secrets."services/cliproxyapi/users/danil/inference-key".path;}
+            {_secret = config.sops.secrets."services/cliproxyapi/users/hilorioze/inference-key".path;}
             # keep-sorted end
           ]
           ++ lib.mapAttrsToList (name: _machine: {_secret = config.sops.secrets."services/cliproxyapi/users/hermes-${name}/inference-key".path;}) config.virtualisation.agentbox.machines;

@@ -2,6 +2,7 @@ import asyncio
 import base64
 import datetime
 import hashlib
+import hmac
 import html
 import json
 import os
@@ -11,13 +12,13 @@ import urllib.parse
 import uuid
 from collections import Counter
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import aiohttp
 from aiohttp import web
 from atomic_file import write_file
-from claude_code_quotas import describe_quota, is_reset
+from claude_code_status import compose_status_line, describe_quota, is_reset
 from cliproxyapi_accounts import (
     ACCOUNT_ERRORS,
     CLIPROXYAPI_TIMEOUT,
@@ -69,6 +70,7 @@ HELPERS: dict[str, str] = {
 
 ACCESS_TOKEN_LIFETIME: int = 3600  # a deactivated authentik user loses access at the next refresh
 LOGIN_IDLE_LIMIT: int = 30 * 24 * 3600  # authentik's default refresh token validity
+SESSION_IDLE_LIMIT: int = 7 * 24 * 3600  # a session's next request records it again
 DEVICE_CODE_LIFETIME: int = 600
 
 DEVICE_GRANT: str = "urn:ietf:params:oauth:grant-type:device_code"
@@ -80,9 +82,17 @@ USER_CODE_FORM: str = '<form action="/device"><input name="user_code" placeholde
 QUOTA_MIN_AGE: float = 30  # the status line renders many times per turn
 QUOTA_MAX_AGE: float = 300  # the subscriptions are spent outside cliproxyapi too
 
-PICKER_QUOTA_TIMEOUT: float = 2  # the wrapper waits for the picker before claude starts
+PICKER_QUOTA_TIMEOUT: float = 2  # the picker comes with the managed settings, which claude fetches at startup
 PICKER_CATALOG_TIMEOUT: float = 2
 STATUS_LINE_QUOTA_TIMEOUT: float = 1
+
+# claude runs it with `sh` on linux and macos; on windows with git bash, without it with powershell
+STATUS_LINE_COMMAND: str = "\n".join([
+    "echo `# <#` >/dev/null",  # powershell takes the backtick as an escape and skips the `sh` part as a block comment
+    f'exec curl --silent --fail --max-time 2 --data-binary @- "{GATEWAY_URL}/status-line?width=$COLUMNS"',
+    "#> > $null",
+    f"curl.exe --silent --fail --max-time 2 --data-binary '@-' \"{GATEWAY_URL}/status-line?width=$env:COLUMNS\"",  # windows powershell aliases `curl` to `Invoke-WebRequest`
+])
 
 refreshes: dict[str, asyncio.Task[None]] = {}
 
@@ -94,20 +104,24 @@ claude_lineup: dict[str, Any] = {}
 
 def read_sessions() -> dict[str, dict[str, Any]]:
     if SESSIONS_PATH.is_file():
-        saved: dict[str, str | dict[str, Any]] = json.loads(SESSIONS_PATH.read_text())
-
-        return {session: {"provider": state} if isinstance(state, str) else state for session, state in saved.items()}
+        return json.loads(SESSIONS_PATH.read_text())
 
     return {}
 
 
 def write_session(session: str, **updates: Any) -> None:
     previous: dict[str, Any] = sessions.get(session, {})
-    updated: dict[str, Any] = previous | updates
-    if previous == updated:
+    if previous | updates == previous:
         return
 
-    sessions[session] = updated
+    now: float = time.time()
+
+    sessions[session] = previous | updates | {"updated_at": now}
+
+    # an entry without `updated_at` counts as idle
+    for idle in [idle for idle, state in sessions.items() if now - state.get("updated_at", 0) > SESSION_IDLE_LIMIT]:
+        del sessions[idle]
+
     write_file(SESSIONS_PATH, text=json.dumps(sessions))
 
 
@@ -283,8 +297,8 @@ def collect_labels(quotas: dict[str, list[dict[str, Any]]]) -> set[str]:
     return {account["label"] for accounts in quotas.values() for account in accounts}
 
 
-async def read_catalog() -> list[dict[str, Any]]:
-    headers: dict[str, str] = {"Authorization": f"Bearer {read_key('inference-key')}", "anthropic-version": "2023-06-01"}
+async def read_catalog(key: str) -> list[dict[str, Any]]:
+    headers: dict[str, str] = {"Authorization": f"Bearer {key}", "anthropic-version": "2023-06-01"}
 
     async with (
         aiohttp.ClientSession(timeout=CLIPROXYAPI_TIMEOUT) as client,
@@ -304,8 +318,8 @@ async def read_catalog() -> list[dict[str, Any]]:
     return [{**model, "definition": known[split_model(model["id"])]} for model in models]
 
 
-async def read_session_catalog() -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
-    models, quotas, lineup = await asyncio.gather(read_catalog(), read_quotas(PICKER_QUOTA_TIMEOUT), read_claude_lineup())
+async def read_session_catalog(key: str) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    models, quotas, lineup = await asyncio.gather(read_catalog(key), read_quotas(PICKER_QUOTA_TIMEOUT), read_claude_lineup())
 
     # claude needs models that answer in text, which leaves out the image ones
     usable: list[dict[str, Any]] = [model for model in models if "text" in model["definition"].get("supportedOutputModalities", [])]
@@ -390,13 +404,26 @@ def build_picker(catalog: list[dict[str, Any]], *, descriptions: list[str]) -> d
     return {"modelPicker": {"replaceBuiltInOptions": True, "options": options}, "modelSettings": settings}
 
 
-def build_login_settings(catalog: list[dict[str, Any]]) -> dict[str, Any]:
+def build_login_settings(*, catalog: list[dict[str, Any]], quotas: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    account_labels: set[str] = collect_labels(quotas)
+
+    descriptions: list[str] = []
+    for model in catalog:
+        provider, name = split_model(model["id"])
+
+        # the picker's width is unknown, so labels shrink to what tells the accounts apart
+        descriptions.append(describe_quota(model=name, accounts=quotas.get(provider, []), labels=account_labels, width=0))
+
     return {
         "env": {
             "CLAUDE_CODE_PROMPT_CACHE_TTL": "1h",  # without a claude.ai login, claude defaults to 5m
             "CLAUDE_CODE_GATEWAY_HINT_HEADERS": "1",  # let the gateway distinguish the main conversation from background requests
         },
-        **build_picker(catalog, descriptions=[model["definition"].get("description", "") for model in catalog]),  # cliproxyapi describes only the newer claude models
+        **build_picker(catalog, descriptions=descriptions),
+        "statusLine": {
+            "type": "command",
+            "command": STATUS_LINE_COMMAND,
+        },
     }
 
 
@@ -474,18 +501,11 @@ def find_login(access_token: str) -> dict[str, Any] | None:
     return next((login for login in logins.values() if login["access_tokens"].get(access_hash, 0) > now), None)
 
 
-async def resolve_key(request: web.Request) -> str:
-    credential: str = request.headers.get("Authorization", "").removeprefix("Bearer ")
+def resolve_key(request: web.Request) -> str:
+    login: dict[str, Any] | None = find_login(request.headers.get("Authorization", "").removeprefix("Bearer "))
 
     # a login spends its user's key; a user removed from `USERS` loses it at once
-    login: dict[str, Any] | None = find_login(credential)
-    if login is not None and login["user"] in USERS:
-        return USERS[login["user"]]
-
-    keys: list[str] = (await call_management(method="GET", path="/api-keys"))["api-keys"]
-
-    # every cliproxyapi user may use the gateway with their own key
-    if credential not in keys:
+    if login is None or login["user"] not in USERS:
         # without `x-should-retry` claude retries for about three minutes before it asks to log in again
         raise web.HTTPUnauthorized(
             text=json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "unknown or expired credential"}}),
@@ -493,7 +513,7 @@ async def resolve_key(request: web.Request) -> str:
             headers={"x-should-retry": "false"},
         )
 
-    return credential
+    return USERS[login["user"]]
 
 
 def answer_oauth_error(error: str, *, status: int = 400) -> web.Response:
@@ -541,7 +561,7 @@ async def relay(request: web.Request) -> web.StreamResponse:
     # cliproxyapi sees the key only after the gateway has read the whole body, which lets anyone fill the gateway's memory with one huge body; check the key first
     # gatus checks `/healthz` without a key
     if request.path != "/healthz":
-        headers.append(("Authorization", f"Bearer {await resolve_key(request)}"))  # cliproxyapi knows no logins, only their users' keys
+        headers.append(("Authorization", f"Bearer {resolve_key(request)}"))  # cliproxyapi knows no logins, only their users' keys
 
     body: bytes = await request.read()
 
@@ -580,47 +600,42 @@ async def relay(request: web.Request) -> web.StreamResponse:
         return response
 
 
-async def serve_quotas(request: web.Request) -> web.Response:
-    await resolve_key(request)
+def read_home(transcript: str) -> str:
+    # claude keeps transcripts in `<home>/<config dir>/projects/<project>/`
+    path: PurePath = PureWindowsPath(transcript) if "\\" in transcript else PurePosixPath(transcript)
 
-    quotas: dict[str, list[dict[str, Any]]] = await read_quotas(STATUS_LINE_QUOTA_TIMEOUT)
+    return str(path.parents[3])
+
+
+async def serve_status_line(request: web.Request) -> web.Response:
+    session: dict[str, Any] = await request.json()
 
     # picker options append a context window suffix to the model id
-    model_id: str = normalize_model(request.query["model"])
+    model_id: str = normalize_model(session["model"]["id"])
 
     provider, model = split_model(model_id)
 
+    session_id: str = session["session_id"]
+
+    # the command runs without the login; a session the gateway hasn't served with one gets no quotas
+    quotas: dict[str, list[dict[str, Any]]] = await read_quotas(STATUS_LINE_QUOTA_TIMEOUT) if session_id in sessions else {}
+
     accounts: list[dict[str, Any]] = quotas.get(provider, [])
-    index: str | None = sessions.get(request.query["session_id"], {}).get("accounts", {}).get(model_id)
+    index: str | None = sessions.get(session_id, {}).get("accounts", {}).get(model_id)
 
     # until this session has used the model, show every account of its provider
     shown: list[dict[str, Any]] = [account for account in accounts if account["auth_index"] == index] or accounts
 
-    # what is left of the status line; the label shrinks to fit it
-    width: int = int(request.query["width"])
+    line: str = compose_status_line(
+        session=session,
+        home=read_home(session["transcript_path"]),
+        model=model,
+        accounts=shown,
+        labels=collect_labels(quotas),
+        columns=int(request.query["width"]),
+    )
 
-    return web.json_response(describe_quota(model, shown, collect_labels(quotas), width))
-
-
-async def serve_model_picker(request: web.Request) -> web.Response:
-    await resolve_key(request)
-
-    catalog, quotas = await read_session_catalog()
-
-    account_labels: set[str] = collect_labels(quotas)
-
-    labels: list[str] = [label_model(model) for model in catalog]
-
-    # a row is the padding, pointer, index, the longest label, the current model's checkmark and the gaps between them; claude puts its "Default (recommended)" row on top of these
-    width: int = int(request.query["width"]) - max(map(len, labels)) - len(f"{len(catalog) + 1}.") - 12
-
-    descriptions: list[str] = []
-    for model in catalog:
-        provider, name = split_model(model["id"])
-
-        descriptions.append(describe_quota(name, quotas.get(provider, []), account_labels, width))
-
-    return web.json_response(build_picker(catalog, descriptions=descriptions))
+    return web.Response(text=line)
 
 
 async def serve_authorization_server(request: web.Request) -> web.Response:
@@ -788,11 +803,9 @@ async def serve_revocation(request: web.Request) -> web.Response:
 
 
 async def serve_managed_settings(request: web.Request) -> web.Response:
-    await resolve_key(request)
+    catalog, quotas = await read_session_catalog(resolve_key(request))
 
-    catalog, _ = await read_session_catalog()
-
-    settings: dict[str, Any] = build_login_settings(catalog)
+    settings: dict[str, Any] = build_login_settings(catalog=catalog, quotas=quotas)
 
     # claude sends the checksum of the settings it holds as `If-None-Match`
     checksum: str = "sha256:" + hashlib.sha256(json.dumps(settings, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
@@ -806,9 +819,7 @@ async def serve_managed_settings(request: web.Request) -> web.Response:
 
 async def serve_bootstrap(request: web.Request) -> web.Response:
     # claude desktop asks without a token first; a 401 makes it sign in
-    await resolve_key(request)
-
-    catalog, _ = await read_session_catalog()
+    catalog, _ = await read_session_catalog(resolve_key(request))
 
     return web.json_response({
         "inferenceProvider": "gateway",
@@ -820,8 +831,8 @@ async def serve_bootstrap(request: web.Request) -> web.Response:
 
 
 async def serve_remote_control_token(request: web.Request) -> web.Response:
-    # the token opens the whole claude.ai account, chats included; only the owner's key gets it
-    if request.headers.get("Authorization") != f"Bearer {read_key('inference-key')}":
+    # the token opens the whole claude.ai account, chats included; only the owner's proxy gets it
+    if not hmac.compare_digest(hash_token(request.headers.get("Authorization", "").removeprefix("Bearer ")), read_key("claude-remote-control-proxy-hashed-token")):
         raise web.HTTPUnauthorized
 
     files: list[dict[str, Any]] = (await call_management(method="GET", path="/auth-files"))["files"]
@@ -842,13 +853,12 @@ def main() -> None:
         web.get("/device", serve_device),
         web.get("/device/callback", serve_device_callback),
         web.get("/managed/settings", serve_managed_settings),
-        web.get("/model-picker", serve_model_picker),
-        web.get("/quotas", serve_quotas),
         web.get("/remote-control-token", serve_remote_control_token),
         web.get("/user/bootstrap", serve_bootstrap),
         web.post("/oauth/device_authorization", serve_device_authorization),
         web.post("/oauth/revoke", serve_revocation),
         web.post("/oauth/token", serve_token),
+        web.post("/status-line", serve_status_line),
         # keep-sorted end
         web.route("*", "/{path:.*}", relay),
     ])

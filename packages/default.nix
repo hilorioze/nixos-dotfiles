@@ -10,7 +10,7 @@ in
     blutter = pkgs.callPackage ./blutter {};
     bspguy = pkgs.callPackage ./bspguy {};
     claude-code-gateway = pkgs.callPackage ./claude-code-gateway {};
-    claude-code-quotas = pkgs.python3Packages.callPackage ./claude-code-quotas {};
+    claude-code-status = pkgs.python3Packages.callPackage ./claude-code-status {};
     claude-code-status-line = pkgs.callPackage ./claude-code-status-line {};
     claude-code-with-node = pkgs.callPackage ./claude-code-with-node {};
     cliproxyapi-accounts = pkgs.python3Packages.callPackage ./cliproxyapi-accounts {};

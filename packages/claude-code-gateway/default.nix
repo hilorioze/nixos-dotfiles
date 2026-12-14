@@ -1,7 +1,7 @@
 {
   # keep-sorted start
   atomic-file,
-  claude-code-quotas,
+  claude-code-status,
   cliproxyapi-accounts,
   python3Packages,
   writers,
@@ -11,7 +11,7 @@
   libraries = [
     # keep-sorted start
     atomic-file
-    claude-code-quotas
+    claude-code-status
     cliproxyapi-accounts
     python3Packages.aiohttp
     # keep-sorted end

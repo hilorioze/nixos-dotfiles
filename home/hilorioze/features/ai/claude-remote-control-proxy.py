@@ -10,7 +10,7 @@ from mitmproxy import http
 
 LOGIN_CONFIG_DIR: str = os.environ["CLAUDE_CONFIG_DIR"]
 GATEWAY_URL: str = os.environ["CLAUDE_CODE_GATEWAY_URL"]
-GATEWAY_KEY_PATH: str = os.environ["CLAUDE_CODE_GATEWAY_KEY_PATH"]
+GATEWAY_TOKEN_PATH: str = os.environ["CLAUDE_CODE_GATEWAY_TOKEN_PATH"]
 
 REMOTE_CONTROL_PATH: re.Pattern[str] = re.compile(r"^/(v1/(environments|sessions|code|files)|api/oauth/files)(/|\?|$)")
 
@@ -23,7 +23,7 @@ def read_login_token() -> str:
 
 
 def fetch_remote_control_login() -> dict[str, Any]:
-    with open(GATEWAY_KEY_PATH) as file:
+    with open(GATEWAY_TOKEN_PATH) as file:
         request: urllib.request.Request = urllib.request.Request(f"{GATEWAY_URL}/remote-control-token", headers={"Authorization": f"Bearer {file.read()}"})
 
     with urllib.request.urlopen(request, timeout=10) as answer:

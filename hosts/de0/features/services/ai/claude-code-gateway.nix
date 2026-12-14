@@ -13,14 +13,14 @@ in {
     secrets = {
       "services/cliproxyapi/management-key".restartUnits = ["claude-code-gateway.service"];
 
-      "services/cliproxyapi/users/claude-code-gateway/inference-key".restartUnits = ["claude-code-gateway.service"];
+      "services/claude-code-gateway/tokens/claude-remote-control-proxy/hashed-token".restartUnits = ["claude-code-gateway.service"];
     };
 
     templates."services/claude-code-gateway/users.json" = {
       content = builtins.toJSON {
         # keep-sorted start
         danil = config.sops.placeholder."services/cliproxyapi/users/danil/inference-key";
-        hilorioze = config.sops.placeholder."services/cliproxyapi/users/claude-code-gateway/inference-key";
+        hilorioze = config.sops.placeholder."services/cliproxyapi/users/hilorioze/inference-key";
         # keep-sorted end
       };
 
@@ -32,19 +32,20 @@ in {
     middlewares.tailnet-only.ipAllowList.sourceRange = with outputs.nixosConfigurations.hel0.config.services.headscale.settings.prefixes; [v4 v6];
 
     routers = {
+      # claude signs in only to a gateway on a private address; keep strangers off the status line, which answers without a login, and from starting a sign-in to send its link to a user
       claude-code-gateway = {
         entryPoints = ["https"];
-        rule = "Host(`${gatewayHost}`) && !PathRegexp(`^/v[0-9]+/management`) && !PathPrefix(`/oauth/`)"; # cliproxyapi takes relayed management calls as local ones; `/oauth/` is the login router's
+        rule = "Host(`${gatewayHost}`) && !PathRegexp(`^/v[0-9]+/management`)"; # cliproxyapi takes relayed management calls as local ones
+
+        middlewares = ["tailnet-only"];
 
         service = "claude-code-gateway";
       };
 
-      # the sign-in approves codes without asking; keep strangers from starting a sign-in and sending its link to a user
-      claude-code-gateway-login = {
+      # browsers with their own dns may resolve the gateway to its public address
+      claude-code-gateway-sign-in = {
         entryPoints = ["https"];
-        rule = "Host(`${gatewayHost}`) && PathPrefix(`/oauth/`)";
-
-        middlewares = ["tailnet-only"];
+        rule = "Host(`${gatewayHost}`) && Method(`GET`) && (Path(`/device`) || Path(`/device/callback`))";
 
         service = "claude-code-gateway";
       };
@@ -78,10 +79,9 @@ in {
       LoadCredential = [
         "management-key:${config.sops.secrets."services/cliproxyapi/management-key".path}"
 
-        # keep-sorted start
-        "inference-key:${config.sops.secrets."services/cliproxyapi/users/claude-code-gateway/inference-key".path}"
         "users.json:${config.sops.templates."services/claude-code-gateway/users.json".path}"
-        # keep-sorted end
+
+        "claude-remote-control-proxy-hashed-token:${config.sops.secrets."services/claude-code-gateway/tokens/claude-remote-control-proxy/hashed-token".path}"
       ];
 
       ExecStart = lib.getExe pkgs.claude-code-gateway;

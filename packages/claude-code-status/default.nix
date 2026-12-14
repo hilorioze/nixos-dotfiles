@@ -5,7 +5,7 @@
   # keep-sorted end
 }:
 buildPythonPackage {
-  pname = "claude-code-quotas";
+  pname = "claude-code-status";
 
   version = "0";
 
@@ -14,7 +14,7 @@ buildPythonPackage {
   format = "other";
 
   installPhase = ''
-    install -D --mode=644 claude_code_quotas.py $out/${python.sitePackages}/claude_code_quotas.py
+    install -D --mode=644 claude_code_status.py $out/${python.sitePackages}/claude_code_status.py
   '';
 
   passthru.skipUpdate = true; # the module lives in this repository

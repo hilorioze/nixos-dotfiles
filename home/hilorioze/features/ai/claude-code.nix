@@ -16,7 +16,7 @@
   remoteControlProxyPort = 8319;
 in {
   sops.secrets = {
-    "apps/cliproxyapi/inference-key" = {};
+    "apps/claude-remote-control-proxy/claude-code-gateway-token" = {};
 
     "apps/syncthing/folders/claude/encryption-password" = {};
   };
@@ -40,33 +40,14 @@ in {
         postBuild = ''
           wrapProgram $out/bin/${pkgs.claude-code-with-node.meta.mainProgram} \
             --run ${lib.escapeShellArg ''
-            picker=()
-
             if [[ -n ''${CLAUDE_CODE_GATEWAY-} ]]; then
-              export ANTHROPIC_BASE_URL=${gatewayUrl} ANTHROPIC_AUTH_TOKEN=$(<${config.sops.secrets."apps/cliproxyapi/inference-key".path})
-
               export CLAUDE_CONFIG_DIR=${gatewayConfigDir}
-
-              export CLAUDE_CODE_GATEWAY_HINT_HEADERS=1 # let the gateway distinguish the main conversation from background requests
-
-              export CLAUDE_CODE_PROMPT_CACHE_TTL=1h # without a claude.ai login, claude defaults to 5m
-
-              # claude reads the picker once, at launch; its quotas are laid out for this terminal
-              if [[ -t 0 ]]; then
-                read -r _ columns < <(${lib.getExe' pkgs.coreutils "stty"} size)
-
-                # the key stays out of the process list
-                if settings=$(${lib.getExe pkgs.curl} --fail --silent --max-time 3 --header @- "$ANTHROPIC_BASE_URL/model-picker?width=$columns" <<<"Authorization: Bearer $ANTHROPIC_AUTH_TOKEN"); then
-                  picker=(--settings "$settings")
-                fi
-              fi
             else
               export HTTPS_PROXY=http://127.0.0.1:${toString remoteControlProxyPort} NODE_EXTRA_CA_CERTS=${config.xdg.stateHome}/${config.systemd.user.services.claude-remote-control-proxy.Service.StateDirectory}/mitmproxy-ca-cert.pem # move remote control to its own account, whatever claude is logged in to
 
-              unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CONFIG_DIR CLAUDE_CODE_GATEWAY_HINT_HEADERS CLAUDE_CODE_PROMPT_CACHE_TTL # a claude started from a gateway session with `CLAUDE_CODE_GATEWAY=` still inherits them
+              unset CLAUDE_CONFIG_DIR # a claude started from a gateway session with `CLAUDE_CODE_GATEWAY=` still inherits it
             fi
-          ''} \
-            --add-flags '"''${picker[@]}"'
+          ''}
         '';
 
         inherit (pkgs.claude-code-with-node) meta;
@@ -308,19 +289,23 @@ in {
           # apply the declarative settings with higher priority
           * .[1]
         '';
-      in
-        lib.hm.dag.entryAfter ["linkGeneration"] ''
-          settings_file=${lib.escapeShellArg config.home.file.${settingsPath}.source}
 
-          # the gateway's config dir keeps a settings file of its own: `/model` saves the pick as the default for new sessions, and native sessions can't run a gateway model
-          for config_file in ${lib.escapeShellArgs [settingsPath "${gatewayConfigDir}/settings.json"]}; do
-            if [[ -s $config_file ]]; then
-              run ${pkgs.runtimeShell} -c '${lib.getExe pkgs.jq} --slurp "$1" $2 $3 | ${lib.getExe' pkgs.moreutils "sponge"} $2' -- ${mergeSettingsFilter} $config_file $settings_file
-            else
-              run ${lib.getExe' pkgs.coreutils "install"} -D --mode=600 $settings_file $config_file
-            fi
-          done
+        # `/login` signs in to the gateway only; its status line comes with the gateway's managed settings
+        gatewaySettings = pkgs.runCommand "claude-code-gateway-settings.json" {} ''
+          ${lib.getExe pkgs.jq} --arg url ${gatewayUrl} 'del(.statusLine) + {forceLoginMethod: "gateway", forceLoginGatewayUrl: $url}' ${config.home.file.${settingsPath}.source} >$out
         '';
+      in
+        # the gateway's config dir keeps a settings file of its own: `/model` saves the pick as the default for new sessions, and native sessions can't run a gateway model
+        lib.hm.dag.entryAfter ["linkGeneration"] (lib.concatMapAttrsStringSep "\n" (configFile: settingsFile: ''
+            if [[ -s ${lib.escapeShellArg configFile} ]]; then
+              run ${pkgs.runtimeShell} -c '${lib.getExe pkgs.jq} --slurp "$1" $2 $3 | ${lib.getExe' pkgs.moreutils "sponge"} $2' -- ${mergeSettingsFilter} ${lib.escapeShellArgs [configFile settingsFile]}
+            else
+              run ${lib.getExe' pkgs.coreutils "install"} -D --mode=600 ${lib.escapeShellArgs [settingsFile configFile]}
+            fi
+          '') {
+            ${settingsPath} = config.home.file.${settingsPath}.source;
+            "${gatewayConfigDir}/settings.json" = gatewaySettings;
+          });
 
       # these are only read from the global config, which claude itself keeps writing
       writeClaudeCodeGlobalConfig = let
@@ -390,7 +375,7 @@ in {
         Service.ExecStart = "${lib.getExe' pkgs.kdePackages.kde-cli-tools "kde-inhibit"} --power --screenSaver ${lib.getExe' pkgs.util-linux "waitpid"} %i"; # `--power` blocks suspend, `--screenSaver` dimming and turning the displays off
       };
 
-      # swap the claude.ai login of remote control requests for the one in the `-remote-control` config dir
+      # swap the claude.ai login of remote control requests for the remote control account's
       claude-remote-control-proxy = {
         Install.WantedBy = ["default.target"];
 
@@ -401,7 +386,7 @@ in {
 
           # the gateway hands out the remote control account's login that cliproxyapi keeps
           Environment = [
-            "CLAUDE_CODE_GATEWAY_KEY_PATH=${config.sops.secrets."apps/cliproxyapi/inference-key".path}"
+            "CLAUDE_CODE_GATEWAY_TOKEN_PATH=${config.sops.secrets."apps/claude-remote-control-proxy/claude-code-gateway-token".path}"
             "CLAUDE_CODE_GATEWAY_URL=${gatewayUrl}"
             "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}"
           ];
