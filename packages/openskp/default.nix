@@ -17,13 +17,13 @@ in
   buildPythonPackage (finalAttrs: {
     pname = "openskp";
 
-    version = "1.8.0";
+    version = "1.9.0";
 
     src = fetchPypi {
       pname = pypiName;
 
       inherit (finalAttrs) version;
-      hash = "sha256-M7+xxIXxYYAAm37Vscixfoi/bC6TJG0xOPtoeBL48DQ=";
+      hash = "sha256-ccGuBMwNUAYNXFLx2PnTtwMlZAStGZ4mIjypFj6U39E=";
 
       format = "wheel";
 
