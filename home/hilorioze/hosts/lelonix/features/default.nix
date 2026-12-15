@@ -32,6 +32,8 @@
     ../../../features/browsers/chromium
     ../../../features/browsers/librewolf.nix
     ../../../features/browsers/tor-browser.nix
+    ../../../features/cloud/hcloud.nix
+    ../../../features/cloud/oci-cli.nix
     ../../../features/communication/ayugram-desktop.nix
     ../../../features/communication/cinny.nix
     ../../../features/communication/mail/email.nix
