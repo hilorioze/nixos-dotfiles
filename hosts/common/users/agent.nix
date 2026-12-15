@@ -1,6 +1,8 @@
 {
+  # keep-sorted start
   config,
   pkgs,
+  # keep-sorted end
   ...
 }: {
   users.users.agent = {
@@ -17,7 +19,9 @@
     packages = with pkgs; [
       # keep-sorted start
       dnsutils
+      file
       jq
+      openssl
       python3
       ripgrep
       sqlite
