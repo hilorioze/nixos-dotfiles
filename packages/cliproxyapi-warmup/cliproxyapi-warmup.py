@@ -51,7 +51,7 @@ def report(event: dict[str, Any]) -> None:
     print(json.dumps(event), file=sys.stderr)
 
 
-async def warm_claude(account: dict[str, Any], *, pool: str | None) -> None:
+async def warm_claude(account: dict[str, Any]) -> None:
     await send_provider_request(
         account,
         method="POST",
@@ -61,7 +61,7 @@ async def warm_claude(account: dict[str, Any], *, pool: str | None) -> None:
     )
 
 
-async def warm_codex(account: dict[str, Any], *, pool: str | None) -> None:
+async def warm_codex(account: dict[str, Any]) -> None:
     await send_provider_request(
         account,
         method="POST",
@@ -72,7 +72,7 @@ async def warm_codex(account: dict[str, Any], *, pool: str | None) -> None:
 
 
 # one minimal request starts every window of the pool it is spent from
-WARMERS: dict[str, Callable[..., Coroutine[Any, Any, None]]] = {
+WARMERS: dict[str, Callable[[dict[str, Any]], Coroutine[Any, Any, None]]] = {
     "claude": warm_claude,
     "codex": warm_codex,
 }
@@ -632,7 +632,7 @@ async def warm_pool(entry: dict[str, Any]) -> None:
     labels: str = ", ".join(window["label"] for window in idle)
 
     try:
-        await WARMERS[entry["account"]["provider"]](entry["account"], pool=entry["pool"]["name"])
+        await WARMERS[entry["account"]["provider"]](entry["account"])
     except ACCOUNT_ERRORS as error:
         print_account_error(entry["account"], error=error)
 
