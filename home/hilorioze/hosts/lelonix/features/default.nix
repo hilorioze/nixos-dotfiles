@@ -51,6 +51,7 @@
     ../../../features/development/devenv.nix
     ../../../features/development/direnv.nix
     ../../../features/development/editors/vscode.nix
+    ../../../features/development/gdb.nix
     ../../../features/development/git/gh.nix
     ../../../features/development/git/git.nix
     ../../../features/development/git/hardware-signing.nix
@@ -58,6 +59,7 @@
     ../../../features/development/goldsrc/bspguy.nix
     ../../../features/development/goldsrc/half-life-asset-manager.nix
     ../../../features/development/hilot.nix
+    ../../../features/development/pahole.nix
     ../../../features/development/wakatime.nix
     ../../../features/files/ark.nix
     ../../../features/files/dolphin.nix
@@ -82,6 +84,7 @@
     ../../../features/media/gpu-screen-recorder.nix
     ../../../features/media/handbrake.nix
     ../../../features/media/haruna.nix
+    ../../../features/media/imagemagick.nix
     ../../../features/media/kdenlive.nix
     ../../../features/media/losslesscut.nix
     ../../../features/media/mousai.nix
