@@ -51,6 +51,8 @@ EFFORT_LEVELS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
 
 FRAMING_HEADERS: set[str] = {"connection", "content-length", "host", "transfer-encoding"}  # aiohttp frames both directions itself
 
+CONNECTION_CHECK: dict[str, Any] = {"max_tokens": 1, "messages": [{"role": "user", "content": "."}]}  # claude desktop's check of a gateway and its model, passed by any 2xx
+
 CLASSIFIER_PROMPT: str = "You are a security monitor for autonomous AI coding agents."  # auto mode's local check, sent when the api gives no verdict of its own
 QUICK_CHECK_STOP: str = "</block>"  # the check's first stage asks for a bare verdict in 64 tokens and stops at its closing tag; the reasoning second stage has no stop
 
@@ -162,16 +164,20 @@ def collect_labels(quotas: dict[str, list[dict[str, Any]]]) -> set[str]:
     return {account["label"] for accounts in quotas.values() for account in accounts}
 
 
-async def read_catalog(key: str) -> list[dict[str, Any]]:
+async def read_models(key: str) -> list[dict[str, Any]]:
     headers: dict[str, str] = {"Authorization": f"Bearer {key}", "anthropic-version": "2023-06-01"}
 
     async with (
-        aiohttp.ClientSession(timeout=CLIPROXYAPI_TIMEOUT) as client,
+        aiohttp.ClientSession(timeout=CLIPROXYAPI_TIMEOUT, raise_for_status=True) as client,
         client.get(f"{CLIPROXYAPI_URL}/v1/models", headers=headers) as answer,
     ):
         catalog: dict[str, Any] = await answer.json()
 
-    models: list[dict[str, Any]] = catalog["data"]
+    return catalog["data"]
+
+
+async def read_catalog(key: str) -> list[dict[str, Any]]:
+    models: list[dict[str, Any]] = await read_models(key)
 
     providers: list[str] = sorted({split_model(model["id"])[0] for model in models})
 
@@ -336,6 +342,25 @@ def route_request(session: str, body: bytes) -> bytes | web.Response:
     return json.dumps({**payload, "model": model}).encode()
 
 
+async def answer_connection_check(key: str, *, model: str) -> web.Response:
+    models: list[dict[str, Any]] = await read_models(key)
+
+    if normalize_model(model) not in {normalize_model(listed["id"]) for listed in models}:
+        return web.json_response({"type": "error", "error": {"type": "not_found_error", "message": f"model: {model}"}}, status=404)
+
+    # the api's answer cut at the limit, without spending a request on a model
+    return web.json_response({
+        "id": f"msg_{uuid.uuid4().hex}",
+        "type": "message",
+        "role": "assistant",
+        "model": model,
+        "content": [],
+        "stop_reason": "max_tokens",
+        "stop_sequence": None,
+        "usage": {"input_tokens": 0, "output_tokens": 0},
+    })
+
+
 def record_session_account(request: web.Request, body: bytes, answer: aiohttp.ClientResponse) -> None:
     if request.path != "/v1/messages" or request.headers.get("X-Claude-Code-Request-Class") != "main" or answer.status != 200:
         return
@@ -421,12 +446,18 @@ async def relay(request: web.Request) -> web.StreamResponse:
 
     # cliproxyapi sees the key only after the gateway has read the whole body, which lets anyone fill the gateway's memory with one huge body; check the key first
     # gatus checks `/healthz` without a key
-    if request.path != "/healthz":
-        headers.append(("Authorization", f"Bearer {resolve_key(request)}"))  # cliproxyapi knows no logins, only their users' keys
+    key: str = "" if request.path == "/healthz" else resolve_key(request)
+    if key:
+        headers.append(("Authorization", f"Bearer {key}"))  # cliproxyapi knows no logins, only their users' keys
 
     body: bytes = await request.read()
 
-    # claude desktop's own requests (model probe, one-shot prompts) carry no session and keep their model
+    payload: dict[str, Any] = json.loads(body) if request.path == "/v1/messages" else {}
+
+    if payload and {name: value for name, value in payload.items() if name != "model"} == CONNECTION_CHECK:
+        return await answer_connection_check(key, model=payload["model"])
+
+    # claude desktop's one-shot prompts carry no session and keep their model
     session: str | None = request.headers.get("X-Claude-Code-Session-Id")
     if request.path == "/v1/messages" and session is not None:
         # subagents share the session id but may use another provider
