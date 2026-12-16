@@ -29,6 +29,8 @@
     };
   };
 
+  nix.settings.trusted-users = [config.users.users.deployer.name]; # deploys copy closures built and left unsigned on the deploying machine
+
   security.sudo.extraRules = [
     {
       users = [config.users.users.deployer.name];

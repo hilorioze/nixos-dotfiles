@@ -32,6 +32,7 @@
   (import ./claude-code-alsa-rpath)
   (import ./cliproxyapi-claude-chat-web-search)
   (import ./cliproxyapi-response-model-prefix)
+  (import ./determinate-nix inputs.determinate-nix)
   (import ./devenv-unstable)
   (import ./gnupg-pcsc-shared-reselect-fix)
   (import ./gpu-screen-recorder-drm-master-fix)
