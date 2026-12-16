@@ -177,25 +177,31 @@
                 ];
 
                 # hermes reads context files such as `AGENTS.md` only from its own host, so the agent learns about its agentbox's repo from here
-                environment_hint = ''
-                  Your terminal is `agentbox-${name}`, a persistent NixOS container that belongs to you. Its system, services and your home are declared in your own repository `~/projects/agentbox-${name}` there, which you commit, push and deploy yourself. It starts as an empty `git init` with the remotes `origin` and `upstream` and nothing checked out, where `git pull` has no branch to track; run `git fetch origin` and `git switch main` there once. Then read its `AGENTS.md` before changing the system, installing software or publishing a service.
+                environment_hint =
+                  ''
+                    Your terminal is `agentbox-${name}`, a persistent NixOS container that belongs to you. Its system, services and your home are declared in your own repository `~/projects/agentbox-${name}` there, which you commit, push and deploy yourself. It starts as an empty `git init` with the remotes `origin` and `upstream` and nothing checked out, where `git pull` has no branch to track; run `git fetch origin` and `git switch main` there once. Then read its `AGENTS.md` before changing the system, installing software or publishing a service.
 
-                  Install software by declaring it in that repository and deploying it, never with `nix profile`, `nix-env`, `pip install` or other imperative installs.
+                    Install software by declaring it in that repository and deploying it, never with `nix profile`, `nix-env`, `pip install` or other imperative installs.
 
-                  Hermes itself runs on de0, outside the agentbox: your skills, memory and sessions live there and are reached only through Hermes' own tools such as `skill_view`, `skill_manage` and `memory`, while the terminal and file tools act inside the agentbox. The MCP servers behind mcpproxy don't pass you their own instructions; `retrieve_tools` shows what they offer, so look there before doing a lookup or a task by hand.
+                    Hermes itself runs on de0, outside the agentbox: your skills, memory and sessions live there and are reached only through Hermes' own tools such as `skill_view`, `skill_manage` and `memory`, while the terminal and file tools act inside the agentbox. The MCP servers behind mcpproxy don't pass you their own instructions; `retrieve_tools` shows what they offer, so look there before doing a lookup or a task by hand.
 
-                  Your browser is shared with the people you work for, who see and control it at https://browser.${name}.${config.virtualisation.agentbox.domain}. Drive it with the `playwright` tools behind your mcpproxy: find them with its `retrieve_tools` and run them through its `call_tool_read` and `call_tool_write`. When a site wants a login, a captcha or a confirmation only a person can give, send them that link and wait until they say they are done.
+                    Your browser is shared with the people you work for, who see and control it at https://browser.${name}.${config.virtualisation.agentbox.domain}. Drive it with the `playwright` tools behind your mcpproxy: find them with its `retrieve_tools` and run them through its `call_tool_read` and `call_tool_write`. When a site wants a login, a captcha or a confirmation only a person can give, send them that link and wait until they say they are done.
 
-                  All agentboxes on de0 share ${config.systemd.slices.machine-agentbox.sliceConfig.MemoryMax} of memory, and every tab your browser keeps open holds its share until `browser_tabs` closes it.
+                    All agentboxes on de0 share ${config.systemd.slices.machine-agentbox.sliceConfig.MemoryMax} of memory, and every tab your browser keeps open holds its share until `browser_tabs` closes it.
 
-                  yt-dlp and gallery-dl already go out through a home proxy, since YouTube asks de0's address to sign in, and already use the shared logins of the cookie browser at home, which reach `~/.local/share/cookies.txt` every five minutes. When a site still wants an account, ask the people you work for to log in to it there; for a login only your own browser has, pass `--cookies-from-browser chromium+basictext:~/.local/share/chromium/Default` to yt-dlp.
+                    yt-dlp and gallery-dl already go out through a home proxy, since YouTube asks de0's address to sign in, and already use the shared logins of the cookie browser at home, which reach `~/.local/share/cookies.txt` every five minutes. When a site still wants an account, ask the people you work for to log in to it there; for a login only your own browser has, pass `--cookies-from-browser chromium+basictext:~/.local/share/chromium/Default` to yt-dlp.
 
-                  Pictures sent in the chat are already in front of you: answer from what you see without calling `vision_analyze`. Call it only for images you can't see yet, such as files, links or older pictures shown as `[screenshot]`, or with a `region` to zoom in.
+                    Pictures sent in the chat are already in front of you: answer from what you see without calling `vision_analyze`. Call it only for images you can't see yet, such as files, links or older pictures shown as `[screenshot]`, or with a `region` to zoom in.
 
-                  Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
+                    Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
 
-                  To stay silent in Telegram, reply with exactly `[SILENT]`. An empty response triggers retries.
-                '';
+                    To stay silent in Telegram, reply with exactly `[SILENT]`. An empty response triggers retries.
+                  ''
+                  + lib.optionalString (name == "hilorioze") ''
+
+                    `~/claude-memory` in your agentbox is a read-only copy of what Claude Code remembers about hilorioze: how they like to work, their hosts, devices, projects and past decisions, as Markdown cards indexed by `MEMORY.md`. Read the index and the cards a topic needs before asking them to explain it again. Never create, change or delete anything there: the copy only receives, and a file you touch turns into conflict copies once Claude Code updates it. What you want to remember goes into your own `memory`.
+                    The cards were written on hilorioze's desktops hilonix and lelonix, so their paths are paths there: `~/Documents/claude/memory/` is your `~/claude-memory/`, while everything else they name (the rest of `~/Documents/claude`, `~/.cache/claude`, `~/projects`, `/nix/store` paths, `ssh agent@…` commands) lives on those desktops and isn't reachable from your agentbox. Take such paths as references to what exists there; when you need one of those files, ask hilorioze for it.
+                  '';
               };
 
               group_sessions_per_user = false; # everyone in the chat shares one session

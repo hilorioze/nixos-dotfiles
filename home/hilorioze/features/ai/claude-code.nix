@@ -20,7 +20,10 @@ in {
   sops.secrets = {
     "apps/claude-remote-control-proxy/claude-code-gateway-token" = {};
 
+    # keep-sorted start
+    "apps/syncthing/folders/claude-memory/encryption-password" = {};
     "apps/syncthing/folders/claude/encryption-password" = {};
+    # keep-sorted end
   };
 
   programs = {
@@ -91,7 +94,7 @@ in {
         autoCompactWindow = 330000; # actually triggers at 297k (reserves 20k output + 13k buffer); below 200000 claude stops preparing the summary in the background
         idleCompaction = false; # disable the extra summary request before an idle chat's prompt cache expires
 
-        autoMemoryDirectory = "${config.services.syncthing.settings.folders.claude.path}/memory"; # global memory; shared between hosts
+        autoMemoryDirectory = config.services.syncthing.settings.folders.claude-memory.path; # global memory; shared between hosts
 
         disableAgentView = true; # disable background sessions: `claude agents`, `--bg`, `/background`, ← and the daemon behind them
 
@@ -279,23 +282,31 @@ in {
     };
   };
 
-  services.syncthing.settings.folders.claude = {
-    path = "${config.xdg.userDirs.documents}/claude";
+  services.syncthing.settings.folders = lib.mkMerge [
+    (lib.mapAttrs (name: path: {
+        inherit path;
 
-    devices = [
-      # keep-sorted start
-      "hilonix"
-      "lelonix"
-      # keep-sorted end
+        devices = [
+          # keep-sorted start
+          "hilonix"
+          "lelonix"
+          # keep-sorted end
 
-      # always-on relay between devices; only holds the encrypted data
-      {
-        name = "de0";
+          # always-on relay between devices; only holds the encrypted data
+          {
+            name = "de0";
 
-        encryptionPasswordFile = config.sops.secrets."apps/syncthing/folders/claude/encryption-password".path;
-      }
-    ];
-  };
+            encryptionPasswordFile = config.sops.secrets."apps/syncthing/folders/${name}/encryption-password".path;
+          }
+        ];
+      }) {
+        claude = "${config.xdg.userDirs.documents}/claude";
+
+        claude-memory = "${config.xdg.userDirs.documents}/claude/memory"; # a folder of its own to share the memory with the hermes agent of agentbox-hilorioze, without the sessions around it
+      })
+
+    {claude-memory.devices = ["agentbox-hilorioze"];} # receives it read-only, from de0 too while the desktops are off
+  ];
 
   home = let
     settingsPath = "${config.programs.claude-code.configDir}/settings.json";
@@ -310,7 +321,10 @@ in {
 
         "${config.programs.claude-code.configDir}/projects".source = config.lib.file.mkOutOfStoreSymlink "${syncedPath}/projects";
 
-        "${syncedPath}/.stignore".text = "/projects/-tmp*"; # sessions started in `/tmp` are throwaway
+        "${syncedPath}/.stignore".text = lib.concatLines [
+          "/memory" # synced as a folder of its own
+          "/projects/-tmp*" # sessions started in `/tmp` are throwaway
+        ];
       }
       # share user skills and session history, with the rewind checkpoints, plans, tasks and hook env a resumed session needs
       // lib.genAttrs' [

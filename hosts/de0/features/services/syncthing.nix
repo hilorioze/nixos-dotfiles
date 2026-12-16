@@ -54,6 +54,7 @@
 
       devices = {
         # keep-sorted start
+        agentbox-hilorioze.id = "TMPMR7N-X2LPFNM-CYWPLTG-VEX74EH-J5Y6J7Q-FEORRMF-VKMRUXJ-IKDHNQL";
         hilonix.id = "GFGZO74-4OYK3ER-NTZYIJN-OLC6GYO-2EVMICU-HKZPQES-SFZMO7A-YDFS6AZ";
         lelonix.id = "JQI5YOS-SSATHW7-2474YVF-JHB32UO-53NLVN2-HCXT7S5-74TI6MT-6HCD7QC";
         philone.id = "VHDWD3D-HFPWFYH-BZZAWGB-F62N6XS-QFND3NG-XZKLAX2-MOEX46X-CUXXIQX";
@@ -83,6 +84,20 @@
 
           devices = [
             # keep-sorted start
+            "hilonix"
+            "lelonix"
+            # keep-sorted end
+          ];
+        };
+
+        claude-memory = {
+          type = "receiveencrypted";
+
+          path = "${config.services.syncthing.dataDir}/claude-memory";
+
+          devices = [
+            # keep-sorted start
+            "agentbox-hilorioze"
             "hilonix"
             "lelonix"
             # keep-sorted end

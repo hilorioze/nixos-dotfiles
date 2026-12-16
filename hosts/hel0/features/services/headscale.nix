@@ -408,6 +408,20 @@ in {
               ];
             }
 
+            # hilorioze's agentbox receives the claude code memory straight from the desktops while they are on
+            {
+              action = "accept";
+
+              src = ["tag:agentbox-hilorioze"];
+
+              dst = [
+                # keep-sorted start
+                "tag:hilonix:22000"
+                "tag:lelonix:22000"
+                # keep-sorted end
+              ];
+            }
+
             # agentboxes and hilot on hel0 take the cookies of the shared logins from the cookie browsers at home
             {
               action = "accept";
