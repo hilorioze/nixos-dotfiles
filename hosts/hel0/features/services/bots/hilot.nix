@@ -170,18 +170,20 @@ in {
     _3proxy = {
       enable = true;
 
-      namedServices.hilot-browser = {
-        type = "proxy";
+      services = [
+        {
+          type = "proxy";
 
-        bindAddress = "127.0.0.1";
-        bindPort = browserProxyPort;
+          bindAddress = "127.0.0.1";
+          bindPort = browserProxyPort;
 
-        auth = ["iponly"]; # with `none` 3proxy skips every acl, including the `allow` that `parent` belongs to
+          auth = ["iponly"]; # with `none` 3proxy skips every acl, including the `allow` that `parent` belongs to
 
-        acl = [{rule = "allow";}];
+          acl = [{rule = "allow";}];
 
-        extraConfig = ''parent 1000 connect 127.0.0.1 ${toString proxyPort} hilot $"/run/credentials/3proxy.service/proxy-password"'';
-      };
+          extraConfig = ''parent 1000 connect 127.0.0.1 ${toString proxyPort} hilot $"/run/credentials/3proxy.service/proxy-password"'';
+        }
+      ];
     };
 
     nats.settings.authorization.token = config.sops.placeholder."services/nats/tokens/hilot/hashed-token";

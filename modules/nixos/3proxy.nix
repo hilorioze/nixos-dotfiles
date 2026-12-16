@@ -1,6 +1,5 @@
 {
   # keep-sorted start
-  config,
   lib,
   options,
   # keep-sorted end
@@ -13,6 +12,4 @@
 
       default = {};
     };
-
-  config.services._3proxy.services = lib.attrValues config.services._3proxy.namedServices;
 }

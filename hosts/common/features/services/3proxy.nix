@@ -44,5 +44,7 @@
       };
       # keep-sorted end
     };
+
+    services = builtins.attrValues config.services._3proxy.namedServices; # listen on every named service
   };
 }
