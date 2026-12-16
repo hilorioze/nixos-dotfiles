@@ -296,8 +296,16 @@ def import_clip(clip_path: Path, *, recording: dict[str, Any], camera_path: Path
 
         previews_path: Path = layout_path / "@SSRECMETA" / "Preview" / folder / str(recording["startTime"])
         previews_path.mkdir(parents=True)
+        preview: bytes = grab_frame(clip_path, offset=0, scale=PREVIEW_SCALE)
         for preview_time in range(recording["startTime"] // PREVIEW_SECONDS * PREVIEW_SECONDS, recording["endTime"], PREVIEW_SECONDS):
-            (previews_path / str(preview_time)).write_bytes(grab_frame(clip_path, offset=max(preview_time - recording["startTime"], 0), scale=PREVIEW_SCALE))
+            if preview_time > recording["startTime"]:
+                # the camera can report an end time past the last frame; reuse the previous preview
+                try:
+                    preview = grab_frame(clip_path, offset=preview_time - recording["startTime"], scale=PREVIEW_SCALE)
+                except subprocess.CalledProcessError as error:
+                    print(f"reusing the previous preview for {camera_path.name} at {preview_time}: {error}", flush=True)
+
+            (previews_path / str(preview_time)).write_bytes(preview)
 
         # the layout of surveillance station's own recording names; reindex takes the start time from it
         recording_path: Path = layout_path / folder / f"{camera_path.name}-{started_at:%Y%m%d-%H%M%S}-{recording['startTime']}000-7.mp4"
