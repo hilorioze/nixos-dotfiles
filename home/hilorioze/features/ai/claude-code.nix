@@ -14,6 +14,8 @@
   gatewayUrl = "https://claude-code-gateway.${outputs.nixosConfigurations.de0.config.networking.fqdn}";
 
   remoteControlProxyPort = 8319;
+
+  tmpDir = "${config.xdg.cacheHome}/claude/tmp"; # ctrl+g drafts and session scratchpads outlive a reboot here; `/tmp` is cleaned on boot
 in {
   sops.secrets = {
     "apps/claude-remote-control-proxy/claude-code-gateway-token" = {};
@@ -39,6 +41,7 @@ in {
         # `CLAUDE_CODE_GATEWAY=1` runs claude through the gateway, which adds the models of every cliproxyapi account to `/model`
         postBuild = ''
           wrapProgram $out/bin/${pkgs.claude-code-with-node.meta.mainProgram} \
+            --set CLAUDE_CODE_TMPDIR ${tmpDir} \
             --run ${lib.escapeShellArg ''
             if [[ -n ''${CLAUDE_CODE_GATEWAY-} ]]; then
               export CLAUDE_CONFIG_DIR=${gatewayConfigDir}
@@ -351,6 +354,8 @@ in {
   };
 
   systemd.user = {
+    tmpfiles.rules = ["e ${tmpDir} - - - 14d"]; # outlasts a weekly quota reset
+
     # a lease on the inhibitor, renewed by every prompt and tool call; Esc interrupts a turn without any hook and keeps `idle_prompt` from coming, so only the lease releases it then
     timers."claude-inhibit@" = {
       Unit = {
