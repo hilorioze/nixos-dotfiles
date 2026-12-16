@@ -33,11 +33,20 @@
 
       package =
         (pkgs.python3.override {
-          packageOverrides = _final: prev: {
+          packageOverrides = final: prev: {
             # flaky on higher core counts, which fails the shell build on ci; drop once https://github.com/NixOS/nixpkgs/pull/584251 reaches unstable
             bumble = prev.bumble.overridePythonAttrs (oldAttrs: {
               disabledTests = oldAttrs.disabledTests ++ ["test_resync_fails_when_the_reset_is_not_answered"];
             });
+
+            # libraries of the scripts in `packages`
+            # keep-sorted start
+            atomic-file = final.callPackage ./packages/atomic-file {};
+            claude-code-status = final.callPackage ./packages/claude-code-status {};
+            cliproxyapi-accounts = final.callPackage ./packages/cliproxyapi-accounts {};
+            cliproxyapi-format = final.callPackage ./packages/cliproxyapi-format {};
+            tailnet-wake = final.callPackage ./packages/tailnet-wake {};
+            # keep-sorted end
           };
         }).withPackages (pythonPackages:
           with pythonPackages; [
@@ -54,10 +63,10 @@
 
             # imported by the scripts in `packages`
             # keep-sorted start
-            (callPackage ./packages/atomic-file {})
-            (callPackage ./packages/claude-code-status {cliproxyapi-format = callPackage ./packages/cliproxyapi-format {};})
-            (callPackage ./packages/cliproxyapi-accounts {})
-            (callPackage ./packages/tailnet-wake {})
+            atomic-file
+            claude-code-status
+            cliproxyapi-accounts
+            tailnet-wake
             # keep-sorted end
           ]);
     };
