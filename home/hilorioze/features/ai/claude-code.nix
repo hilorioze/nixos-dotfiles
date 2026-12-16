@@ -99,6 +99,8 @@ in {
 
         includeGitInstructions = false; # use the git workflow from memory
 
+        worktree.baseRef = "head"; # start worktrees from the local HEAD with its unpushed commits; the default is `origin/<default branch>`
+
         awaySummaryEnabled = false; # disable the "※ recap" block generated after being away
         promptSuggestionEnabled = false; # disable the guess of the next message, a model request over the whole conversation after every reply
         autoDreamEnabled = false; # disable the background memory consolidation, a main model agent over the memory directory and recent sessions
@@ -196,6 +198,33 @@ in {
           in {
             UserPromptSubmit = [{hooks = [quotaWrapUpHook];}];
             PreToolUse = [{hooks = [quotaWrapUpHook];}];
+          })
+
+          # keep a session's uncommitted changes in a repository's main checkout to a hotfix that doesn't touch files others are changing; larger work goes into a worktree
+          (let
+            checkoutClaimsHook = {
+              type = "command";
+
+              command = lib.getExe pkgs.claude-code-checkout-claims;
+            };
+
+            # a command's own changes show up as files it leaves dirty
+            commandClaims = {
+              matcher = "Bash";
+
+              hooks = [checkoutClaimsHook];
+            };
+          in {
+            PreToolUse = [
+              {
+                matcher = "Bash|Edit|NotebookEdit|Write";
+
+                hooks = [checkoutClaimsHook];
+              }
+            ];
+
+            PostToolUse = [commandClaims];
+            PostToolUseFailure = [commandClaims];
           })
         ];
 
@@ -358,22 +387,30 @@ in {
   systemd.user = {
     tmpfiles.rules = ["e ${tmpDir} - - - 14d"]; # outlasts a weekly quota reset
 
-    # a lease on the inhibitor, renewed by every prompt and tool call; Esc interrupts a turn without any hook and keeps `idle_prompt` from coming, so only the lease releases it then
-    timers."claude-inhibit@" = {
-      Unit = {
-        Description = "Claude sleep inhibitor lease";
+    timers = {
+      # a lease on the inhibitor, renewed by every prompt and tool call; Esc interrupts a turn without any hook and keeps `idle_prompt` from coming, so only the lease releases it then
+      "claude-inhibit@" = {
+        Unit = {
+          Description = "Claude sleep inhibitor lease";
 
-        # brings the inhibitor up and goes down with it, whatever stops it
-        BindsTo = ["claude-inhibit@%i.service"];
-        After = ["claude-inhibit@%i.service"]; # with the ordering the lease is never active without the inhibitor
+          # brings the inhibitor up and goes down with it, whatever stops it
+          BindsTo = ["claude-inhibit@%i.service"];
+          After = ["claude-inhibit@%i.service"]; # with the ordering the lease is never active without the inhibitor
 
-        StartLimitIntervalSec = 0; # parallel tool calls restart the lease faster than the default 5 starts per 10s allow, failing the hook
+          StartLimitIntervalSec = 0; # parallel tool calls restart the lease faster than the default 5 starts per 10s allow, failing the hook
+        };
+
+        Timer = {
+          OnActiveSec = "15min"; # a foreground command runs up to 10min without any hook
+
+          Unit = "claude-inhibit-expired@%i.target";
+        };
       };
 
-      Timer = {
-        OnActiveSec = "15min"; # a foreground command runs up to 10min without any hook
+      claude-worktree-cleanup = {
+        Install.WantedBy = ["timers.target"];
 
-        Unit = "claude-inhibit-expired@%i.target";
+        Timer.OnCalendar = "hourly";
       };
     };
 
@@ -392,6 +429,13 @@ in {
         Unit.Description = "Claude sleep inhibitor";
 
         Service.ExecStart = "${lib.getExe' pkgs.kdePackages.kde-cli-tools "kde-inhibit"} --power --screenSaver ${lib.getExe' pkgs.util-linux "waitpid"} %i"; # `--power` blocks suspend, `--screenSaver` dimming and turning the displays off
+      };
+
+      # remove merged worktrees under `~/projects` once only regenerated caches remain and no process works in them
+      claude-worktree-cleanup.Service = {
+        Type = "oneshot";
+
+        ExecStart = "${lib.getExe pkgs.claude-code-worktree-cleanup} ${config.home.homeDirectory}/projects";
       };
 
       # swap the claude.ai login of remote control requests for the remote control account's

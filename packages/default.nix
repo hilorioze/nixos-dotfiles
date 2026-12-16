@@ -9,12 +9,14 @@ in
     bluetooth-volume-snap = pkgs.callPackage ./bluetooth-volume-snap {};
     blutter = pkgs.callPackage ./blutter {};
     bspguy = pkgs.callPackage ./bspguy {};
+    claude-code-checkout-claims = pkgs.callPackage ./claude-code-checkout-claims {};
     claude-code-gateway = pkgs.callPackage ./claude-code-gateway {};
     claude-code-quota-wrap-up = pkgs.callPackage ./claude-code-quota-wrap-up {};
     claude-code-rate-limits = pkgs.python3Packages.callPackage ./claude-code-rate-limits {};
     claude-code-status = pkgs.python3Packages.callPackage ./claude-code-status {};
     claude-code-status-line = pkgs.callPackage ./claude-code-status-line {};
     claude-code-with-node = pkgs.callPackage ./claude-code-with-node {};
+    claude-code-worktree-cleanup = pkgs.callPackage ./claude-code-worktree-cleanup {};
     claude-history = pkgs.callPackage ./claude-history {};
     cliproxyapi-accounts = pkgs.python3Packages.callPackage ./cliproxyapi-accounts {};
     cliproxyapi-cooldown-reset = pkgs.callPackage ./cliproxyapi-cooldown-reset {};
