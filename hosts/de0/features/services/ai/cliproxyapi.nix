@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   pkgs,
   # keep-sorted end
@@ -131,6 +132,8 @@
   in {
     # keep claude accounts out of cooldowns; reopen the others when their shared quota recovers before the cached reset
     cliproxyapi-cooldown-reset = lib.mkMerge [
+      lib'.systemd.hardening
+
       shared
 
       {serviceConfig.ExecStart = lib.getExe pkgs.cliproxyapi-cooldown-reset;}
@@ -138,6 +141,8 @@
 
     # tells cliproxyapi's clients what is left of each account's windows, from the headers of its last answer or the provider's usage api
     cliproxyapi-quotas = lib.mkMerge [
+      lib'.systemd.hardening
+
       shared
 
       {
@@ -152,6 +157,8 @@
 
     # starts 5h windows when the learned demand gets the most out of them, longer ones once the 5h one runs; routes to the account whose 5h window resets soonest
     cliproxyapi-warmup = lib.mkMerge [
+      lib'.systemd.hardening
+
       shared
 
       {

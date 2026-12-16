@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   pkgs,
   # keep-sorted end
@@ -19,21 +20,25 @@
     services.deadlocked-relay.loadBalancer.servers = [{url = "http://127.0.0.1:6347";}];
   };
 
-  systemd.services.deadlocked-relay = {
-    description = "Deadlocked web radar relay server";
+  systemd.services.deadlocked-relay = lib.mkMerge [
+    lib'.systemd.hardening
 
-    wantedBy = ["multi-user.target"];
+    {
+      description = "Deadlocked web radar relay server";
 
-    after = ["network-online.target"];
-    wants = ["network-online.target"];
+      wantedBy = ["multi-user.target"];
 
-    serviceConfig = {
-      DynamicUser = true;
+      after = ["network-online.target"];
+      wants = ["network-online.target"];
 
-      ExecStart = lib.getExe pkgs.deadlocked-relay;
+      serviceConfig = {
+        DynamicUser = true;
 
-      Restart = "on-failure";
-      RestartSec = 5;
-    };
-  };
+        ExecStart = lib.getExe pkgs.deadlocked-relay;
+
+        Restart = "on-failure";
+        RestartSec = 5;
+      };
+    }
+  ];
 }

@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   outputs,
   pkgs,
@@ -54,42 +55,46 @@ in {
     services.claude-code-gateway.loadBalancer.servers = [{url = "http://${config.systemd.services.claude-code-gateway.environment.CLAUDE_CODE_GATEWAY_HOST}:${config.systemd.services.claude-code-gateway.environment.CLAUDE_CODE_GATEWAY_PORT}";}];
   };
 
-  systemd.services.claude-code-gateway = {
-    wantedBy = ["multi-user.target"];
+  systemd.services.claude-code-gateway = lib.mkMerge [
+    lib'.systemd.hardening
 
-    after = ["cliproxyapi.service"];
+    {
+      wantedBy = ["multi-user.target"];
 
-    environment = {
-      CLAUDE_CODE_GATEWAY_HOST = "127.0.0.1";
-      CLAUDE_CODE_GATEWAY_PORT = "8318";
+      after = ["cliproxyapi.service"];
 
-      CLAUDE_CODE_GATEWAY_URL = "https://${gatewayHost}";
+      environment = {
+        CLAUDE_CODE_GATEWAY_HOST = "127.0.0.1";
+        CLAUDE_CODE_GATEWAY_PORT = "8318";
 
-      CLAUDE_CODE_GATEWAY_OIDC_ISSUER = "https://idm.${config.networking.domain}/application/o/claude-code-gateway/";
-      CLAUDE_CODE_GATEWAY_OIDC_CLIENT_ID = "claude-code-gateway";
+        CLAUDE_CODE_GATEWAY_URL = "https://${gatewayHost}";
 
-      inherit (config.systemd.services.cliproxyapi-warmup.environment) CLIPROXYAPI_CODEX_HEADERS CLIPROXYAPI_URL;
+        CLAUDE_CODE_GATEWAY_OIDC_ISSUER = "https://idm.${config.networking.domain}/application/o/claude-code-gateway/";
+        CLAUDE_CODE_GATEWAY_OIDC_CLIENT_ID = "claude-code-gateway";
 
-      CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
-    };
+        inherit (config.systemd.services.cliproxyapi-warmup.environment) CLIPROXYAPI_CODEX_HEADERS CLIPROXYAPI_URL;
 
-    serviceConfig = {
-      DynamicUser = true;
+        CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
+      };
 
-      StateDirectory = "claude-code-gateway";
+      serviceConfig = {
+        DynamicUser = true;
 
-      LoadCredential = [
-        "management-key:${config.sops.secrets."services/cliproxyapi/management-key".path}"
+        StateDirectory = "claude-code-gateway";
 
-        "users.json:${config.sops.templates."services/claude-code-gateway/users.json".path}"
+        LoadCredential = [
+          "management-key:${config.sops.secrets."services/cliproxyapi/management-key".path}"
 
-        "claude-remote-control-proxy-hashed-token:${config.sops.secrets."services/claude-code-gateway/tokens/claude-remote-control-proxy/hashed-token".path}"
-      ];
+          "users.json:${config.sops.templates."services/claude-code-gateway/users.json".path}"
 
-      ExecStart = lib.getExe pkgs.claude-code-gateway;
+          "claude-remote-control-proxy-hashed-token:${config.sops.secrets."services/claude-code-gateway/tokens/claude-remote-control-proxy/hashed-token".path}"
+        ];
 
-      Restart = "always";
-      RestartSec = 2;
-    };
-  };
+        ExecStart = lib.getExe pkgs.claude-code-gateway;
+
+        Restart = "always";
+        RestartSec = 2;
+      };
+    }
+  ];
 }

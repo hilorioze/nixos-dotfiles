@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   outputs,
   pkgs,
@@ -122,29 +123,48 @@ in {
               serviceConfig.EnvironmentFile = "/run/sleep-proxy/${sleeper}.env"; # `sleep-proxy` publishes the host's wake macs through it
             };
 
-            wake = {
-              wantedBy = ["multi-user.target"];
+            wake = lib.mkMerge [
+              lib'.systemd.hardening
 
-              path = [
-                # keep-sorted start
-                config.services.tailscale.package
-                pkgs.tcpdump
-                # keep-sorted end
-              ];
+              {
+                wantedBy = ["multi-user.target"];
 
-              serviceConfig = {
-                ExecStart = let
-                  substituteWake = pkgs.writers.writePython3 "substitute-wake" {
-                    libraries = [pkgs.tailnet-wake];
+                path = [
+                  # keep-sorted start
+                  config.services.tailscale.package
+                  pkgs.tcpdump
+                  # keep-sorted end
+                ];
 
-                    doCheck = false; # treefmt lints the script with ruff
-                  } (builtins.readFile ./substitute-wake.py);
-                in "${substituteWake} --nflog-group ${toString nflogGroup} --node /run/sleep-proxy/${sleeper}.json --neighbours /run/sleep-proxy/${sleeper}.neighbours.json"; # `sleep-proxy` saves them right before starting the substitute
+                serviceConfig = {
+                  CapabilityBoundingSet = [
+                    # keep-sorted start
+                    "CAP_DAC_READ_SEARCH" # the node files belong to `sleep-proxy`'s dynamic user on the host
+                    "CAP_NET_ADMIN" # `tcpdump` reads the packets to the host from nflog
+                    # keep-sorted end
+                  ];
+                  RestrictAddressFamilies = [
+                    # keep-sorted start
+                    "AF_INET"
+                    "AF_INET6"
+                    "AF_NETLINK"
+                    "AF_UNIX"
+                    # keep-sorted end
+                  ];
 
-                Restart = "always";
-                RestartSec = 5;
-              };
-            };
+                  ExecStart = let
+                    substituteWake = pkgs.writers.writePython3 "substitute-wake" {
+                      libraries = [pkgs.tailnet-wake];
+
+                      doCheck = false; # treefmt lints the script with ruff
+                    } (builtins.readFile ./substitute-wake.py);
+                  in "${substituteWake} --nflog-group ${toString nflogGroup} --node /run/sleep-proxy/${sleeper}.json --neighbours /run/sleep-proxy/${sleeper}.neighbours.json"; # `sleep-proxy` saves them right before starting the substitute
+
+                  Restart = "always";
+                  RestartSec = 5;
+                };
+              }
+            ];
           };
 
           system.stateVersion = config.system.stateVersion;
@@ -161,80 +181,99 @@ in {
     });
   '';
 
-  systemd.services.sleep-proxy = {
-    wantedBy = ["multi-user.target"];
+  systemd.services.sleep-proxy = lib.mkMerge [
+    lib'.systemd.hardening
 
-    stopIfChanged = false; # restart it in place; by default a switch stops it, and the stop empties the runtime folder under the running substitutes
+    {
+      wantedBy = ["multi-user.target"];
 
-    after = ["network-online.target"];
-    wants = ["network-online.target"];
+      stopIfChanged = false; # restart it in place; by default a switch stops it, and the stop empties the runtime folder under the running substitutes
 
-    path = [
-      # keep-sorted start
-      config.services.tailscale.package
-      config.systemd.package
-      pkgs.age
-      pkgs.iproute2
-      # keep-sorted end
-    ];
+      after = ["network-online.target"];
+      wants = ["network-online.target"];
 
-    serviceConfig = lib.mkMerge [
-      {
-        DynamicUser = true;
+      path = [
+        # keep-sorted start
+        config.services.tailscale.package
+        config.systemd.package
+        pkgs.age
+        pkgs.iproute2
+        # keep-sorted end
+      ];
 
-        LoadCredential = "ssh-host-key:${config.sops.secrets."services/openssh/host-keys/ed25519".path}"; # the tailnet states are encrypted for it
+      serviceConfig = lib.mkMerge [
+        {
+          DynamicUser = true;
 
-        UMask = "0077"; # the hosts' tailnet states
+          # `ip` and zeroconf read the interfaces over netlink
+          RestrictAddressFamilies = [
+            # keep-sorted start
+            "AF_INET"
+            "AF_INET6"
+            "AF_NETLINK"
+            "AF_UNIX"
+            # keep-sorted end
+          ];
 
-        RuntimeDirectory = "sleep-proxy";
-        RuntimeDirectoryPreserve = "restart"; # the running substitutes have it mounted
+          LoadCredential = "ssh-host-key:${config.sops.secrets."services/openssh/host-keys/ed25519".path}"; # the tailnet states are encrypted for it
 
-        # the tailnet states of the hosts, and what a proxy in the lan learns of them
-        StateDirectory = "sleep-proxy";
+          UMask = "0077"; # the hosts' tailnet states
 
-        ExecStart = let
-          sleepProxy = pkgs.writers.writePython3 "sleep-proxy" {
-            libraries = [
-              # keep-sorted start
-              pkgs.atomic-file
-              pkgs.python3Packages.zeroconf
-              pkgs.tailnet-wake
-              # keep-sorted end
-            ];
+          RuntimeDirectory = "sleep-proxy";
+          RuntimeDirectoryPreserve = "restart"; # the running substitutes have it mounted
 
-            doCheck = false; # treefmt lints the script with ruff
-          } (builtins.readFile ./sleep-proxy.py);
-        in
-          lib.concatStringsSep " " ([
-              "${sleepProxy}"
-              "--sleep-announcement-port ${toString config.networking.wakeOnDemand.sleepAnnouncementPort}"
-              "--priority ${toString config.networking.sleepProxy.priority}"
-              "--substitute-network 10.234.0.0/16" # the substitutes' own addresses, which they publish to the tailnet as endpoints
-            ]
-            ++ lib.optional config.networking.sleepProxy.lan "--claim-interface ${claimInterface}"
-            ++ map (sleeper: "--substitute ${sleeper}=${config.containers.${sleeper}.localAddress}") substitutes
-            ++ lib.mapAttrsToList (_: host: "--proxy ${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.networking.sleepProxy.priority != null && host.config.networking.hostName != config.networking.hostName) outputs.nixosConfigurations));
+          # the tailnet states of the hosts, and what a proxy in the lan learns of them
+          StateDirectory = "sleep-proxy";
 
-        Restart = "always";
-        RestartSec = 5;
-      }
+          ExecStart = let
+            sleepProxy = pkgs.writers.writePython3 "sleep-proxy" {
+              libraries = [
+                # keep-sorted start
+                pkgs.atomic-file
+                pkgs.python3Packages.zeroconf
+                pkgs.tailnet-wake
+                # keep-sorted end
+              ];
 
-      (lib.mkIf config.networking.sleepProxy.lan {
-        # claim addresses, answer arp for them and read the packets to them
-        AmbientCapabilities = [
-          # keep-sorted start
-          "CAP_NET_ADMIN"
-          "CAP_NET_RAW"
-          # keep-sorted end
-        ];
+              doCheck = false; # treefmt lints the script with ruff
+            } (builtins.readFile ./sleep-proxy.py);
+          in
+            lib.concatStringsSep " " ([
+                "${sleepProxy}"
+                "--sleep-announcement-port ${toString config.networking.wakeOnDemand.sleepAnnouncementPort}"
+                "--priority ${toString config.networking.sleepProxy.priority}"
+                "--substitute-network 10.234.0.0/16" # the substitutes' own addresses, which they publish to the tailnet as endpoints
+              ]
+              ++ lib.optional config.networking.sleepProxy.lan "--claim-interface ${claimInterface}"
+              ++ map (sleeper: "--substitute ${sleeper}=${config.containers.${sleeper}.localAddress}") substitutes
+              ++ lib.mapAttrsToList (_: host: "--proxy ${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.networking.sleepProxy.priority != null && host.config.networking.hostName != config.networking.hostName) outputs.nixosConfigurations));
 
-        # the claims are routes through a dummy interface, which go away with it
-        ExecStartPre = [
-          "${lib.getExe' pkgs.iproute2 "ip"} link add ${claimInterface} type dummy"
-          "${lib.getExe' pkgs.iproute2 "ip"} link set ${claimInterface} up"
-        ];
-        ExecStopPost = "${lib.getExe' pkgs.iproute2 "ip"} link delete ${claimInterface}";
-      })
-    ];
-  };
+          Restart = "always";
+          RestartSec = 5;
+        }
+
+        (lib.mkIf config.networking.sleepProxy.lan (let
+          # claim addresses, answer arp for them and read the packets to them
+          capabilities = [
+            # keep-sorted start
+            "CAP_NET_ADMIN"
+            "CAP_NET_RAW"
+            # keep-sorted end
+          ];
+        in {
+          AmbientCapabilities = capabilities;
+          CapabilityBoundingSet = capabilities;
+
+          RestrictAddressFamilies = ["AF_PACKET"]; # arp and the packets to the claimed addresses
+
+          # the claims are routes through a dummy interface, which go away with it
+          ExecStartPre = [
+            "${lib.getExe' pkgs.iproute2 "ip"} link add ${claimInterface} type dummy"
+            "${lib.getExe' pkgs.iproute2 "ip"} link set ${claimInterface} up"
+          ];
+          ExecStopPost = "${lib.getExe' pkgs.iproute2 "ip"} link delete ${claimInterface}";
+        }))
+      ];
+    }
+  ];
 }

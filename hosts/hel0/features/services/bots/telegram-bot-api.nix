@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   pkgs,
   # keep-sorted end
@@ -107,16 +108,13 @@ in {
         User = config.users.users.telegram-bot-api.name;
         Group = config.users.users.telegram-bot-api.group;
 
-        PrivateTmp = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        PrivateDevices = true;
-
         Restart = "on-failure";
         RestartSec = 10;
       };
     in {
       telegram-bot-api = lib.mkMerge [
+        lib'.systemd.hardening
+
         shared
 
         {
@@ -146,6 +144,8 @@ in {
 
       # a `--local` server doesn't serve its files, de0's hermes takes them from here
       telegram-bot-api-files = lib.mkMerge [
+        lib'.systemd.hardening
+
         shared
 
         {

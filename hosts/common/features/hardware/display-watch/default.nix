@@ -1,4 +1,5 @@
 {
+  lib',
   lib,
   pkgs,
   ...
@@ -30,36 +31,44 @@ in {
     };
 
     services = {
-      display-watch = {
-        wantedBy = ["multi-user.target"];
+      display-watch = lib.mkMerge [
+        lib'.systemd.hardening
 
-        serviceConfig = {
-          ExecStart = "${displayWatch} --displays-on-command '${systemctl} start --no-block displays-on.target' --displays-off-command '${systemctl} start --no-block displays-off.target'";
+        {
+          wantedBy = ["multi-user.target"];
 
-          Restart = "on-failure";
-        };
-      };
+          serviceConfig = {
+            ExecStart = "${displayWatch} --displays-on-command '${systemctl} start --no-block displays-on.target' --displays-off-command '${systemctl} start --no-block displays-off.target'";
 
-      display-watch-sleep = {
-        description = "Display state watcher stops for sleep";
+            Restart = "on-failure";
+          };
+        }
+      ];
 
-        wantedBy = ["sleep.target"];
+      display-watch-sleep = lib.mkMerge [
+        lib'.systemd.hardening
 
-        before = ["sleep.target"];
+        {
+          description = "Display state watcher stops for sleep";
 
-        # powerdevil turns the displays off right before sleep, and the units the watcher starts then would run across it
-        conflicts = ["display-watch.service"];
-        after = ["display-watch.service"]; # without an ordering sleep goes on while the watcher is still running
+          wantedBy = ["sleep.target"];
 
-        unitConfig.StopWhenUnneeded = true; # runs `ExecStop` once `sleep.target` is stopped on resume
+          before = ["sleep.target"];
 
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
+          # powerdevil turns the displays off right before sleep, and the units the watcher starts then would run across it
+          conflicts = ["display-watch.service"];
+          after = ["display-watch.service"]; # without an ordering sleep goes on while the watcher is still running
 
-          ExecStop = "${systemctl} start --no-block display-watch.service"; # on start the watcher reports the current state, which also starts the units of an already active target again
-        };
-      };
+          unitConfig.StopWhenUnneeded = true; # runs `ExecStop` once `sleep.target` is stopped on resume
+
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+
+            ExecStop = "${systemctl} start --no-block display-watch.service"; # on start the watcher reports the current state, which also starts the units of an already active target again
+          };
+        }
+      ];
     };
   };
 }

@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   pkgs,
   # keep-sorted end
@@ -81,228 +82,227 @@
     };
   in
     lib.mapAttrs' (name: machine:
-      lib.nameValuePair "hermes-${name}" rec {
-        description = "Hermes gateway of the ${name} agentbox";
+      lib.nameValuePair "hermes-${name}" (lib.mkMerge [
+        lib'.systemd.hardening
 
-        wantedBy = ["multi-user.target"];
+        rec {
+          description = "Hermes gateway of the ${name} agentbox";
 
-        after = ["network-online.target"];
-        wants = ["network-online.target"];
+          wantedBy = ["multi-user.target"];
 
-        reloadIfChanged = true; # a deploy waits for the running turns to finish instead of cutting them off
+          after = ["network-online.target"];
+          wants = ["network-online.target"];
 
-        path = with pkgs; [
-          # keep-sorted start
-          gnutar # the terminal uploads files to the agentbox as a local `tar` piped into ssh
-          openssh # the terminal runs every command over ssh
-          # keep-sorted end
-        ];
+          reloadIfChanged = true; # a deploy waits for the running turns to finish instead of cutting them off
 
-        environment = {
-          HERMES_HOME = "%S/${serviceConfig.StateDirectory}";
-
-          CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
-        };
-
-        # hermes writes `config.yaml` itself, but only to record which hints it has shown; everything else is replaced by the settings here on every start
-        preStart = let
-          cliproxyapi = {
-            base_url = "http://127.0.0.1:${toString config.services.cliproxyapi.settings.server.port}/v1";
-
-            key_env = "CLIPROXYAPI_API_KEY";
-          };
-
-          settings = {
-            # cliproxyapi serves every model; `/model` and `/reasoning` switch the model and its effort for the chat's session
-            model =
-              cliproxyapi
-              // {
-                provider = "custom";
-
-                default = "codex/gpt-6.3-astra"; # at its default medium effort it beats sol at max on artificial analysis' index for less
-
-                supports_vision = true; # hermes looks vision up in models.dev, which doesn't know the prefixed ids, and would describe a picture with a separate call instead of attaching it
-              };
-
-            # codex serves its image models only on `/v1/images/generations` and `/v1/images/edits`, which the openai provider calls
-            image_gen = {
-              provider = "openai";
-
-              openai = cliproxyapi // {model = "codex/gpt-image-2";}; # the id codex itself sends; codex's image endpoint ignores the model, `size` and `quality` and picks them itself
-            };
-
-            # chatgpt's transcription isn't reachable through cliproxyapi; groq runs whisper for free
-            stt = {
-              provider = "groq";
-
-              language = ""; # detect it; hermes assumes english otherwise
-            };
-
-            web = {
-              search_backend = "openai-native"; # send the built-in `web_search`; cliproxyapi runs each provider's own search
-
-              keyless_rescue = false; # a failed search reaches the agent as an error instead of quietly coming from the keyless search engines
-            };
-
-            # the gateway reads its terminal settings only from `config.yaml` and `.env` in `HERMES_HOME`, never from its own environment
-            terminal = {
-              backend = "ssh";
-
-              ssh_host = machine.address;
-
-              ssh_user = "agent";
-
-              ssh_key = "/run/credentials/hermes-${name}.service/ssh-key";
-            };
-
-            # every mcp server runs in the agentbox, behind its mcpproxy, which the agent manages itself
-            mcp_servers.mcpproxy = {
-              url = "http://${machine.address}:${toString config.virtualisation.agentbox.mcpProxy.port}/mcp";
-
-              headers.X-API-Key = "\${MCPPROXY_API_KEY}"; # hermes fills it in from its environment when it connects
-            };
-
-            agent = {
-              disabled_toolsets = [
-                # keep-sorted start
-                "browser" # the agentbox's playwright behind its mcpproxy drives the browser instead
-                "computer_use" # would drive the desktop of de0, not of the agentbox
-                "connections" # installs catalog mcp servers as processes on de0 without asking in telegram, instead of behind the agentbox's mcpproxy
-                "delegation" # a subagent works in the same agentbox, but telegram never shows its tool calls
-                # keep-sorted end
-              ];
-
-              # hermes reads context files such as `AGENTS.md` only from its own host, so the agent learns about its agentbox's repo from here
-              environment_hint = ''
-                Your terminal is `agentbox-${name}`, a persistent NixOS container that belongs to you. Its system, services and your home are declared in your own repository `~/projects/agentbox-${name}` there, which you commit, push and deploy yourself. It starts as an empty `git init` with the remotes `origin` and `upstream` and nothing checked out, where `git pull` has no branch to track; run `git fetch origin` and `git switch main` there once. Then read its `AGENTS.md` before changing the system, installing software or publishing a service.
-
-                Install software by declaring it in that repository and deploying it, never with `nix profile`, `nix-env`, `pip install` or other imperative installs.
-
-                Hermes itself runs on de0, outside the agentbox: your skills, memory and sessions live there and are reached only through Hermes' own tools such as `skill_view`, `skill_manage` and `memory`, while the terminal and file tools act inside the agentbox. The MCP servers behind mcpproxy don't pass you their own instructions; `retrieve_tools` shows what they offer, so look there before doing a lookup or a task by hand.
-
-                Your browser is shared with the people you work for, who see and control it at https://browser.${name}.${config.virtualisation.agentbox.domain}. Drive it with the `playwright` tools behind your mcpproxy: find them with its `retrieve_tools` and run them through its `call_tool_read` and `call_tool_write`. When a site wants a login, a captcha or a confirmation only a person can give, send them that link and wait until they say they are done.
-
-                All agentboxes on de0 share ${config.systemd.slices.machine-agentbox.sliceConfig.MemoryMax} of memory, and every tab your browser keeps open holds its share until `browser_tabs` closes it.
-
-                yt-dlp and gallery-dl already go out through a home proxy, since YouTube asks de0's address to sign in, and already use the shared logins of the cookie browser at home, which reach `~/.local/share/cookies.txt` every five minutes. When a site still wants an account, ask the people you work for to log in to it there; for a login only your own browser has, pass `--cookies-from-browser chromium+basictext:~/.local/share/chromium/Default` to yt-dlp.
-
-                Pictures sent in the chat are already in front of you: answer from what you see without calling `vision_analyze`. Call it only for images you can't see yet, such as files, links or older pictures shown as `[screenshot]`, or with a `region` to zoom in.
-
-                Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
-
-                To stay silent in Telegram, reply with exactly `[SILENT]`. An empty response triggers retries.
-              '';
-            };
-
-            group_sessions_per_user = false; # everyone in the chat shares one session
-
-            compression = {
-              threshold_tokens = 297000; # where claude code compacts its own sessions; by default hermes waits for half of astra's 1.05M window
-
-              idle_compact_after_seconds = 3240; # summarize a chat idle for 54 min in the background while its context is still cached, so the next message doesn't wait for it
-            };
-
-            approvals = {
-              mode = "off"; # commands run in the agentbox, so they go through without the classifier or a confirmation; the hardline blocklist still applies
-
-              destructive_slash_confirm = false; # `/new`, `/reset` and `/undo` act at once instead of asking to confirm first
-            };
-
-            streaming.enabled = true; # stream replies as they're written; a group gets edits of one message, a dm telegram's native drafts
-
-            gateway.max_inbound_media_bytes = 2 * 1024 * 1024 * 1024; # hermes refuses received files over 128 MiB by default; take files up to the 2 GiB its telegram adapter allows with a bot api server
-
-            platforms.telegram.extra = let
-              apiUrl = "https://telegram-bot-api.${config.networking.domain}"; # hel0's bot api server takes files up to 2 GB
-            in {
-              base_url = apiUrl;
-
-              base_file_url = apiUrl;
-
-              allow_silence = true; # accept `[SILENT]` even on replies to the bot
-            };
-
-            display = {
-              busy_input_mode = "steer"; # a message sent during a turn reaches the agent after its next tool call instead of interrupting the turn; its pictures and files arrive as paths
-
-              # show the model, what is left on the account that served the reply, how full the context is and the session, in the order of claude code's status line
-              runtime_footer = {
-                enabled = true;
-
-                fields = [
-                  "model_effort"
-                  "account_quota"
-                  "context_usage"
-                  "session_id"
-                ];
-              };
-
-              platforms.telegram = {
-                tool_progress = "verbose"; # telegram hides tool calls by default; show each one as it runs, with a terminal command whole, while "all" cuts it to one line
-
-                tool_preview_length = 0; # telegram cuts the arguments of the other tools to 40 characters by default; 0 shows them whole, split over as many messages as needed
-              };
-            };
-          };
-        in ''
-          mkdir --parents $HERMES_HOME/plugins/model-providers
-
-          # hermes copies the provider directory with its permissions and can't rename a read-only copy; link the files into a writable directory
-          ln --symbolic --force --no-dereference ${pkgs.hermes-cliproxyapi-quotas}/* $RUNTIME_DIRECTORY
-          ln --symbolic --force --no-dereference $RUNTIME_DIRECTORY $HERMES_HOME/plugins/model-providers/cliproxyapi-quotas
-
-          config_file=$HERMES_HOME/config.yaml
-          settings_file=${pkgs.writeText "hermes-${name}-settings.json" (builtins.toJSON settings)}
-
-          if [[ -s $config_file ]]; then
-            ${lib.getExe pkgs.yq-go} eval-all --inplace '((select(fileIndex == 0) | pick(["onboarding"])) * select(fileIndex == 1)) | (.. | select(tag == "!!map" or tag == "!!seq")) style=""' $config_file $settings_file
-          else
-            ${lib.getExe pkgs.yq-go} --output-format=yaml $settings_file >$config_file
-          fi
-        '';
-
-        serviceConfig = {
-          User = config.users.users."hermes-${name}".name;
-
-          RuntimeDirectory = "hermes-${name}/cliproxyapi-quotas";
-          StateDirectory = "hermes/${name}";
-
-          LoadCredential = ["ssh-key:${config.sops.secrets."services/hermes/agents/${name}/ssh/private-key".path}"]; # the sandbox hides `/run/secrets`
-
-          EnvironmentFile = config.sops.templates."services/hermes/agents/${name}.env".path;
-
-          # hermes reads host files outside its tools, such as any `MEDIA:` path a reply names, which it sends to the chat; the agent's files live in its agentbox, so the gateway sees only the world-readable `/nix/store` and `/etc` and its own state
-          PrivateTmp = true;
-          ProtectSystem = "strict";
-          ProtectHome = true;
-          TemporaryFileSystem = [
+          path = with pkgs; [
             # keep-sorted start
-            "/efi:ro"
-            "/media:ro"
-            "/mnt:ro"
-            "/nix/var:ro"
-            "/opt:ro"
-            "/run:ro"
-            "/srv:ro"
-            "/var:ro"
+            gnutar # the terminal uploads files to the agentbox as a local `tar` piped into ssh
+            openssh # the terminal runs every command over ssh
             # keep-sorted end
           ];
-          PrivateDevices = true;
-          ProtectProc = "invisible";
-          ProcSubset = "pid";
 
-          ExecStart = "${lib.getExe' package "hermes"} gateway run";
-          ExecReload = "${lib.getExe' pkgs.coreutils "kill"} -USR1 $MAINPID"; # hermes restarts itself once no turn is running; sigterm interrupts them
-          ExecStop = "-${package.hermesVenv}/bin/python3 -m gateway.systemd_stop_mark"; # without the mark hermes takes systemd's sigterm for an unexpected kill and exits 1
+          environment = {
+            HERMES_HOME = "%S/${serviceConfig.StateDirectory}";
 
-          Restart = "on-failure";
-          RestartSec = 0; # start a drained hermes at once; `switch-to-configuration` fails the deploy while a unit waits in auto-restart after a nonzero exit such as 75
+            CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
+          };
 
-          # hermes exits 75 to be started again after it drains itself, and 78 on a fatal config error such as a bot token another gateway holds, which a restart won't fix
-          SuccessExitStatus = 75;
-          RestartForceExitStatus = 75;
-          RestartPreventExitStatus = 78;
-        };
-      })
+          # hermes writes `config.yaml` itself, but only to record which hints it has shown; everything else is replaced by the settings here on every start
+          preStart = let
+            cliproxyapi = {
+              base_url = "http://127.0.0.1:${toString config.services.cliproxyapi.settings.server.port}/v1";
+
+              key_env = "CLIPROXYAPI_API_KEY";
+            };
+
+            settings = {
+              # cliproxyapi serves every model; `/model` and `/reasoning` switch the model and its effort for the chat's session
+              model =
+                cliproxyapi
+                // {
+                  provider = "custom";
+
+                  default = "codex/gpt-6.3-astra"; # at its default medium effort it beats sol at max on artificial analysis' index for less
+
+                  supports_vision = true; # hermes looks vision up in models.dev, which doesn't know the prefixed ids, and would describe a picture with a separate call instead of attaching it
+                };
+
+              # codex serves its image models only on `/v1/images/generations` and `/v1/images/edits`, which the openai provider calls
+              image_gen = {
+                provider = "openai";
+
+                openai = cliproxyapi // {model = "codex/gpt-image-2";}; # the id codex itself sends; codex's image endpoint ignores the model, `size` and `quality` and picks them itself
+              };
+
+              # chatgpt's transcription isn't reachable through cliproxyapi; groq runs whisper for free
+              stt = {
+                provider = "groq";
+
+                language = ""; # detect it; hermes assumes english otherwise
+              };
+
+              web = {
+                search_backend = "openai-native"; # send the built-in `web_search`; cliproxyapi runs each provider's own search
+
+                keyless_rescue = false; # a failed search reaches the agent as an error instead of quietly coming from the keyless search engines
+              };
+
+              # the gateway reads its terminal settings only from `config.yaml` and `.env` in `HERMES_HOME`, never from its own environment
+              terminal = {
+                backend = "ssh";
+
+                ssh_host = machine.address;
+
+                ssh_user = "agent";
+
+                ssh_key = "/run/credentials/hermes-${name}.service/ssh-key";
+              };
+
+              # every mcp server runs in the agentbox, behind its mcpproxy, which the agent manages itself
+              mcp_servers.mcpproxy = {
+                url = "http://${machine.address}:${toString config.virtualisation.agentbox.mcpProxy.port}/mcp";
+
+                headers.X-API-Key = "\${MCPPROXY_API_KEY}"; # hermes fills it in from its environment when it connects
+              };
+
+              agent = {
+                disabled_toolsets = [
+                  # keep-sorted start
+                  "browser" # the agentbox's playwright behind its mcpproxy drives the browser instead
+                  "computer_use" # would drive the desktop of de0, not of the agentbox
+                  "connections" # installs catalog mcp servers as processes on de0 without asking in telegram, instead of behind the agentbox's mcpproxy
+                  "delegation" # a subagent works in the same agentbox, but telegram never shows its tool calls
+                  # keep-sorted end
+                ];
+
+                # hermes reads context files such as `AGENTS.md` only from its own host, so the agent learns about its agentbox's repo from here
+                environment_hint = ''
+                  Your terminal is `agentbox-${name}`, a persistent NixOS container that belongs to you. Its system, services and your home are declared in your own repository `~/projects/agentbox-${name}` there, which you commit, push and deploy yourself. It starts as an empty `git init` with the remotes `origin` and `upstream` and nothing checked out, where `git pull` has no branch to track; run `git fetch origin` and `git switch main` there once. Then read its `AGENTS.md` before changing the system, installing software or publishing a service.
+
+                  Install software by declaring it in that repository and deploying it, never with `nix profile`, `nix-env`, `pip install` or other imperative installs.
+
+                  Hermes itself runs on de0, outside the agentbox: your skills, memory and sessions live there and are reached only through Hermes' own tools such as `skill_view`, `skill_manage` and `memory`, while the terminal and file tools act inside the agentbox. The MCP servers behind mcpproxy don't pass you their own instructions; `retrieve_tools` shows what they offer, so look there before doing a lookup or a task by hand.
+
+                  Your browser is shared with the people you work for, who see and control it at https://browser.${name}.${config.virtualisation.agentbox.domain}. Drive it with the `playwright` tools behind your mcpproxy: find them with its `retrieve_tools` and run them through its `call_tool_read` and `call_tool_write`. When a site wants a login, a captcha or a confirmation only a person can give, send them that link and wait until they say they are done.
+
+                  All agentboxes on de0 share ${config.systemd.slices.machine-agentbox.sliceConfig.MemoryMax} of memory, and every tab your browser keeps open holds its share until `browser_tabs` closes it.
+
+                  yt-dlp and gallery-dl already go out through a home proxy, since YouTube asks de0's address to sign in, and already use the shared logins of the cookie browser at home, which reach `~/.local/share/cookies.txt` every five minutes. When a site still wants an account, ask the people you work for to log in to it there; for a login only your own browser has, pass `--cookies-from-browser chromium+basictext:~/.local/share/chromium/Default` to yt-dlp.
+
+                  Pictures sent in the chat are already in front of you: answer from what you see without calling `vision_analyze`. Call it only for images you can't see yet, such as files, links or older pictures shown as `[screenshot]`, or with a `region` to zoom in.
+
+                  Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
+
+                  To stay silent in Telegram, reply with exactly `[SILENT]`. An empty response triggers retries.
+                '';
+              };
+
+              group_sessions_per_user = false; # everyone in the chat shares one session
+
+              compression = {
+                threshold_tokens = 297000; # where claude code compacts its own sessions; by default hermes waits for half of astra's 1.05M window
+
+                idle_compact_after_seconds = 3240; # summarize a chat idle for 54 min in the background while its context is still cached, so the next message doesn't wait for it
+              };
+
+              approvals = {
+                mode = "off"; # commands run in the agentbox, so they go through without the classifier or a confirmation; the hardline blocklist still applies
+
+                destructive_slash_confirm = false; # `/new`, `/reset` and `/undo` act at once instead of asking to confirm first
+              };
+
+              streaming.enabled = true; # stream replies as they're written; a group gets edits of one message, a dm telegram's native drafts
+
+              gateway.max_inbound_media_bytes = 2 * 1024 * 1024 * 1024; # hermes refuses received files over 128 MiB by default; take files up to the 2 GiB its telegram adapter allows with a bot api server
+
+              platforms.telegram.extra = let
+                apiUrl = "https://telegram-bot-api.${config.networking.domain}"; # hel0's bot api server takes files up to 2 GB
+              in {
+                base_url = apiUrl;
+
+                base_file_url = apiUrl;
+
+                allow_silence = true; # accept `[SILENT]` even on replies to the bot
+              };
+
+              display = {
+                busy_input_mode = "steer"; # a message sent during a turn reaches the agent after its next tool call instead of interrupting the turn; its pictures and files arrive as paths
+
+                # show the model, what is left on the account that served the reply, how full the context is and the session, in the order of claude code's status line
+                runtime_footer = {
+                  enabled = true;
+
+                  fields = [
+                    "model_effort"
+                    "account_quota"
+                    "context_usage"
+                    "session_id"
+                  ];
+                };
+
+                platforms.telegram = {
+                  tool_progress = "verbose"; # telegram hides tool calls by default; show each one as it runs, with a terminal command whole, while "all" cuts it to one line
+
+                  tool_preview_length = 0; # telegram cuts the arguments of the other tools to 40 characters by default; 0 shows them whole, split over as many messages as needed
+                };
+              };
+            };
+          in ''
+            mkdir --parents $HERMES_HOME/plugins/model-providers
+
+            # hermes copies the provider directory with its permissions and can't rename a read-only copy; link the files into a writable directory
+            ln --symbolic --force --no-dereference ${pkgs.hermes-cliproxyapi-quotas}/* $RUNTIME_DIRECTORY
+            ln --symbolic --force --no-dereference $RUNTIME_DIRECTORY $HERMES_HOME/plugins/model-providers/cliproxyapi-quotas
+
+            config_file=$HERMES_HOME/config.yaml
+            settings_file=${pkgs.writeText "hermes-${name}-settings.json" (builtins.toJSON settings)}
+
+            if [[ -s $config_file ]]; then
+              ${lib.getExe pkgs.yq-go} eval-all --inplace '((select(fileIndex == 0) | pick(["onboarding"])) * select(fileIndex == 1)) | (.. | select(tag == "!!map" or tag == "!!seq")) style=""' $config_file $settings_file
+            else
+              ${lib.getExe pkgs.yq-go} --output-format=yaml $settings_file >$config_file
+            fi
+          '';
+
+          serviceConfig = {
+            User = config.users.users."hermes-${name}".name;
+
+            RuntimeDirectory = "hermes-${name}/cliproxyapi-quotas";
+            StateDirectory = "hermes/${name}";
+
+            LoadCredential = ["ssh-key:${config.sops.secrets."services/hermes/agents/${name}/ssh/private-key".path}"]; # the sandbox hides `/run/secrets`
+
+            EnvironmentFile = config.sops.templates."services/hermes/agents/${name}.env".path;
+
+            # hermes reads host files outside its tools, such as any `MEDIA:` path a reply names, which it sends to the chat; the agent's files live in its agentbox, so the gateway sees only the world-readable `/nix/store` and `/etc` and its own state
+            TemporaryFileSystem = [
+              # keep-sorted start
+              "/efi:ro"
+              "/media:ro"
+              "/mnt:ro"
+              "/nix/var:ro"
+              "/opt:ro"
+              "/run:ro"
+              "/srv:ro"
+              "/var:ro"
+              # keep-sorted end
+            ];
+            ProcSubset = "pid";
+
+            ExecStart = "${lib.getExe' package "hermes"} gateway run";
+            ExecReload = "${lib.getExe' pkgs.coreutils "kill"} -USR1 $MAINPID"; # hermes restarts itself once no turn is running; sigterm interrupts them
+            ExecStop = "-${package.hermesVenv}/bin/python3 -m gateway.systemd_stop_mark"; # without the mark hermes takes systemd's sigterm for an unexpected kill and exits 1
+
+            Restart = "on-failure";
+            RestartSec = 0; # start a drained hermes at once; `switch-to-configuration` fails the deploy while a unit waits in auto-restart after a nonzero exit such as 75
+
+            # hermes exits 75 to be started again after it drains itself, and 78 on a fatal config error such as a bot token another gateway holds, which a restart won't fix
+            SuccessExitStatus = 75;
+            RestartForceExitStatus = 75;
+            RestartPreventExitStatus = 78;
+          };
+        }
+      ]))
     config.virtualisation.agentbox.machines;
 }

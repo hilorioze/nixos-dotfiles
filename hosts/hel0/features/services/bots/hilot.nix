@@ -2,6 +2,7 @@
   # keep-sorted start
   config,
   inputs,
+  lib',
   lib,
   outputs,
   pkgs,
@@ -393,27 +394,33 @@ in {
     in
       lib.mkMerge [
         {
-          hilot-migrate = {
-            after = ["postgresql.target"];
-            requires = ["postgresql.target"];
+          hilot-migrate = lib.mkMerge [
+            lib'.systemd.hardening
 
-            environment.XDG_CONFIG_HOME = sharedConfigHome;
+            {
+              after = ["postgresql.target"];
+              requires = ["postgresql.target"];
 
-            serviceConfig = {
-              Type = "oneshot";
+              environment.XDG_CONFIG_HOME = sharedConfigHome;
 
-              RemainAfterExit = "yes";
+              serviceConfig = {
+                Type = "oneshot";
 
-              DynamicUser = true;
-              User = config.users.users.hilot.name; # systemd takes the static user of the name instead of allocating one
+                RemainAfterExit = "yes";
 
-              ExecStart = "${lib.getExe' pkgs.hilot "hilot-migrate"} upgrade head";
-            };
-          };
+                DynamicUser = true;
+                User = config.users.users.hilot.name; # systemd takes the static user of the name instead of allocating one
+
+                ExecStart = "${lib.getExe' pkgs.hilot "hilot-migrate"} upgrade head";
+              };
+            }
+          ];
         }
 
         (lib.mapAttrs' (name: port:
             lib.nameValuePair "hilot-bot-${name}" (lib.mkMerge [
+              lib'.systemd.hardening
+
               credentials
 
               shared
@@ -488,6 +495,8 @@ in {
           unit = "hilot-cookies-sync-${store}";
         in
           lib.nameValuePair unit (lib.mkMerge [
+            lib'.systemd.hardening
+
             credentials
 
             database
@@ -516,6 +525,8 @@ in {
 
         {
           hilot-downloader = lib.mkMerge [
+            lib'.systemd.hardening
+
             credentials
 
             shared
@@ -544,6 +555,8 @@ in {
           ];
 
           hilot-transcoder = lib.mkMerge [
+            lib'.systemd.hardening
+
             credentials
 
             shared
@@ -559,6 +572,8 @@ in {
 
           # speaks to groq only, so it needs no database
           hilot-transcriber = lib.mkMerge [
+            lib'.systemd.hardening
+
             credentials
 
             shared
@@ -622,25 +637,31 @@ in {
           };
 
           # serves the novnc viewer and passes its websocket on to wayvnc
-          hilot-browser-novnc = {
-            wantedBy = ["multi-user.target"];
+          hilot-browser-novnc = lib.mkMerge [
+            lib'.systemd.hardening
 
-            serviceConfig = {
-              DynamicUser = true;
+            {
+              wantedBy = ["multi-user.target"];
 
-              ExecStart = lib.escapeShellArgs [
-                (lib.getExe pkgs.python3Packages.websockify)
-                "--web=${pkgs.novnc}/share/webapps/novnc"
-                "--file-only"
-                "127.0.0.1:${toString novncPort}"
-                "127.0.0.1:5900" # wayvnc's port in `wayvncConfig`
-              ];
+              serviceConfig = {
+                DynamicUser = true;
 
-              Restart = "on-failure";
-            };
-          };
+                ExecStart = lib.escapeShellArgs [
+                  (lib.getExe pkgs.python3Packages.websockify)
+                  "--web=${pkgs.novnc}/share/webapps/novnc"
+                  "--file-only"
+                  "127.0.0.1:${toString novncPort}"
+                  "127.0.0.1:5900" # wayvnc's port in `wayvncConfig`
+                ];
+
+                Restart = "on-failure";
+              };
+            }
+          ];
 
           hilot-detector = lib.mkMerge [
+            lib'.systemd.hardening
+
             credentials
 
             shared
@@ -665,6 +686,8 @@ in {
 
           # delete the cached data and the files in the bucket that have expired
           hilot-cleanup = lib.mkMerge [
+            lib'.systemd.hardening
+
             credentials
 
             s3

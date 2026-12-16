@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   pkgs,
   # keep-sorted end
@@ -70,38 +71,42 @@ in {
 
     services = {
       # save camera recordings on their detections from the tapo pushes and the cloud history
-      tapo-recordings = {
-        wantedBy = ["multi-user.target"];
+      tapo-recordings = lib.mkMerge [
+        lib'.systemd.hardening
 
-        after = ["network-online.target"];
-        wants = ["network-online.target"];
+        {
+          wantedBy = ["multi-user.target"];
 
-        unitConfig.RequiresMountsFor = importPath;
+          after = ["network-online.target"];
+          wants = ["network-online.target"];
 
-        serviceConfig = {
-          DynamicUser = true;
-          ReadWritePaths = importPath; # `DynamicUser` mounts the rest of the system read-only
+          unitConfig.RequiresMountsFor = importPath;
 
-          StateDirectory = "tapo-recordings";
-          RuntimeDirectory = "tapo-recordings";
+          serviceConfig = {
+            DynamicUser = true;
+            ReadWritePaths = importPath; # `DynamicUser` mounts the rest of the system read-only
 
-          LoadCredential = [
-            "terminal-uuid:${config.sops.secrets."credentials/tapo/terminal-uuid".path}"
-            "cloud-username:${config.sops.secrets."credentials/tapo/cloud-username".path}"
+            StateDirectory = "tapo-recordings";
+            RuntimeDirectory = "tapo-recordings";
 
-            "android-id:${config.sops.secrets."credentials/tapo/push/android-id".path}"
-            "security-token:${config.sops.secrets."credentials/tapo/push/security-token".path}"
-            "registration-token:${config.sops.secrets."credentials/tapo/push/registration-token".path}"
+            LoadCredential = [
+              "terminal-uuid:${config.sops.secrets."credentials/tapo/terminal-uuid".path}"
+              "cloud-username:${config.sops.secrets."credentials/tapo/cloud-username".path}"
 
-            "cloud-password:${config.sops.secrets."credentials/tapo/cloud-password".path}"
-          ];
+              "android-id:${config.sops.secrets."credentials/tapo/push/android-id".path}"
+              "security-token:${config.sops.secrets."credentials/tapo/push/security-token".path}"
+              "registration-token:${config.sops.secrets."credentials/tapo/push/registration-token".path}"
 
-          ExecStart = "${lib.getExe pkgs.tapo-recordings} ${importPath}";
+              "cloud-password:${config.sops.secrets."credentials/tapo/cloud-password".path}"
+            ];
 
-          Restart = "on-failure"; # a failed cloud request ends the process
-          RestartSec = 60;
-        };
-      };
+            ExecStart = "${lib.getExe pkgs.tapo-recordings} ${importPath}";
+
+            Restart = "on-failure"; # a failed cloud request ends the process
+            RestartSec = 60;
+          };
+        }
+      ];
 
       # a live view stream for surveillance station per camera tapo-recordings knows, named by its mac address
       go2rtc-streams = {

@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   outputs,
   pkgs,
@@ -191,52 +192,60 @@ in {
 
   systemd.services = {
     # serves the novnc viewer and passes its websocket on to wayvnc
-    cookie-browser-novnc = {
-      wantedBy = ["multi-user.target"];
+    cookie-browser-novnc = lib.mkMerge [
+      lib'.systemd.hardening
 
-      serviceConfig = {
-        DynamicUser = true;
+      {
+        wantedBy = ["multi-user.target"];
 
-        ExecStart = let
-          inherit (config.home-manager.users.cookie-browser.services.wayvnc) settings;
-        in
-          lib.escapeShellArgs [
-            (lib.getExe pkgs.python3Packages.websockify)
-            "--web=${pkgs.novnc}/share/webapps/novnc"
-            "--file-only"
-            "127.0.0.1:${toString novncPort}"
-            "${settings.address}:${toString settings.port}"
-          ];
+        serviceConfig = {
+          DynamicUser = true;
 
-        Restart = "on-failure";
-      };
-    };
+          ExecStart = let
+            inherit (config.home-manager.users.cookie-browser.services.wayvnc) settings;
+          in
+            lib.escapeShellArgs [
+              (lib.getExe pkgs.python3Packages.websockify)
+              "--web=${pkgs.novnc}/share/webapps/novnc"
+              "--file-only"
+              "127.0.0.1:${toString novncPort}"
+              "${settings.address}:${toString settings.port}"
+            ];
 
-    cookie-browser-export = {
-      wantedBy = ["multi-user.target"];
+          Restart = "on-failure";
+        };
+      }
+    ];
 
-      environment = {
-        PROFILE_PATH = "${config.home-manager.users.cookie-browser.xdg.configHome}/google-chrome/Default";
+    cookie-browser-export = lib.mkMerge [
+      lib'.systemd.hardening
 
-        PORT = toString exportPort;
-      };
+      {
+        wantedBy = ["multi-user.target"];
 
-      serviceConfig = {
-        User = config.users.users.cookie-browser.name;
+        environment = {
+          PROFILE_PATH = "${config.home-manager.users.cookie-browser.xdg.configHome}/google-chrome/Default";
 
-        ExecStart = pkgs.writers.writePython3 "cookie-export" {
-          libraries = with pkgs.python3Packages; [
-            # keep-sorted start
-            aiohttp
-            yt-dlp
-            # keep-sorted end
-          ];
+          PORT = toString exportPort;
+        };
 
-          doCheck = false; # treefmt lints the script with ruff
-        } (builtins.readFile ./cookie-export.py);
+        serviceConfig = {
+          User = config.users.users.cookie-browser.name;
 
-        Restart = "on-failure";
-      };
-    };
+          ExecStart = pkgs.writers.writePython3 "cookie-export" {
+            libraries = with pkgs.python3Packages; [
+              # keep-sorted start
+              aiohttp
+              yt-dlp
+              # keep-sorted end
+            ];
+
+            doCheck = false; # treefmt lints the script with ruff
+          } (builtins.readFile ./cookie-export.py);
+
+          Restart = "on-failure";
+        };
+      }
+    ];
   };
 }

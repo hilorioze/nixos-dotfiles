@@ -1,5 +1,6 @@
 {
   # keep-sorted start
+  lib',
   lib,
   pkgs,
   # keep-sorted end
@@ -9,18 +10,22 @@
 in {
   networking.firewall.allowedTCPPorts = [port];
 
-  systemd.services.mud = {
-    description = "Gull Rock MUD server";
+  systemd.services.mud = lib.mkMerge [
+    lib'.systemd.hardening
 
-    wantedBy = ["multi-user.target"];
+    {
+      description = "Gull Rock MUD server";
 
-    serviceConfig = {
-      DynamicUser = true;
+      wantedBy = ["multi-user.target"];
 
-      ExecStart = "${lib.getExe pkgs.mud} --host 0.0.0.0 --port ${toString port}";
+      serviceConfig = {
+        DynamicUser = true;
 
-      Restart = "always";
-      RestartSec = 2;
-    };
-  };
+        ExecStart = "${lib.getExe pkgs.mud} --host 0.0.0.0 --port ${toString port}";
+
+        Restart = "always";
+        RestartSec = 2;
+      };
+    }
+  ];
 }

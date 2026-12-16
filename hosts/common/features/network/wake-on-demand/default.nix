@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib',
   lib,
   outputs,
   pkgs,
@@ -101,63 +102,81 @@ in {
 
   systemd.services = {
     # a sleep proxy holds the tailnet node of a host that is off too
-    announce-shutdown = {
-      wantedBy = ["multi-user.target"];
+    announce-shutdown = lib.mkMerge [
+      lib'.systemd.hardening
 
-      # it stops before tailscaled and the network
-      after = [
-        # keep-sorted start
-        "network-online.target"
-        "tailscaled.service"
-        # keep-sorted end
-      ];
-      wants = ["network-online.target"];
+      {
+        wantedBy = ["multi-user.target"];
 
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
+        # it stops before tailscaled and the network
+        after = [
+          # keep-sorted start
+          "network-online.target"
+          "tailscaled.service"
+          # keep-sorted end
+        ];
+        wants = ["network-online.target"];
 
-        ExecStop = pkgs.writeShellScript "announce-shutdown" ''
-          # a switch stops the unit too
-          if [[ $(${lib.getExe' config.systemd.package "systemctl"} is-system-running) == stopping ]]; then
-            ${announceSleep}
-          fi
-        '';
-      };
-    };
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
 
-    stay-awake-on-demand = {
-      wantedBy = ["multi-user.target"];
+          ExecStop = pkgs.writeShellScript "announce-shutdown" ''
+            # a switch stops the unit too
+            if [[ $(${lib.getExe' config.systemd.package "systemctl"} is-system-running) == stopping ]]; then
+              ${announceSleep}
+            fi
+          '';
+        };
+      }
+    ];
 
-      restartIfChanged = false; # stopping it drops its `sleep` lock, and a laptop with its lid closed suspends in the middle of the switch
+    stay-awake-on-demand = lib.mkMerge [
+      lib'.systemd.hardening
 
-      path = [
-        # keep-sorted start
-        pkgs.jq
-        pkgs.tcpdump
-        # keep-sorted end
-      ];
+      {
+        wantedBy = ["multi-user.target"];
 
-      script = ''
-        wait_for_silence='while read -r -t 90 _; do :; done' # longer than the pauses between the packets of an idle ssh session
+        restartIfChanged = false; # stopping it drops its `sleep` lock, and a laptop with its lid closed suspends in the middle of the switch
 
-        # the start counts as a trigger: the host wakes or boots for a connection still on its way, and the network takes seconds to come back, while powerdevil suspends a laptop with its lid closed right after the resume
-        { echo; tcpdump --interface=nflog:${toString nflogGroup} --immediate-mode -l -n; } | while read -r _; do
-          until systemd-inhibit --what=sleep:handle-lid-switch --who=wake-on-demand --why="Accessed over the network" ${pkgs.runtimeShell} -c "$wait_for_silence"; do # `handle-lid-switch`: logind ignores `sleep` locks when the lid closes on the login screen
-            sleep 1 # logind refuses `sleep` locks until it finishes waking the system up
+        path = [
+          # keep-sorted start
+          pkgs.jq
+          pkgs.tcpdump
+          # keep-sorted end
+        ];
+
+        script = ''
+          wait_for_silence='while read -r -t 90 _; do :; done' # longer than the pauses between the packets of an idle ssh session
+
+          # the start counts as a trigger: the host wakes or boots for a connection still on its way, and the network takes seconds to come back, while powerdevil suspends a laptop with its lid closed right after the resume
+          { echo; tcpdump --interface=nflog:${toString nflogGroup} --immediate-mode -l -n; } | while read -r _; do
+            until systemd-inhibit --what=sleep:handle-lid-switch --who=wake-on-demand --why="Accessed over the network" ${pkgs.runtimeShell} -c "$wait_for_silence"; do # `handle-lid-switch`: logind ignores `sleep` locks when the lid closes on the login screen
+              sleep 1 # logind refuses `sleep` locks until it finishes waking the system up
+            done
+
+            # logind and powerdevil act on the lid closing, not on it being closed, so a lid closed under the lock would keep the laptop awake until the idle timeout
+            if [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed)" = "b true" ] && [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager Docked)" = "b false" ] && ! busctl --json=short call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager ListInhibitors | jq --exit-status '.data[0][] | select(.[3] == "block" and (.[0] | split(":") | index("sleep")))' >/dev/null; then # other locks, such as a wivrn session, keep it awake
+              systemctl suspend --check-inhibitors=no # `--check-inhibitors=yes` also refuses while another user is logged in
+            fi
           done
+        '';
 
-          # logind and powerdevil act on the lid closing, not on it being closed, so a lid closed under the lock would keep the laptop awake until the idle timeout
-          if [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed)" = "b true" ] && [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager Docked)" = "b false" ] && ! busctl --json=short call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager ListInhibitors | jq --exit-status '.data[0][] | select(.[3] == "block" and (.[0] | split(":") | index("sleep")))' >/dev/null; then # other locks, such as a wivrn session, keep it awake
-            systemctl suspend --check-inhibitors=no # `--check-inhibitors=yes` also refuses while another user is logged in
-          fi
-        done
-      '';
+        serviceConfig = {
+          CapabilityBoundingSet = ["CAP_NET_ADMIN"]; # `tcpdump` reads the triggers from nflog
+          RestrictAddressFamilies = [
+            # keep-sorted start
+            "AF_INET"
+            "AF_INET6"
+            "AF_NETLINK"
+            "AF_UNIX"
+            # keep-sorted end
+          ];
 
-      serviceConfig = {
-        Restart = "always";
-        RestartSec = 5;
-      };
-    };
+          Restart = "always";
+          RestartSec = 5;
+        };
+      }
+    ];
   };
 }
