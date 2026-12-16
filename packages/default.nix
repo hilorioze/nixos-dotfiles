@@ -15,6 +15,7 @@ in
     claude-code-status = pkgs.python3Packages.callPackage ./claude-code-status {};
     claude-code-status-line = pkgs.callPackage ./claude-code-status-line {};
     claude-code-with-node = pkgs.callPackage ./claude-code-with-node {};
+    claude-history = pkgs.callPackage ./claude-history {};
     cliproxyapi-accounts = pkgs.python3Packages.callPackage ./cliproxyapi-accounts {};
     cliproxyapi-cooldown-reset = pkgs.callPackage ./cliproxyapi-cooldown-reset {};
     cliproxyapi-format = pkgs.python3Packages.callPackage ./cliproxyapi-format {};

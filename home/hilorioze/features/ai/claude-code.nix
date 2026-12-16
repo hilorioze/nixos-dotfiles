@@ -271,6 +271,8 @@ in {
   home = let
     settingsPath = "${config.programs.claude-code.configDir}/settings.json";
   in {
+    packages = [pkgs.claude-history]; # `/resume` shows only what came after the last compaction
+
     file = let
       syncedPath = config.services.syncthing.settings.folders.claude.path;
     in

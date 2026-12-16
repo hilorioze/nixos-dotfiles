@@ -56,6 +56,7 @@
             bleak
             dbus-fast
             firebase-messaging
+            markdown-it-py
             mitmproxy
             plyvel
             pytapo
