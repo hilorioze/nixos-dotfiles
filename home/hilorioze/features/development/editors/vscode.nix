@@ -74,8 +74,11 @@
         "editor.formatOnSave" = true;
         "files.autoSave" = "onFocusChange"; # not `afterDelay`: vscode skips format on save for those saves
 
-        "git.confirmSync" = false; # disable the boring confirmation dialog on every push
         "git.openRepositoryInParentFolders" = "never"; # never open a repository in parent folders of workspaces or open files
+
+        "git.detectWorktrees" = true;
+
+        "git.confirmSync" = false; # disable the boring confirmation dialog on every push
 
         "terminal.integrated.stickyScroll.enabled" = false; # disable the weird-looking and obstructive block in the terminal header
         "terminal.integrated.env.linux".EDITOR = "${lib.getExe config.programs.vscode.package} --wait";
