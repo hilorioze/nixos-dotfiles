@@ -22,6 +22,7 @@
     ../../common/features/network/avahi.nix
     ../../common/features/network/cloudflare-ddns.nix
     ../../common/features/network/discovery-replies.nix
+    ../../common/features/network/iw.nix
     ../../common/features/network/kdeconnect.nix
     ../../common/features/network/netcat.nix
     ../../common/features/network/networkmanager.nix
