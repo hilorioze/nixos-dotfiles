@@ -16,7 +16,7 @@ from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import aiohttp
-from aiohttp import web
+from aiohttp import hdrs, web
 from atomic_file import write_file
 from claude_code_status import compose_status_line
 from cliproxyapi_accounts import (
@@ -26,6 +26,7 @@ from cliproxyapi_accounts import (
     read_key,
 )
 from cliproxyapi_format import describe_quota, label_model, split_provider, uncloak_model
+from multidict import CIMultiDict, CIMultiDictProxy
 
 HOST: str = os.environ["CLAUDE_CODE_GATEWAY_HOST"]
 PORT: int = int(os.environ["CLAUDE_CODE_GATEWAY_PORT"])
@@ -50,7 +51,7 @@ BEHAVES_AS: str = "claude-opus-5-5"  # claude knows a foreign model only through
 
 EFFORT_LEVELS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
 
-FRAMING_HEADERS: set[str] = {"connection", "content-length", "host", "transfer-encoding"}  # aiohttp frames both directions itself
+FRAMING_HEADERS: set[str] = {hdrs.CONNECTION, hdrs.CONTENT_LENGTH, hdrs.HOST, hdrs.TRANSFER_ENCODING}  # aiohttp frames both directions itself
 
 CONNECTION_CHECK: dict[str, Any] = {"max_tokens": 1, "messages": [{"role": "user", "content": "."}]}  # claude desktop's check of a gateway and its model, passed by any 2xx
 
@@ -675,14 +676,23 @@ def issue_tokens(login: dict[str, Any]) -> dict[str, Any]:
     return {"access_token": access_token, "token_type": "Bearer", "expires_in": ACCESS_TOKEN_LIFETIME, "refresh_token": refresh_token, "email": login["email"]}
 
 
+def strip_framing(headers: CIMultiDictProxy[str]) -> CIMultiDict[str]:
+    stripped: CIMultiDict[str] = CIMultiDict(headers)
+    for name in FRAMING_HEADERS:
+        stripped.popall(name, None)
+
+    return stripped
+
+
 async def relay(request: web.Request) -> web.StreamResponse:
-    headers: list[tuple[str, str]] = [(name, value) for name, value in request.headers.items() if name.lower() not in FRAMING_HEADERS | {"authorization"}]
+    headers: CIMultiDict[str] = strip_framing(request.headers)
+    headers.popall(hdrs.AUTHORIZATION, None)
 
     # cliproxyapi sees the key only after the gateway has read the whole body, which lets anyone fill the gateway's memory with one huge body; check the key first
     # gatus checks `/healthz` without a key
     key: str = "" if request.path == "/healthz" else resolve_key(request)
     if key:
-        headers.append(("Authorization", f"Bearer {key}"))  # cliproxyapi knows no logins, only their users' keys
+        headers[hdrs.AUTHORIZATION] = f"Bearer {key}"  # cliproxyapi knows no logins, only their users' keys
 
     body: bytes = await request.read()
 
@@ -704,7 +714,7 @@ async def relay(request: web.Request) -> web.StreamResponse:
     # cliproxyapi passes the check only to claude's api; for the other providers the gateway answers it
     reviewer: str | None = REVIEWERS.get(split_model(payload["model"])[0]) if "safeguards" in payload else None
     if reviewer is not None:
-        headers = [(name, value) for name, value in headers if name.lower() != "accept-encoding"] + [("Accept-Encoding", "identity")]  # the answer gets parsed
+        headers[hdrs.ACCEPT_ENCODING] = "identity"  # the answer gets parsed
 
     # claude hanging up cancels the handler, which closes the upstream connection
     # the body stays compressed, as its `content-encoding` says
@@ -716,7 +726,7 @@ async def relay(request: web.Request) -> web.StreamResponse:
 
         response: web.StreamResponse = web.StreamResponse(
             status=answer.status,
-            headers=[(name, value) for name, value in answer.headers.items() if name.lower() not in FRAMING_HEADERS],
+            headers=strip_framing(answer.headers),
         )
 
         await response.prepare(request)
