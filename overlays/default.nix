@@ -51,6 +51,7 @@
   (import ./hermes-agent-steer-attachments-by-path)
   (import ./hermes-agent-telegram-documents-by-path)
   (import ./konsole-wayland-tab-dnd-fix)
+  (import ./kwin-drop-drm-master)
   (import ./kwin-placement-restore-work-area)
   (import ./kwin-wake-screens-after-sleep)
   (import ./miniupnpd-delete-range-ownership)
