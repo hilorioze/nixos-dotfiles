@@ -84,6 +84,8 @@ in {
       };
     };
 
+    "kdeconnect/trusted_devices".source = (pkgs.formats.ini {}).generate "kdeconnect-trusted_devices.ini" config.services.kdeconnect.trustedDevices; # the hosts add each other to these
+
     # keep-sorted start block=yes newline_separated=yes
     "kdeconnect/${philoneDeviceId}/config".source = (pkgs.formats.ini {}).generate "kdeconnect-philone-config.ini" {
       Plugins = {

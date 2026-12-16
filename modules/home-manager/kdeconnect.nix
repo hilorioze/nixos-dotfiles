@@ -1,13 +1,4 @@
-{
-  # keep-sorted start
-  config,
-  lib,
-  pkgs,
-  # keep-sorted end
-  ...
-}: let
-  iniFormat = pkgs.formats.ini {};
-
+{lib, ...}: let
   trustedDeviceType =
     with lib;
     with types;
@@ -38,9 +29,5 @@ in
       type = trustedDevicesType;
 
       default = {};
-    };
-
-    config = mkIf (config.services.kdeconnect.enable && config.services.kdeconnect.trustedDevices != {}) {
-      xdg.configFile."kdeconnect/trusted_devices".source = iniFormat.generate "kdeconnect-trusted_devices.ini" config.services.kdeconnect.trustedDevices;
     };
   }
