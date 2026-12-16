@@ -210,6 +210,8 @@
 
             streaming.enabled = true; # stream replies as they're written; a group gets edits of one message, a dm telegram's native drafts
 
+            gateway.max_inbound_media_bytes = 2 * 1024 * 1024 * 1024; # hermes refuses received files over 128 MiB by default; take files up to the 2 GiB its telegram adapter allows with a bot api server
+
             platforms.telegram.extra = let
               apiUrl = "https://telegram-bot-api.${config.networking.domain}"; # hel0's bot api server takes files up to 2 GB
             in {
