@@ -183,6 +183,9 @@ logins: dict[str, dict[str, Any]] = read_logins()
 # sign-ins in progress, by device code
 authorizations: dict[str, dict[str, Any]] = {}
 
+# refreshes in progress, by the hash of the refresh token they spend; claude processes sharing a login refresh it at the same moment and each gets the same new tokens
+refreshes: dict[str, asyncio.Task[dict[str, Any] | None]] = {}
+
 
 async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
     async with (
@@ -913,10 +916,24 @@ async def serve_token(request: web.Request) -> web.Response:
 
     refresh_hash: str = hash_token(form["refresh_token"])
 
-    login: dict[str, Any] | None = logins.get(refresh_hash)
-    if login is None:
+    refresh: asyncio.Task[dict[str, Any] | None] | None = refreshes.get(refresh_hash)
+    if refresh is None:
+        login: dict[str, Any] | None = logins.get(refresh_hash)
+        if login is None:
+            return answer_oauth_error("invalid_grant", status=401)
+
+        refresh = refreshes[refresh_hash] = asyncio.create_task(refresh_login(refresh_hash=refresh_hash, login=login))
+        refresh.add_done_callback(lambda _: refreshes.pop(refresh_hash))
+
+    issued: dict[str, Any] | None = await asyncio.shield(refresh)  # a client that disconnects cancels only its own wait; the refresh still saves the token authentik rotated
+    if issued is None:
         return answer_oauth_error("invalid_grant", status=401)
 
+    # the previous access token stays valid until it expires; sessions started before the refresh still hold it
+    return web.json_response(issued)
+
+
+async def refresh_login(*, refresh_hash: str, login: dict[str, Any]) -> dict[str, Any] | None:
     tokens: dict[str, Any] | None = await request_oidc_tokens({"grant_type": "refresh_token", "refresh_token": login["oidc_refresh_token"]})
 
     del logins[refresh_hash]
@@ -924,12 +941,11 @@ async def serve_token(request: web.Request) -> web.Response:
     if tokens is None or login["user"] not in USERS:
         write_logins()
 
-        return answer_oauth_error("invalid_grant", status=401)
+        return None
 
     login.update(oidc_refresh_token=tokens["refresh_token"], refreshed_at=time.time())
 
-    # the previous access token stays valid until it expires; sessions started before the refresh still hold it
-    return web.json_response(issue_tokens(login))
+    return issue_tokens(login)
 
 
 async def serve_revocation(request: web.Request) -> web.Response:
