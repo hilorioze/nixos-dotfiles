@@ -9,9 +9,10 @@
   packages = with pkgs; [
     # keep-sorted start
     age # ships age-plugin-tag; required to encrypt to `age1tag1` recipients
-    deploy-rs
     sops
     # keep-sorted end
+
+    (callPackage ./packages/deploy-rs-guard {})
   ];
 
   languages = {

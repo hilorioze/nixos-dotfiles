@@ -28,6 +28,7 @@ in
     deadlocked = pkgs.callPackage ./deadlocked {};
     deadlocked-relay = pkgs.callPackage ./deadlocked-relay {};
     debian-signed-boot = pkgs.callPackage ./debian-signed-boot {};
+    deploy-rs-guard = pkgs.callPackage ./deploy-rs-guard {};
     fli = python3PackagesWithMcp1.callPackage ./fli {}; # nixpkgs' fastmcp 3 requires mcp 1 until https://github.com/NixOS/nixpkgs/pull/563493 brings fastmcp 4
     ghidra-mcp = python3PackagesWithMcp1.callPackage ./ghidra-mcp {}; # imports `mcp.server.fastmcp`, which mcp 2 removed
     ghidra-mcp-plugin = pkgs.callPackage ./ghidra-mcp-plugin {};

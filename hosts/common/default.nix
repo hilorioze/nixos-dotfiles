@@ -1,4 +1,10 @@
-{outputs, ...}: {
+{
+  # keep-sorted start
+  inputs,
+  outputs,
+  # keep-sorted end
+  ...
+}: {
   imports =
     [
       ./features
@@ -10,4 +16,6 @@
 
     config.allowUnfree = true;
   };
+
+  system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null; # `deploy-rs-guard` compares it with the commit it rolls out, so one rollout can't drop changes another put on the host
 }
