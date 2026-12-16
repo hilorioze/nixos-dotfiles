@@ -196,6 +196,12 @@
 
             group_sessions_per_user = false; # everyone in the chat shares one session
 
+            compression = {
+              threshold_tokens = 297000; # where claude code compacts its own sessions; by default hermes waits for half of astra's 1.05M window
+
+              idle_compact_after_seconds = 3240; # summarize a chat idle for 54 min in the background while its context is still cached, so the next message doesn't wait for it
+            };
+
             approvals = {
               mode = "off"; # commands run in the agentbox, so they go through without the classifier or a confirmation; the hardline blocklist still applies
 
