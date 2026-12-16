@@ -83,6 +83,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the node's commit is looked up in the history
 
       - uses: ./.github/actions/setup-nix
 
@@ -103,4 +105,4 @@ jobs:
 
       - uses: ./.github/actions/setup-niks3
 
-      - run: nix run --inputs-from . --print-build-logs nixpkgs#deploy-rs -- --skip-checks .#${{ matrix.node }}
+      - run: nix run --print-build-logs .#deploy-rs-guard -- --skip-checks .#${{ matrix.node }}
