@@ -4,6 +4,7 @@ import sys
 import time
 from typing import Any
 
+from claude_code_rate_limits import save_rate_limits
 from claude_code_status import compose_status_line, get
 
 
@@ -33,6 +34,10 @@ def read_own_accounts(session: dict[str, Any]) -> list[dict[str, Any]]:
 
 def main() -> None:
     session: dict[str, Any] = json.load(sys.stdin)
+
+    rate_limits: dict[str, Any] | None = get(session, "rate_limits")
+    if rate_limits is not None:
+        save_rate_limits(session["session_id"], rate_limits=rate_limits)
 
     accounts: list[dict[str, Any]] = read_own_accounts(session)
 

@@ -1,11 +1,17 @@
 {
   # keep-sorted start
+  claude-code-rate-limits,
   claude-code-status,
   writers,
   # keep-sorted end
 }:
 (writers.writePython3Bin "claude-code-status-line" {
-  libraries = [claude-code-status];
+  libraries = [
+    # keep-sorted start
+    claude-code-rate-limits
+    claude-code-status
+    # keep-sorted end
+  ];
 
   doCheck = false; # treefmt lints the script with ruff
 } (builtins.readFile ./claude-code-status-line.py)).overrideAttrs (oldAttrs: {

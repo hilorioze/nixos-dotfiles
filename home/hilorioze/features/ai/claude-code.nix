@@ -182,6 +182,18 @@ in {
 
             PostToolUse = [{hooks = map mkMemoryLintHook ["Edit" "Write"];}]; # reports lint problems back to claude
           })
+
+          # wrap the turn up before the 5h or 7d quota runs out, with a compaction when the prompt cache expires before the reset
+          (let
+            quotaWrapUpHook = {
+              type = "command";
+
+              command = lib.getExe pkgs.claude-code-quota-wrap-up;
+            };
+          in {
+            UserPromptSubmit = [{hooks = [quotaWrapUpHook];}];
+            PreToolUse = [{hooks = [quotaWrapUpHook];}];
+          })
         ];
 
         permissions.deny = [

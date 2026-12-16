@@ -42,6 +42,7 @@
             # libraries of the scripts in `packages`
             # keep-sorted start
             atomic-file = final.callPackage ./packages/atomic-file {};
+            claude-code-rate-limits = final.callPackage ./packages/claude-code-rate-limits {};
             claude-code-status = final.callPackage ./packages/claude-code-status {};
             cliproxyapi-accounts = final.callPackage ./packages/cliproxyapi-accounts {};
             cliproxyapi-format = final.callPackage ./packages/cliproxyapi-format {};
@@ -64,6 +65,7 @@
             # imported by the scripts in `packages`
             # keep-sorted start
             atomic-file
+            claude-code-rate-limits
             claude-code-status
             cliproxyapi-accounts
             tailnet-wake
