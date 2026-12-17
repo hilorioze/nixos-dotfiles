@@ -70,4 +70,10 @@
       });
     '';
   };
+
+  systemd.services.cloudflare-ddns = {
+    after = ["nss-lookup.target"];
+
+    serviceConfig.RestrictAddressFamilies = ["AF_UNIX"]; # reach nsncd while tailscale's dns in `/etc/resolv.conf` is still starting
+  };
 }
