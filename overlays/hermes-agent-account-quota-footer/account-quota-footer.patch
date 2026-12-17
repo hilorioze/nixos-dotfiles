@@ -1,8 +1,8 @@
 diff --git a/agent/account_usage.py b/agent/account_usage.py
-index eb3ee72..5df2388 100644
+index 11e111d2..18c37543 100644
 --- a/agent/account_usage.py
 +++ b/agent/account_usage.py
-@@ -60,6 +60,8 @@ class AccountUsageSnapshot:
+@@ -103,6 +103,8 @@ class AccountUsageSnapshot:
      # Each model's share of the usage so far (persistent pooled allowances): proportions of one
      # allowance, never per-model windows or caps.
      model_shares: tuple[tuple[str, float], ...] = ()
@@ -11,7 +11,7 @@ index eb3ee72..5df2388 100644
  
      @property
      def available(self) -> bool:
-@@ -191,6 +193,8 @@ def render_account_usage_lines(snapshot: Optional[AccountUsageSnapshot], *, mark
+@@ -234,6 +236,8 @@ def render_account_usage_lines(snapshot: Optional[AccountUsageSnapshot], *, mark
      if snapshot.usage_window:
          return _render_usage_window_lines(snapshot)
      bold = "**" if markdown else ""
@@ -21,7 +21,7 @@ index eb3ee72..5df2388 100644
      lines = [f"📈 {bold}{snapshot.title}{bold}", f"Provider: {snapshot.provider}{plan}"]
      for window in snapshot.windows:
 diff --git a/agent/conversation_loop.py b/agent/conversation_loop.py
-index 4863bf2..1bcbd19 100644
+index 6ebdeb3c..50c9b058 100644
 --- a/agent/conversation_loop.py
 +++ b/agent/conversation_loop.py
 @@ -33,6 +33,7 @@ from agent.prompt_caching import (
@@ -32,7 +32,7 @@ index 4863bf2..1bcbd19 100644
  from agent.surface_switch import (
      identity_line_value, note_inert_pinned_tools, runtime_host_value, stage_surface_switch_note,
  )
-@@ -1539,6 +1540,7 @@ class _LoopState:
+@@ -1525,6 +1526,7 @@ class _LoopState:
      _retry: Any = None
      finish_reason: str = "stop"
      response: Any = None  # None when every retry failed
@@ -40,7 +40,7 @@ index 4863bf2..1bcbd19 100644
      api_kwargs: Any = None  # None until built; read by the except handlers
      api_request_id: Any = None
      _original_api_kwargs: Any = None
-@@ -1586,6 +1588,7 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
+@@ -1572,6 +1574,7 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
  
      Returns a turn result dict when a phase ends the turn, else None once the loop is left
      (success, a restart armed on ``s._retry``, interrupt, or retries exhausted)."""
@@ -48,7 +48,7 @@ index 4863bf2..1bcbd19 100644
      while s.retry_count < s.max_retries:
          _ng = _run_phase(nous_rate_limit_guard, agent, s)
          if _ng.action == "return":
-@@ -1594,9 +1597,10 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
+@@ -1580,9 +1583,10 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
              return None
          try:
              _run_phase(build_api_request, agent, s)
@@ -63,7 +63,7 @@ index 4863bf2..1bcbd19 100644
                  return _rc.result
              if _rc.action == "break":
 diff --git a/agent/managed_worker.py b/agent/managed_worker.py
-index 1da476c..26e7293 100644
+index 1da476cb..26e7293f 100644
 --- a/agent/managed_worker.py
 +++ b/agent/managed_worker.py
 @@ -34,6 +34,7 @@ RESULT_FIELDS = ('final_response', 'failed', 'interrupted', 'completed', 'partia
@@ -75,7 +75,7 @@ index 1da476c..26e7293 100644
                   'refused_turn_boundary_row_id', 'pending_steer')
  # Person-authored text kept whole (``MAX_FRAME`` bounds the frame): a cut leftover /steer is a lost one.
 diff --git a/agent/served_model.py b/agent/served_model.py
-index f1f1c31..fc98f04 100644
+index f1f1c31e..fc98f047 100644
 --- a/agent/served_model.py
 +++ b/agent/served_model.py
 @@ -13,6 +13,8 @@ value never outlives the request that produced it). Consumers: ``agent/turn_fina
@@ -125,10 +125,10 @@ index f1f1c31..fc98f04 100644
              logger.debug("served-model header capture skipped", exc_info=True)
  
 diff --git a/agent/turn_finalizer.py b/agent/turn_finalizer.py
-index ca92584..a881794 100644
+index b91d191d..028f4b29 100644
 --- a/agent/turn_finalizer.py
 +++ b/agent/turn_finalizer.py
-@@ -672,7 +672,7 @@ def finalize_turn(
+@@ -685,7 +685,7 @@ def finalize_turn(
      agent, *, final_response, api_call_count, interrupted, failed, messages, conversation_history,
      effective_task_id, turn_id, user_message, original_user_message, _should_review_memory,
      _turn_exit_reason, _pending_verification_response=None,
@@ -137,7 +137,7 @@ index ca92584..a881794 100644
  ):
      """Run the post-loop finalization and return the turn ``result`` dict."""
      from agent.conversation_loop import logger
-@@ -859,6 +859,7 @@ def finalize_turn(
+@@ -874,6 +874,7 @@ def finalize_turn(
          "model": agent.model,
          # requested_model / served_model: proxy-reported deployment or Hermes' own fallback route.
          **result_model_fields(agent),
@@ -146,10 +146,10 @@ index ca92584..a881794 100644
          "base_url": agent.base_url,
          **{key: getattr(agent, f"session_{key}") for key in _SESSION_TOKEN_KEYS},
 diff --git a/agent/turn_response_check.py b/agent/turn_response_check.py
-index 9db6102..8f7eb9b 100644
+index ab4460c0..29610d84 100644
 --- a/agent/turn_response_check.py
 +++ b/agent/turn_response_check.py
-@@ -44,6 +44,7 @@ class ResponseCheckVerdict:
+@@ -45,6 +45,7 @@ class ResponseCheckVerdict:
      _last_preflight_pressure: Any
      api_duration: Any
      result: Optional[dict[str, Any]] = None
@@ -157,15 +157,15 @@ index 9db6102..8f7eb9b 100644
  
  
  def _codex_finish_reason(response: Any) -> str:
-@@ -99,6 +100,7 @@ def check_api_response(
-     truncated_tool_call_retries: Any, current_turn_user_idx: Any, api_call_count: Any,
+@@ -101,6 +102,7 @@ def check_api_response(
      api_request_id: Any, api_start_time: Any, effective_task_id: Any, turn_id: Any,
      _preflight_compression_blocked: Any, _last_preflight_pressure: Any,
+     route_attempts: Optional[RouteAttemptTally] = None,
 +    response_route: Optional[dict] = None,
  ) -> ResponseCheckVerdict:
      """Verify ``response`` in the original order. The retry buffer is NOT cleared on success
      (bytes back != usable content); ``_preflight_compression_blocked``/``_last_preflight_pressure``
-@@ -229,7 +231,9 @@ def check_api_response(
+@@ -232,7 +234,9 @@ def check_api_response(
  
      relay_llm.complete_logical_call(api_request_id, outcome="success")
      agent._touch_activity(f"API call #{api_call_count} completed")
@@ -177,7 +177,7 @@ index 9db6102..8f7eb9b 100644
  
  @dataclass
 diff --git a/gateway/run_turn.py b/gateway/run_turn.py
-index f7f6bf3..9a41130 100644
+index b0b0c3e7..a6164f1a 100644
 --- a/gateway/run_turn.py
 +++ b/gateway/run_turn.py
 @@ -241,8 +241,9 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
@@ -192,7 +192,7 @@ index f7f6bf3..9a41130 100644
              if _footer_line and response and not agent_result.get("already_sent") and not _intentional_silence:
                  response = FooteredReply(response, _footer_line)  # its send may put it on a photo caption (#74547)
              await self._hmwa_post_turn_hooks(hook_ctx, agent_result, response)
-@@ -1805,6 +1806,10 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
+@@ -1804,6 +1805,10 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
              logger.info("Suppressing normal final send for session %s: final delivery already confirmed (streamed=%s previewed=%s content_delivered=%s).", _sk, _streamed, _previewed, _content_delivered)
              # A stream send counted as shown on a timeout may be lost: the ledger resends it marked.
              response["already_sent"], response["delivery_uncertain"] = True, getattr(_sc, "delivery_uncertain", False) is True
@@ -204,7 +204,7 @@ index f7f6bf3..9a41130 100644
              # Stale finalize: edit the streamed message up to the complete response (on failure the
              # normal send delivers). Not for split delivery — message_id is only the LAST chunk.
 diff --git a/gateway/run_turn_persistence.py b/gateway/run_turn_persistence.py
-index 0fcd4c6..4dd4870 100644
+index 0fcd4c6f..4dd4870d 100644
 --- a/gateway/run_turn_persistence.py
 +++ b/gateway/run_turn_persistence.py
 @@ -278,7 +278,7 @@ class GatewayTurnPersistenceMixin:
@@ -247,10 +247,10 @@ index 0fcd4c6..4dd4870 100644
                      logger.debug("trailing footer send failed: %s", _e)
              # Return None so the body isn't sent twice; stash the delivered text on the event for the
 diff --git a/gateway/run_turn_runner.py b/gateway/run_turn_runner.py
-index 3a2f458..a6d6f85 100644
+index dc0e59b3..ea9aa9f4 100644
 --- a/gateway/run_turn_runner.py
 +++ b/gateway/run_turn_runner.py
-@@ -1627,7 +1627,8 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
+@@ -1657,7 +1657,8 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
              "last_prompt_tokens": getattr(comp, "last_prompt_tokens", 0) if has_comp else 0,
              "input_tokens": getattr(agent, "session_prompt_tokens", 0) if has_comp else 0,
              "output_tokens": getattr(agent, "session_completion_tokens", 0) if has_comp else 0,
@@ -261,7 +261,7 @@ index 3a2f458..a6d6f85 100644
              "provider": getattr(agent, "provider", None) if agent else None,
              "context_length": (getattr(comp, "context_length", 0) or 0) if has_comp else 0,
 diff --git a/gateway/runtime_footer.py b/gateway/runtime_footer.py
-index 4760d4f..4bc8015 100644
+index 4760d4f7..4bc80153 100644
 --- a/gateway/runtime_footer.py
 +++ b/gateway/runtime_footer.py
 @@ -18,6 +18,7 @@ photo renders; Telegram: 1024) and only when it fits; otherwise it is sent as be
@@ -367,7 +367,7 @@ index 4760d4f..4bc8015 100644
      """A photo caption that carries the runtime footer (``caption_with_footer``)."""
      runtime_footer: str
 diff --git a/gateway/slash_commands_status.py b/gateway/slash_commands_status.py
-index 9a72eda..c0b0d56 100644
+index 9a72eda1..c0b0d561 100644
 --- a/gateway/slash_commands_status.py
 +++ b/gateway/slash_commands_status.py
 @@ -758,7 +758,9 @@ class GatewayStatusCommandsMixin:
