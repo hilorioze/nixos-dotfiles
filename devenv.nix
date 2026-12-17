@@ -58,11 +58,12 @@
             dbus-fast
             firebase-messaging
             markdown-it-py
-            mitmproxy
             plyvel
             pytapo
             zeroconf
             # keep-sorted end
+
+            (toPythonModule pkgs.mitmproxy) # use the application's aioquic override from nixpkgs
 
             # imported by the scripts in `packages`
             # keep-sorted start
