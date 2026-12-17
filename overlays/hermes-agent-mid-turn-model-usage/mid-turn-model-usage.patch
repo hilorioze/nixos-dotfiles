@@ -1,19 +1,19 @@
 diff --git a/gateway/run_busy.py b/gateway/run_busy.py
-index 704a4dc..b5890ed 100644
+index fb2ff68..0826433 100644
 --- a/gateway/run_busy.py
 +++ b/gateway/run_busy.py
-@@ -1351,6 +1351,9 @@ class GatewayBusySessionMixin:
+@@ -1336,6 +1336,9 @@ class GatewayBusySessionMixin:
          enqueue, /model's custom reject text). 2. 3. See #5057, #6252, #10370.
          """
          kind, target = self._busy_slash_route(cmd_def)
-+        # Only the argument-free forms are read-only; keep switches and /usage reset idle-only.
-+        if cmd_def.name in ("model", "usage") and not event.get_command_args().strip():
++        # Open the usual pickers and usage report, but leave typed settings and /usage reset idle-only.
++        if cmd_def.name in ("model", "reasoning", "usage") and not event.get_command_args().strip():
 +            kind, target = "plain", self._gateway_idle_command_handlers()[cmd_def.name]
          if kind == "reject" and cmd_def.name == "model":
              from hermes_cli.codex_runtime_switch import runtime_flag_args
              if runtime_flag_args(event.get_command_args() or "") is not None:  # /model --runtime: its own reject text
 diff --git a/gateway/slash_commands_model.py b/gateway/slash_commands_model.py
-index 39d7100..f50df60 100644
+index 2edc6c8..f51e994 100644
 --- a/gateway/slash_commands_model.py
 +++ b/gateway/slash_commands_model.py
 @@ -371,6 +371,9 @@ class GatewayModelCommandsMixin:
