@@ -34,6 +34,7 @@ in
     ghidra-mcp-plugin = pkgs.callPackage ./ghidra-mcp-plugin {};
     half-life-asset-manager = pkgs.callPackage ./half-life-asset-manager {};
     hermes-cliproxyapi-quotas = pkgs.callPackage ./hermes-cliproxyapi-quotas {};
+    hermes-open-topic = pkgs.callPackage ./hermes-open-topic {};
     k1tty-tools = pkgs.callPackage ./k1tty-tools {};
     mcp-for-blender = python3PackagesWithMcp1.callPackage ./mcp-for-blender {}; # imports `mcp.server.fastmcp`, which mcp 2 removed
     mcp-server-airbnb = pkgs.callPackage ./mcp-server-airbnb {};

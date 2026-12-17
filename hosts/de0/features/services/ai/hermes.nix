@@ -167,6 +167,8 @@
                 headers.X-API-Key = "\${MCPPROXY_API_KEY}"; # hermes fills it in from its environment when it connects
               };
 
+              plugins.enabled = ["open-topic"]; # hermes finds plugins in `$HERMES_HOME/plugins` but loads only the ones listed here
+
               agent = {
                 disabled_toolsets = [
                   # keep-sorted start
@@ -261,6 +263,8 @@
             # hermes copies the provider directory with its permissions and can't rename a read-only copy; link the files into a writable directory
             ln --symbolic --force --no-dereference ${pkgs.hermes-cliproxyapi-quotas}/* $RUNTIME_DIRECTORY
             ln --symbolic --force --no-dereference $RUNTIME_DIRECTORY $HERMES_HOME/plugins/model-providers/cliproxyapi-quotas
+
+            ln --symbolic --force --no-dereference ${pkgs.hermes-open-topic} $HERMES_HOME/plugins/open-topic
 
             config_file=$HERMES_HOME/config.yaml
             settings_file=${pkgs.writeText "hermes-${name}-settings.json" (builtins.toJSON settings)}

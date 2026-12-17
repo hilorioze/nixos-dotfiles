@@ -1,0 +1,5 @@
+name: open-topic
+version: 1.0.0
+description: Opens a topic in the current chat as a separate session that starts from a brief
+provides_tools:
+  - open_topic
