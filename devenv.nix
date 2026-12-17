@@ -13,6 +13,13 @@
     # keep-sorted end
 
     (callPackage ./packages/deploy-rs-guard {})
+
+    (linkFarm "hermes-plugin-imports" {
+      "share/hermes-agent" = let
+        inherit (builtins.fromJSON (builtins.readFile ./flake.lock)) nodes root;
+      in
+        (pkgs.extend (import ./overlays/hermes-agent/source.nix pkgs.lib (builtins.fetchTree nodes.${nodes.${root}.inputs.hermes-agent}.locked))).hermes-agent-source;
+    })
   ];
 
   languages = {
@@ -57,6 +64,7 @@
             bleak
             dbus-fast
             firebase-messaging
+            httpx
             markdown-it-py
             plyvel
             pytapo
@@ -71,6 +79,7 @@
             claude-code-rate-limits
             claude-code-status
             cliproxyapi-accounts
+            cliproxyapi-format
             tailnet-wake
             # keep-sorted end
           ]);
@@ -167,12 +176,7 @@
       files = "(^|/)secrets\\.yaml$"; # the default `^secrets` matches only the repo root
     };
 
-    pyright = {
-      enable = true;
-
-      # hermes plugins import hermes' own modules, which exist only in its environment
-      excludes = ["^packages/hermes-"];
-    };
+    pyright.enable = true;
 
     shellcheck = {
       enable = true;

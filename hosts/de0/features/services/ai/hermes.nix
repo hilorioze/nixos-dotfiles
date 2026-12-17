@@ -73,6 +73,8 @@
   # every agentbox's agent is a hermes gateway here and runs its commands in its agentbox
   systemd.services = let
     package = pkgs.hermes-agent.override {
+      inherit (pkgs.hermes-cliproxyapi-quotas) extraPythonPackages;
+
       defaultDependencyGroups = [
         # keep-sorted start
         "mcp" # for each agentbox's mcp proxy

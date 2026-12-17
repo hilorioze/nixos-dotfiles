@@ -4,10 +4,9 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import httpx
+from cliproxyapi_format import describe_quota, label_model, split_provider, uncloak_model
 from providers import bundled_profile, register_provider
 from providers.base import ProviderProfile
-
-from .cliproxyapi_format import describe_quota, label_model, split_provider, uncloak_model
 
 # hermes loads provider plugins while it imports these, so the hooks import them when they run
 if TYPE_CHECKING:
@@ -17,7 +16,9 @@ QUOTAS_URL: str = os.environ["CLIPROXYAPI_QUOTAS_URL"]
 QUOTAS_TIMEOUT: float = 5  # hermes gives up on a usage hook after 10s
 FOOTER_TIMEOUT: float = 1  # hermes stops waiting for the footer's fields after 1s
 
-custom: ProviderProfile = bundled_profile("custom")
+custom: ProviderProfile | None = bundled_profile("custom")
+if custom is None:
+    raise RuntimeError("Hermes has no bundled custom provider")
 
 
 def read_quotas(*, api_key: str, timeout: float) -> dict[str, list[dict[str, Any]]]:

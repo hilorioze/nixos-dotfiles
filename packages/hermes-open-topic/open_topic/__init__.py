@@ -42,7 +42,10 @@ def open_topic(args: dict[str, Any], **kwargs: Any) -> str:
 
     runner: Any = gateway.run._gateway_runner_ref()  # the gateway replaces this reference when it starts; a name imported at load would keep the empty default
     source: SessionSource = runner.session_store.lookup_by_session_key(get_session_env("HERMES_SESSION_KEY")).origin
-    parent_id: str = branch_thread_parent(source)
+    parent_id: str | None = branch_thread_parent(source)
+    if parent_id is None:
+        return tool_error("No topic created: no parent chat for this session")
+
     adapter: Any = runner._delivery_adapter_for(source)
 
     thread_id: str | None = run_on_gateway(adapter.create_handoff_thread(parent_id, args["title"]), runner=runner)
