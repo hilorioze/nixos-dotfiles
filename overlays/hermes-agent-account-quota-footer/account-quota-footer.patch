@@ -261,7 +261,7 @@ index dc0e59b3..ea9aa9f4 100644
              "provider": getattr(agent, "provider", None) if agent else None,
              "context_length": (getattr(comp, "context_length", 0) or 0) if has_comp else 0,
 diff --git a/gateway/runtime_footer.py b/gateway/runtime_footer.py
-index 4760d4f7..4bc80153 100644
+index 4760d4f7..cf7e7abe 100644
 --- a/gateway/runtime_footer.py
 +++ b/gateway/runtime_footer.py
 @@ -18,6 +18,7 @@ photo renders; Telegram: 1024) and only when it fits; otherwise it is sent as be
@@ -331,7 +331,7 @@ index 4760d4f7..4bc80153 100644
 +        return "", ""
 +    try:
 +        described = run_bounded_sync(lambda: (format_model(model=model) if format_model else "",
-+                                              format_quota(model=model, account=served_account) if format_quota else ""),
++                                              format_quota(account=served_account) if format_quota else ""),
 +                                     1.0, label="footer-provider-fields")
 +        return described.value or ("", "")
 +    except Exception:

@@ -60,7 +60,7 @@ class CLIProxyAPIProfile(type(custom)):
 
         return label_model(provider=provider, display_name=display_name)
 
-    def format_account_quota(self, *, model: str, account: str) -> str:
+    def format_account_quota(self, account: str) -> str:
         from hermes_cli.runtime_provider import resolve_runtime_provider
 
         runtime: dict[str, Any] = resolve_runtime_provider(requested=self.name)
@@ -68,7 +68,7 @@ class CLIProxyAPIProfile(type(custom)):
 
         served: list[dict[str, Any]] = [login for accounts in quotas.values() for login in accounts if login["auth_index"] == account]
 
-        return describe_quota(model=model, accounts=served)
+        return describe_quota(accounts=served)
 
     def fetch_account_usage(self, *, base_url: str | None = None, api_key: str | None = None) -> AccountUsageSnapshot:
         from agent.account_usage import AccountUsageSnapshot

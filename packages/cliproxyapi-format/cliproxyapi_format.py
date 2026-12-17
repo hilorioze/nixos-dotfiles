@@ -1,15 +1,8 @@
 import os
-import re
 import time
 from typing import Any
 
 CLOAK_PREFIX: str = "claude-fable-5-dd-"  # cliproxyapi's disguise for foreign ids: claude lists only claude-like ones
-
-
-def match_pools(*, model: str, pools: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    matching: list[dict[str, Any]] = [pool for pool in pools if pool["name"] and any(word in model for word in re.findall(r"[a-z]{3,}", pool["name"].lower()))]
-
-    return matching or pools
 
 
 def measure_part(part: str, *, parts: set[str]) -> int:
@@ -78,10 +71,10 @@ def format_account(*, account: dict[str, Any], pool: dict[str, Any], labels: set
     return " ".join(filter(None, [label, quota]))
 
 
-def describe_quota(*, accounts: list[dict[str, Any]], model: str = "", labels: set[str] | None = None, width: int | None = None) -> str:
+def describe_quota(*, accounts: list[dict[str, Any]], labels: set[str] | None = None, width: int | None = None) -> str:
     now: float = time.time()
 
-    quotas: list[str] = [format_account(account=account, pool=pool, labels=labels, width=width, now=now) for account in accounts for pool in match_pools(model=model, pools=account["pools"])]
+    quotas: list[str] = [format_account(account=account, pool=pool, labels=labels, width=width, now=now) for account in accounts for pool in account["pools"]]
 
     return "\n".join(quotas)
 

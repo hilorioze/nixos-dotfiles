@@ -46,7 +46,7 @@ def wrap(items: list[str], separator: str, width: int) -> list[str]:
 
 
 # claude cuts off what doesn't fit a line, so each line ends with what matters least
-def compose_status_line(*, session: dict[str, Any], home: str, model: str, accounts: list[dict[str, Any]], labels: set[str], columns: int) -> str:
+def compose_status_line(*, session: dict[str, Any], home: str, accounts: list[dict[str, Any]], labels: set[str], columns: int) -> str:
     items: list[str] = []
 
     directory: str | None = get(session, "workspace", "current_dir") or get(session, "cwd")
@@ -81,11 +81,11 @@ def compose_status_line(*, session: dict[str, Any], home: str, model: str, accou
     quota: str = ""
 
     for budget in budgets:
-        quota = describe_quota(model=model, accounts=accounts, labels=labels, width=budget)
+        quota = describe_quota(accounts=accounts, labels=labels, width=budget)
 
         # several accounts take a line each
         if "\n" in quota:
-            quotas: list[str] = describe_quota(model=model, accounts=accounts, labels=labels, width=width).splitlines()
+            quotas: list[str] = describe_quota(accounts=accounts, labels=labels, width=width).splitlines()
 
             return "\n".join(wrap(items + tail, separator, width) + [colorize(35, line) for line in quotas])
 

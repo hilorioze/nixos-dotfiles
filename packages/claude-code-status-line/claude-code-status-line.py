@@ -45,7 +45,6 @@ def main() -> None:
         compose_status_line(
             session=session,
             home=os.path.expanduser("~"),
-            model=session["model"]["id"],
             accounts=accounts,
             labels={account["label"] for account in accounts},
             columns=int(os.environ["COLUMNS"]),  # claude passes its terminal's width

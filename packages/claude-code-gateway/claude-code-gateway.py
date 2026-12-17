@@ -319,10 +319,10 @@ def build_login_settings(*, catalog: list[dict[str, Any]], quotas: dict[str, lis
 
     descriptions: list[str] = []
     for model in catalog:
-        provider, name = split_model(model["id"])
+        provider: str = split_model(model["id"])[0]
 
         # the picker's width is unknown, so labels shrink to what tells the accounts apart
-        descriptions.append(describe_quota(model=name, accounts=quotas.get(provider, []), labels=account_labels, width=0))
+        descriptions.append(describe_quota(accounts=quotas.get(provider, []), labels=account_labels, width=0))
 
     return {
         "env": {
@@ -760,7 +760,7 @@ async def serve_status_line(request: web.Request) -> web.Response:
     # picker options append a context window suffix to the model id
     model_id: str = normalize_model(session["model"]["id"])
 
-    provider, model = split_model(model_id)
+    provider: str = split_model(model_id)[0]
 
     session_id: str = session["session_id"]
 
@@ -776,7 +776,6 @@ async def serve_status_line(request: web.Request) -> web.Response:
     line: str = compose_status_line(
         session=session,
         home=read_home(session["transcript_path"]),
-        model=model,
         accounts=shown,
         labels=collect_labels(quotas),
         columns=int(request.query["width"]),
