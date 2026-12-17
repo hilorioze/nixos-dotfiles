@@ -189,8 +189,8 @@ in {
 
       stopIfChanged = false; # restart it in place; by default a switch stops it, and the stop empties the runtime folder under the running substitutes
 
-      after = ["network-online.target"];
-      wants = ["network-online.target"];
+      after = ["tailscale-online.target"]; # `tailscaled` answers `status` before it has a tailnet address for `whois`
+      wants = ["tailscale-online.target"];
 
       path = [
         # keep-sorted start
