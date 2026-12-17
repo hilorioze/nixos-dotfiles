@@ -126,6 +126,7 @@
                   default = "codex/gpt-6.3-astra"; # at its default medium effort it beats sol at max on artificial analysis' index for less
 
                   supports_vision = true; # hermes looks vision up in models.dev, which doesn't know the prefixed ids, and would describe a picture with a separate call instead of attaching it
+                  supports_audio = true; # the same lookup for sound, which would reach the model only as a file path; video soundtracks included
                 };
 
               # codex serves its image models only on `/v1/images/generations` and `/v1/images/edits`, which the openai provider calls
