@@ -1,10 +1,10 @@
 diff --git a/sdk/cliproxy/auth/conductor_models.go b/sdk/cliproxy/auth/conductor_models.go
-index 3ac8b28..151c805 100644
+index 69c94e2..dd62500 100644
 --- a/sdk/cliproxy/auth/conductor_models.go
 +++ b/sdk/cliproxy/auth/conductor_models.go
-@@ -332,6 +332,10 @@ func (m *Manager) executionModelCandidatesWithAlias(auth *Auth, routeModel strin
- 	routing := m.loadAPIKeyModelRouting()
- 	requestedModel := rewriteModelForAuth(routeModel, auth)
+@@ -537,6 +537,10 @@ func (m *Manager) executionModelCandidatesWithAlias(auth *Auth, routeModel strin
+ 	}
+ 	requestedModel := RewriteModelForAuth(routeModel, auth)
  	aliasResult := m.resolveExecutionAliasResultForRequestedWithRouting(routing, auth, requestedModel)
 +	if requestedModel != routeModel {
 +		aliasResult.ForceMapping = true

@@ -1,8 +1,8 @@
 diff --git a/internal/translator/claude/openai/chat-completions/claude_openai_request.go b/internal/translator/claude/openai/chat-completions/claude_openai_request.go
-index 997485bf..06c5777f 100644
+index 2ba2e15..b16bdd0 100644
 --- a/internal/translator/claude/openai/chat-completions/claude_openai_request.go
 +++ b/internal/translator/claude/openai/chat-completions/claude_openai_request.go
-@@ -389,6 +389,11 @@ func convertOpenAIRequestToClaude(modelName string, inputRawJSON []byte, stream,
+@@ -425,6 +425,11 @@ func convertOpenAIRequestToClaude(ctx context.Context, modelName string, inputRa
  	var anthropicTools [][]byte
  	if tools := root.Get("tools"); tools.Exists() && tools.IsArray() && len(tools.Array()) > 0 {
  		tools.ForEach(func(_, tool ojson.Result) bool {
@@ -14,9 +14,9 @@ index 997485bf..06c5777f 100644
  			if tool.Get("type").String() == "function" {
  				function := tool.Get("function")
  				fnName := function.Get("name").String()
-@@ -648,3 +653,14 @@ func firstExisting(values ...ojson.Result) ojson.Result {
+@@ -674,3 +679,14 @@ func defaultClaudeChatMaxTokensForModel(modelName string) int {
  	}
- 	return ojson.Result{}
+ 	return info.MaxCompletionTokens
  }
 +
 +func convertOpenAIWebSearchToolToClaude(tool ojson.Result) []byte {
