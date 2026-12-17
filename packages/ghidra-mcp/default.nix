@@ -4,6 +4,7 @@
   fetchurl,
   lib,
   mcp,
+  mcp-types,
   nix-update-script,
   pydantic,
   # keep-sorted end
@@ -24,6 +25,7 @@ buildPythonPackage (finalAttrs: {
   dependencies = [
     # keep-sorted start
     mcp
+    mcp-types
     pydantic
     # keep-sorted end
   ];
