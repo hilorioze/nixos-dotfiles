@@ -44,7 +44,7 @@ index d1d09b43..0b6c0b86 100644
          for kind, noun, verb, tool, paths in (
              ("an audio file attachment", "audio", "transcribe or process", "a transcription or media tool", audio_file_paths),
              ("a video attachment", "video", "inspect or process", "a video analysis or media tool", video_paths),
-+            ("an image attachment", "image", "look at", "vision_analyze", image_paths or []),
++            ("an image attachment", "image", "look at", "the image tool", image_paths or []),
          ):
              for _path in paths:
                  _display, _agent_path = cls._inbound_attachment_display_name(_path, names.get(_path, ""))

@@ -126,10 +126,9 @@
                   provider = "custom";
 
                   default = "codex/gpt-6.3-astra"; # at its default medium effort it beats sol at max on artificial analysis' index for less
-
-                  supports_vision = true; # hermes looks vision up in models.dev, which doesn't know the prefixed ids, and would describe a picture with a separate call instead of attaching it
-                  supports_audio = true; # the same lookup for sound, which would reach the model only as a file path; video soundtracks included
                 };
+
+              providers.custom = cliproxyapi; # a `providers` entry without an endpoint hides the live catalog from `/model`
 
               # codex serves its image models only on `/v1/images/generations` and `/v1/images/edits`, which the openai provider calls
               image_gen = {
@@ -196,7 +195,7 @@
 
                     yt-dlp and gallery-dl already go out through a home proxy, since YouTube asks de0's address to sign in, and already use the shared logins of the cookie browser at home, which reach `~/.local/share/cookies.txt` every five minutes. When a site still wants an account, ask the people you work for to log in to it there; for a login only your own browser has, pass `--cookies-from-browser chromium+basictext:~/.local/share/chromium/Default` to yt-dlp.
 
-                    Pictures sent in the chat are already in front of you: answer from what you see without calling `vision_analyze`. Call it only for images you can't see yet, such as files, links or older pictures shown as `[screenshot]`, or with a `region` to zoom in.
+                    An image already visible in the conversation needs no tool call. For a path, link or `[screenshot]` placeholder, `read_image` loads the image directly into your context. On models without native image input, `vision_analyze` sends the image and your question to a vision model and returns text. Both accept a `region` for a closer look.
 
                     Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
 
@@ -269,7 +268,21 @@
             ln --symbolic --force --no-dereference ${pkgs.hermes-open-topic} $HERMES_HOME/plugins/open-topic
 
             config_file=$HERMES_HOME/config.yaml
-            settings_file=${pkgs.writeText "hermes-${name}-settings.json" (builtins.toJSON settings)}
+            settings_file=${pkgs.runCommand "hermes-${name}-settings.json" {nativeBuildInputs = [pkgs.jq];} ''
+              # hermes applies `model.supports_vision` to every model, including ones selected with `/model`
+              jq --slurpfile registry ${config.services.cliproxyapi.package.src}/internal/registry/models/models.json '
+                .providers.custom.models = ($registry[0] | [
+                  .claude[],
+                  (to_entries[] | select(.key | startswith("codex-")) | .value[] | .id = ("codex/" + .id))
+                ] | map(select(.supportedInputModalities != null) | {
+                  key: .id,
+                  value: {
+                    supports_vision: (.supportedInputModalities | contains(["image"])),
+                    supports_audio: (.supportedInputModalities | contains(["audio"]))
+                  }
+                }) | from_entries)
+              ' ${pkgs.writeText "hermes-${name}.json" (builtins.toJSON settings)} >$out
+            ''}
 
             if [[ -s $config_file ]]; then
               ${lib.getExe pkgs.yq-go} eval-all --inplace '((select(fileIndex == 0) | pick(["onboarding"])) * select(fileIndex == 1)) | (.. | select(tag == "!!map" or tag == "!!seq")) style=""' $config_file $settings_file
