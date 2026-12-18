@@ -1,30 +1,27 @@
-lib: src:
-lib.composeManyExtensions [
-  (final: _prev: {
-    hermes-agent-source = final.applyPatches {
-      name = "hermes-agent-source";
+src: final: _prev: {
+  hermes-agent-source = final.applyPatches {
+    name = "hermes-agent-source";
 
-      inherit src;
+    inherit src;
 
-      patches = final.hermesAgentPatches;
-    };
-  })
-
-  # keep-sorted start
-  (import ../hermes-agent-account-quota-footer)
-  (import ../hermes-agent-cron-agent-reasoning-effort)
-  (import ../hermes-agent-cron-monitor-url-in-terminal)
-  (import ../hermes-agent-cron-scripts-in-terminal)
-  (import ../hermes-agent-image-cache-model-path)
-  (import ../hermes-agent-mid-turn-model-usage)
-  (import ../hermes-agent-model-picker-order)
-  (import ../hermes-agent-model-switch-configured-key)
-  (import ../hermes-agent-openai-native-web-search-chat)
-  (import ../hermes-agent-read-media)
-  (import ../hermes-agent-remote-media-unknown-extensions)
-  (import ../hermes-agent-skip-home-channel-restart-notices)
-  (import ../hermes-agent-steer-attachments-by-path)
-  (import ../hermes-agent-telegram-documents-by-path)
-  (import ../hermes-agent-telegram-inline-answers)
-  # keep-sorted end
-]
+    patches = [
+      # keep-sorted start
+      ./account-quota-footer.patch
+      ./cron-agent-reasoning-effort.patch
+      ./cron-monitor-url-in-terminal.patch
+      ./cron-scripts-in-terminal.patch
+      ./image-cache-model-path.patch # the cache file part of https://github.com/NousResearch/hermes-agent/pull/128229; drop once it lands
+      ./mid-turn-model-usage.patch
+      ./model-picker-order.patch
+      ./model-switch-configured-key.patch
+      ./openai-native-web-search-chat.patch
+      ./read-media.patch
+      ./remote-media-unknown-extensions.patch
+      ./skip-home-channel-restart-notices.patch
+      ./steer-attachments-by-path.patch
+      ./telegram-documents-by-path.patch
+      ./telegram-inline-answers.patch
+      # keep-sorted end
+    ];
+  };
+}

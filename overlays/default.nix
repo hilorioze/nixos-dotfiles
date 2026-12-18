@@ -40,7 +40,7 @@
   (import ./gpu-screen-recorder-ui-unused-gpu-fix)
   (import ./headscale-wake-on-lan-grants)
   (import ./hermes-agent inputs.hermes-agent)
-  (import ./hermes-agent/source.nix inputs.nixpkgs.lib inputs.hermes-agent)
+  (import ./hermes-agent/source.nix inputs.hermes-agent)
   (import ./konsole-wayland-tab-dnd-fix)
   (import ./kwin-drop-drm-master)
   (import ./kwin-placement-restore-work-area)

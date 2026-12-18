@@ -18,7 +18,7 @@
       "share/hermes-agent" = let
         inherit (builtins.fromJSON (builtins.readFile ./flake.lock)) nodes root;
       in
-        (pkgs.extend (import ./overlays/hermes-agent/source.nix pkgs.lib (builtins.fetchTree nodes.${nodes.${root}.inputs.hermes-agent}.locked))).hermes-agent-source;
+        (pkgs.extend (import ./overlays/hermes-agent/source.nix (builtins.fetchTree nodes.${nodes.${root}.inputs.hermes-agent}.locked))).hermes-agent-source;
     })
   ];
 
