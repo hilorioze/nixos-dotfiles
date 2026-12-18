@@ -244,6 +244,8 @@
               display = {
                 busy_input_mode = "steer"; # a message sent during a turn reaches the agent after its next tool call instead of interrupting the turn; its pictures and files arrive as paths
 
+                memory_notifications = "verbose";
+
                 # show the model, what is left on the account that served the reply, how full the context is and the session, in the order of claude code's status line
                 runtime_footer = {
                   enabled = true;
