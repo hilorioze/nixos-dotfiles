@@ -309,7 +309,14 @@
 
           wantedBy = ["machines.target"];
 
-          unitConfig.ConditionPathIsSymbolicLink = "/nix/var/nix/profiles/per-container/agentbox-${name}/system"; # until then its bootstrap installs the system and starts it
+          unitConfig = let
+            systemProfile = "/nix/var/nix/profiles/per-container/agentbox-${name}/system";
+          in {
+            ConditionPathIsSymbolicLink = systemProfile; # until then its bootstrap installs the system and starts it
+            AssertPathExists = "${systemProfile}/etc/os-release"; # check the installed generation in the shared store
+          };
+
+          environment.SYSTEMD_NSPAWN_CHECK_OS_RELEASE = "0"; # nspawn checks the guest's `/etc/os-release` before mounting the store its symlink points into
 
           serviceConfig = {
             Slice = "machine-agentbox.slice";
