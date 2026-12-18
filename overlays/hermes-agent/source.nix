@@ -25,5 +25,6 @@ lib.composeManyExtensions [
   (import ../hermes-agent-skip-home-channel-restart-notices)
   (import ../hermes-agent-steer-attachments-by-path)
   (import ../hermes-agent-telegram-documents-by-path)
+  (import ../hermes-agent-telegram-inline-answers)
   # keep-sorted end
 ]
