@@ -170,6 +170,11 @@
 
               plugins.enabled = ["open-topic"]; # hermes finds plugins in `$HERMES_HOME/plugins` but loads only the ones listed here
 
+              memory = {
+                memory_char_limit = 8192;
+                user_char_limit = 8192;
+              };
+
               agent = {
                 disabled_toolsets = [
                   # keep-sorted start
