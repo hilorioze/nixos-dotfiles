@@ -11,6 +11,7 @@ src: final: _prev: {
       ./cron-monitor-url-in-terminal.patch
       ./cron-scripts-in-terminal.patch
       ./image-cache-model-path.patch # the cache file part of https://github.com/NousResearch/hermes-agent/pull/128229; drop once it lands
+      ./memory-diff.patch
       ./mid-turn-model-usage.patch
       ./model-picker-order.patch
       ./model-switch-configured-key.patch

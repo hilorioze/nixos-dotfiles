@@ -1,0 +1,117 @@
+diff --git a/hermes_cli/commands.py b/hermes_cli/commands.py
+index 6f2b705..5442ada 100644
+--- a/hermes_cli/commands.py
++++ b/hermes_cli/commands.py
+@@ -256,8 +256,8 @@ COMMAND_REGISTRY: list[CommandDef] = [
+                desktop_subcommands=("pending", "approve", "reject", "diff",
+                                     "approval")),
+     CommandDef("memory", "Review pending memory writes / toggle the approval gate",
+-               "Tools & Skills", args_hint="[pending|approve|reject|approval] [id|on|off]",
+-               subcommands=("pending", "approve", "reject", "approval")),
++               "Tools & Skills", args_hint="[pending|diff|approve|reject|approval] [id|on|off]",
++               subcommands=("pending", "diff", "approve", "reject", "approval")),
+     CommandDef("bundles", "List skill bundles (aliases /<name> for multiple skills)",
+                "Tools & Skills", execute="bundles"),
+     CommandDef("pet", "Toggle or adopt a petdex mascot (/pet, /pet list, /pet <slug>)",
+diff --git a/hermes_cli/write_approval_commands.py b/hermes_cli/write_approval_commands.py
+index 0d06933..e327b7a 100644
+--- a/hermes_cli/write_approval_commands.py
++++ b/hermes_cli/write_approval_commands.py
+@@ -27,8 +27,7 @@ def _fmt_pending_list(subsystem: str) -> str:
+             lines.extend(f"      {line}" for line in _matched_entries(r["payload"]))
+     lines.append("")
+     lines.append(f"Apply: /{subsystem} approve <id>   Reject: /{subsystem} reject <id>")
+-    if subsystem == wa.SKILLS:
+-        lines.append("Review full diff: /skills diff <id>")
++    lines.append(f"Review full diff: /{subsystem} diff <id>")
+     return "\n".join(lines)
+
+
+@@ -50,6 +49,8 @@ def handle_pending_subcommand(
+         return _approve(subsystem, rest, memory_store)
+     if sub in {"reject", "deny", "drop"}:
+         return _reject(subsystem, rest)
++    if sub == "diff" and subsystem == wa.MEMORY:
++        return _memory_diff(rest, memory_store)
+     if sub == "diff" and subsystem == wa.SKILLS:
+         return _diff(rest)
+     if sub in {"approval", "mode"}:  # 'mode' kept as a back-compat alias
+@@ -154,6 +155,43 @@ def _reject(subsystem: str, rest: list[str]) -> str:
+     return f"No pending {subsystem} write with id '{target}'."
+
+
++def _memory_diff(rest: list[str], store) -> str:
++    from contextvars import copy_context
++    from copy import copy
++    from difflib import SequenceMatcher
++    from tools.memory_tool import destructive_ops
++
++    if len(rest) != 1:
++        return "Usage: /memory diff <id>"
++    rec = next((r for r in wa.list_pending(wa.MEMORY) if r["id"] == rest[0]), None)
++    if not rec:
++        return f"No pending memory write with id '{rest[0]}'."
++    if store is None:
++        return "Memory store unavailable."
++    payload = rec["payload"]
++    if any(not op.get("matched_entry") for op in destructive_ops(payload)):
++        return "Unpinned legacy target — reject and recreate before approving."
++    target = payload["target"]
++    ops = payload["operations"] if payload["action"] == "batch" else [payload]
++    # A rejected dry run counts against the live CLI agent's consolidation retry budget.
++    preview = copy(store)
++    preview.reset_consolidation_failures()
++    result = copy_context().run(preview.resolve_batch_entries, target, ops)
++    if not result["success"]:
++        return result["error"]
++    before, after = result["before"], result["after"]
++    lines = []
++    for tag, i, j, k, end in SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
++        if tag == "equal":
++            continue
++        lines.extend(f"- {line}" for entry in before[i:j] for line in entry.split("\n"))
++        lines.extend(f"+ {line}" for entry in after[k:end] for line in entry.split("\n"))
++    if not lines:
++        return "No changes."
++    diff = "\n".join(lines)
++    return f"Pending {target.upper()}.md write {rec['id']}\n```diff\n{diff}\n```"
++
++
+ def _diff(rest: list[str]) -> str:
+     if not rest:
+         return "Usage: /skills diff <id>"
+diff --git a/locales/en.yaml b/locales/en.yaml
+index 5ed7505..3947621 100644
+--- a/locales/en.yaml
++++ b/locales/en.yaml
+@@ -978,7 +978,7 @@ gateway:
+     invoke_hint: "Invoke a bundle with `/<slug>` to load all its skills."
+
+   memory:
+-    unknown_subcommand: "Unknown /memory subcommand. Use: pending, approve <id>, reject <id>, approval <on|off>."
++    unknown_subcommand: "Unknown /memory subcommand. Use: pending, diff <id>, approve <id>, reject <id>, approval <on|off>."
+
+   approvals:
+     admin_only: "Only gateway admins can change the persistent approval mode."
+@@ -3127,7 +3127,7 @@ cli:
+     kanban:
+       failed: "(._.) kanban error: {error}"
+     memory:
+-      unknown_subcommand: "Unknown /memory subcommand. Use: pending, approve <id>, reject <id>, approval <on|off>."
++      unknown_subcommand: "Unknown /memory subcommand. Use: pending, diff <id>, approve <id>, reject <id>, approval <on|off>."
+     learn:
+       from_description: "⚡ Learning a skill from what you described..."
+       from_conversation: "⚡ Learning a skill from this conversation..."
+diff --git a/tools/memory_tool_store.py b/tools/memory_tool_store.py
+index 026759a..a690406 100644
+--- a/tools/memory_tool_store.py
++++ b/tools/memory_tool_store.py
+@@ -636,7 +636,7 @@ class MemoryStore:
+                     f"removes or shortening patches of other stale entries to the same batch, then retry."),
+                     "over_budget")
+             if not commit:
+-                return {"success": True, "matched_entries": matched}
++                return {"success": True, "matched_entries": matched, "before": entries, "after": working}
+             # op index -> full entry text its replace/remove selected (#117952), 1-based to
+             # match the "Operation N" error numbering the model sees for failed ops.
+             replaced, removed, patched = {}, {}, {}
