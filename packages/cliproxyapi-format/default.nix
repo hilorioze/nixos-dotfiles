@@ -14,7 +14,7 @@ buildPythonPackage {
   format = "other";
 
   installPhase = ''
-    install -D --mode=644 cliproxyapi_format.py $out/${python.sitePackages}/cliproxyapi_format.py
+    install -D --mode=644 --target-directory=$out/${python.sitePackages} cliproxyapi_catalog.py cliproxyapi_format.py
   '';
 
   passthru.skipUpdate = true; # the module lives in this repository

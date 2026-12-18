@@ -1,0 +1,18 @@
+diff --git a/hermes_cli/model_switch_providers.py b/hermes_cli/model_switch_providers.py
+index 24de2cd..19886bd 100644
+--- a/hermes_cli/model_switch_providers.py
++++ b/hermes_cli/model_switch_providers.py
+@@ -791,6 +791,13 @@ class _PickerBuild:
+         self, slug: str, name: str, api_url: str, models: list, is_current: bool, native_catalog_empty: bool,
+         *, source: str = "user-config", shown: list | None = None) -> None:
+         """Append a user-defined endpoint row (sections 3, 3b, 4)."""
++        # Apply the provider's order to live and cached catalogs before paging or capping the row.
++        from providers import get_provider_profile
++        order_models = getattr(get_provider_profile(slug), "order_picker_models", None)
++        if order_models and models:
++            models = order_models(models)
++            if shown is not None:
++                shown = models[:len(shown)]
+         self.results.append({
+             "slug": slug, "name": name, "is_current": is_current, "is_user_defined": True,
+             "models": models if shown is None else shown, "total_models": len(models), "source": source,

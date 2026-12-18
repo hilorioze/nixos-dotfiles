@@ -1,6 +1,5 @@
 import asyncio
 import base64
-import datetime
 import hashlib
 import hmac
 import html
@@ -26,6 +25,7 @@ from cliproxyapi_accounts import (
     call_management,
     read_key,
 )
+from cliproxyapi_catalog import read_claude_lineup
 from cliproxyapi_format import describe_quota, label_model, split_provider, uncloak_model
 from multidict import CIMultiDict, CIMultiDictProxy
 
@@ -45,8 +45,6 @@ SESSIONS_PATH: Path = Path(os.environ["STATE_DIRECTORY"]) / "sessions.json"
 LOGINS_PATH: Path = Path(os.environ["STATE_DIRECTORY"]) / "logins.json"
 
 USERS: dict[str, str] = json.loads(read_key("users.json"))  # the cliproxyapi key each authentik user's logins spend
-
-CLAUDE_CATALOG_URL: str = "https://downloads.claude.ai/model-catalog/v1/catalog.json"  # what claude orders its own picker by
 
 REMOTE_CONTROL_ACCOUNT: str = "hilorioze@gmail.com"  # the chats of every claude login go to this account
 
@@ -121,7 +119,6 @@ USER_CODE_ALPHABET: str = "BCDFGHJKLMNPQRSTVWXZ"  # rfc 8628's: no vowels, so no
 USER_CODE_FORM: str = '<form action="/device"><input name="user_code" placeholder="XXXX-XXXX" autofocus> <button>Sign in</button></form>'
 
 PICKER_QUOTA_TIMEOUT: float = 2  # the picker comes with the managed settings, which claude fetches at startup
-PICKER_CATALOG_TIMEOUT: float = 2
 STATUS_LINE_QUOTA_TIMEOUT: float = 1
 
 # claude runs it with `sh` on linux and macos; on windows with git bash, without it with powershell
@@ -131,8 +128,6 @@ STATUS_LINE_COMMAND: str = "\n".join([
     "#> > $null",
     f"curl.exe --silent --fail --max-time 2 --data-binary '@-' \"{GATEWAY_URL}/status-line?width=$env:COLUMNS\"",  # windows powershell aliases `curl` to `Invoke-WebRequest`
 ])
-
-claude_lineup: dict[str, Any] = {}
 
 
 def read_sessions() -> dict[str, dict[str, Any]]:
@@ -242,29 +237,6 @@ async def read_session_catalog(key: str) -> tuple[list[dict[str, Any]], dict[str
     usable: list[dict[str, Any]] = [model for model in models if "text" in model["definition"].get("supportedOutputModalities", [])]
 
     return order_models(catalog=usable, lineup=lineup, quotas=quotas), quotas
-
-
-async def read_claude_lineup() -> list[str] | None:
-    if claude_lineup and time.time() < claude_lineup["expires_at"]:
-        return claude_lineup["models"]
-
-    try:
-        async with (
-            aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=PICKER_CATALOG_TIMEOUT), raise_for_status=True) as client,
-            client.get(CLAUDE_CATALOG_URL) as answer,
-        ):
-            catalog: dict[str, Any] = await answer.json(content_type=None)
-
-        selector: dict[str, Any] = catalog["surfaces"]["cc"]["model_selector_config"][0]
-
-        models: list[str] = [model["id"] for model in selector["models"]]
-        expires_at: float = datetime.datetime.fromisoformat(catalog["expires_at"]).timestamp()
-    except aiohttp.ClientError, TimeoutError, LookupError, ValueError:
-        return None  # downloaded from claude's servers; the picker keeps cliproxyapi's order without it
-
-    claude_lineup.update(models=models, expires_at=expires_at)
-
-    return models
 
 
 def order_models(*, catalog: list[dict[str, Any]], lineup: list[str] | None, quotas: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
