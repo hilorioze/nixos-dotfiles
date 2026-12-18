@@ -25,6 +25,7 @@
       python3
       ripgrep
       sqlite
+      xxd
       # keep-sorted end
     ];
   };

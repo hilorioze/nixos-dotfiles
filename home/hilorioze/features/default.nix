@@ -18,6 +18,7 @@
     ./shell/ripgrep.nix
     ./shell/sqlite.nix
     ./shell/unzip.nix
+    ./shell/xxd.nix
     ./shell/yq.nix
     ./shell/zsh
     # keep-sorted end
