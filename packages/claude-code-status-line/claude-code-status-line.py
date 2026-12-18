@@ -6,11 +6,7 @@ from typing import Any
 
 from claude_code_rate_limits import save_rate_limits
 from claude_code_status import compose_status_line, get
-
-
-def read_login() -> str:
-    with open(os.path.expanduser("~/.claude.json")) as file:
-        return json.load(file)["oauthAccount"]["emailAddress"]
+from cliproxyapi_format import format_claude_plan
 
 
 # the limits claude reports itself, as an account of the gateway's quotas
@@ -29,7 +25,10 @@ def read_own_accounts(session: dict[str, Any]) -> list[dict[str, Any]]:
     if not windows:
         return []
 
-    return [{"label": read_login(), "variant": None, "pools": [{"name": None, "windows": windows}], "stale": False}]
+    with open(os.path.expanduser("~/.claude.json")) as file:
+        account: dict[str, Any] = json.load(file)["oauthAccount"]
+
+    return [{"label": account["emailAddress"], "variant": format_claude_plan(account.get("organizationType")), "pools": [{"name": None, "windows": windows}], "stale": False}]
 
 
 def main() -> None:

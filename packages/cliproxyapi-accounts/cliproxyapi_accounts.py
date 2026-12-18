@@ -34,12 +34,12 @@ def print_account_error(account: dict[str, Any], *, error: Exception) -> None:
     print(f"{account['provider']} {account['label']}: {type(error).__name__}: {error}", file=sys.stderr)
 
 
-async def call_management(*, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
+async def call_management(*, method: str, path: str, version: int = 0, payload: dict[str, Any] | None = None) -> Any:
     headers: dict[str, str] = {"Authorization": f"Bearer {read_key('management-key')}"}
 
     async with (
         aiohttp.ClientSession(timeout=CLIPROXYAPI_TIMEOUT, raise_for_status=True) as client,
-        client.request(method, f"{CLIPROXYAPI_URL}/v0/management{path}", json=payload, headers=headers) as answer,
+        client.request(method, f"{CLIPROXYAPI_URL}/v{version}/management{path}", json=payload, headers=headers) as answer,
     ):
         return await answer.json()
 

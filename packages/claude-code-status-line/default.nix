@@ -2,6 +2,7 @@
   # keep-sorted start
   claude-code-rate-limits,
   claude-code-status,
+  cliproxyapi-format,
   writers,
   # keep-sorted end
 }:
@@ -10,6 +11,7 @@
     # keep-sorted start
     claude-code-rate-limits
     claude-code-status
+    cliproxyapi-format
     # keep-sorted end
   ];
 

@@ -15,7 +15,7 @@ from cliproxyapi_accounts import (
     print_account_error,
     read_key,
 )
-from cliproxyapi_format import measure_part
+from cliproxyapi_format import format_claude_plan, measure_part
 
 HOST: str = os.environ["CLIPROXYAPI_QUOTAS_HOST"]
 PORT: int = int(os.environ["CLIPROXYAPI_QUOTAS_PORT"])
@@ -123,7 +123,7 @@ async def refresh_quota(account: dict[str, Any], *, started_at: float) -> None:
 
 
 async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
-    files: list[dict[str, Any]] = (await call_management(method="GET", path="/auth-files"))["files"]
+    files: list[dict[str, Any]] = (await call_management(method="GET", version=8, path="/credentials"))["files"]  # only v8 includes claude plans
     accounts: list[dict[str, Any]] = [account for account in files if not account["disabled"]]
 
     now: float = time.time()
@@ -159,18 +159,28 @@ async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
     return quotas
 
 
-# tells apart the logins of one email: by plan, on a shared plan also by workspace
-def name_variant(account: dict[str, Any], *, accounts: list[dict[str, Any]]) -> str | None:
-    namesakes: list[dict[str, Any]] = [other for other in accounts if other["provider"] == account["provider"] and other["label"] == account["label"]]
-    if len(namesakes) == 1:
-        return None
+def name_variant(account: dict[str, Any], *, accounts: list[dict[str, Any]]) -> str:
+    if account["provider"] == "claude":
+        return format_claude_plan(account.get("organization_type") or account.get("rate_limit_tier"))
 
-    plan: str = account["id_token"]["plan_type"]
-    if sum(other["id_token"]["plan_type"] == plan for other in namesakes) == 1:
+    token: dict[str, str] = account.get("id_token", {})
+    plan: str = token.get("plan_type", "unknown")
+    workspace: str | None = token.get("chatgpt_account_id")
+    if not workspace:
         return plan
 
-    workspace: str = account["id_token"]["chatgpt_account_id"]
-    workspaces: set[str] = {other["id_token"]["chatgpt_account_id"] for other in namesakes}
+    # one email can have the same plan in several workspaces
+    workspaces: set[str] = set()
+    for other in accounts:
+        if other["provider"] != account["provider"] or other["label"] != account["label"]:
+            continue
+
+        claims: dict[str, str] = other.get("id_token", {})
+        if claims.get("plan_type") == token.get("plan_type") and "chatgpt_account_id" in claims:
+            workspaces.add(claims["chatgpt_account_id"])
+
+    if len(workspaces) == 1:
+        return plan
 
     return f"{plan} {workspace[: measure_part(workspace, parts=workspaces)]}"
 

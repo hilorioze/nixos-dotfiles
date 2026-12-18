@@ -5,6 +5,10 @@ from typing import Any
 CLOAK_PREFIX: str = "claude-fable-5-dd-"  # cliproxyapi's disguise for foreign ids: claude lists only claude-like ones
 
 
+def format_claude_plan(plan: str | None) -> str:
+    return (plan or "unknown").removeprefix("default_").removeprefix("claude_")
+
+
 def measure_part(part: str, *, parts: set[str]) -> int:
     shared: int = max((len(os.path.commonprefix([part, other])) for other in parts - {part}), default=0)
 
