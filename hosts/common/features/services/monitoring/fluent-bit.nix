@@ -18,7 +18,7 @@
           {
             name = "systemd";
 
-            tag = "systemd.*";
+            tag = "systemd"; # a tag per unit splits each flush into separate loki requests; `SYSTEMD_UNIT` is already a label
 
             db = "\${STATE_DIRECTORY}/journal.db"; # resume from the last entry read after a restart
             read_from_tail = true; # only on the first start, before `db` holds a cursor
@@ -39,6 +39,7 @@
             port = 443;
 
             tls = "on";
+            "net.max_worker_connections" = 4; # reconnecting for every buffered chunk at once keeps traefik busy with tls handshakes
 
             http_user = config.networking.hostName;
             http_passwd = "\${LOKI_PASSWORD}";
