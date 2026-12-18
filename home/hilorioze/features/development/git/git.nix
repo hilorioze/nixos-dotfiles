@@ -32,7 +32,37 @@
             name = "fold-and-sign";
 
             text = ''
+              mapfile -t updates
+
+              # check every ref before rewriting any commits; git runs the other `pre-push` hooks even if one fails
+              for update in "''${updates[@]}"; do
+                read -r local_ref local_sha remote_ref remote_sha <<<"$update"
+
+                [[ $local_sha =~ ^0+$ ]] && continue
+
+                if [[ $local_ref == HEAD ]]; then
+                  local_ref=$(git rev-parse --symbolic-full-name HEAD)
+                fi
+
+                if [[ $local_ref == refs/heads/worktree-* || $remote_ref == refs/heads/worktree-* ]]; then
+                  printf 'refusing to push a local worktree branch: %s -> %s\n' "$local_ref" "$remote_ref" >&2
+
+                  exit 1
+                fi
+
+                # existing pull requests can be checked out under `.claude/worktrees/`
+                [[ $remote_ref == refs/heads/* && $remote_sha =~ ^0+$ ]] || continue
+
+                worktree=$(git for-each-ref --format='%(worktreepath)' -- "$local_ref")
+                if [[ $PWD == */.claude/worktrees/* || $worktree == */.claude/worktrees/* ]]; then
+                  printf 'refusing to publish %s from a local worktree\n' "$remote_ref" >&2
+
+                  exit 1
+                fi
+              done
+
               remote=$1
+
               email=$(git config user.email)
               signing=$(git config --type=bool --default=false commit.gpgSign)
 
@@ -43,7 +73,9 @@
                 fi
               }
 
-              while read -r local_ref local_sha _ remote_sha; do
+              for update in "''${updates[@]}"; do
+                read -r local_ref local_sha _ remote_sha <<<"$update"
+
                 [[ $local_sha =~ ^0+$ ]] && continue # a deleted ref pushes no commits
 
                 known=(--remotes="$remote")
