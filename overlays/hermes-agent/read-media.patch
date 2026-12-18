@@ -46,10 +46,29 @@ index ca122f2..70e2d7d 100644
 
  def _prepare_audio_for_route(agent: Any, api_messages: list) -> list:
 diff --git a/agent/media_input.py b/agent/media_input.py
-index 18f5d07..e07895a 100644
+index 18f5d07..b4306f4 100644
 --- a/agent/media_input.py
 +++ b/agent/media_input.py
-@@ -386,7 +386,7 @@ def _extract_frames(ffmpeg: str, src: Path, out_dir: Path, duration: Optional[fl
+@@ -320,7 +320,7 @@ def _wav_seconds(p: Path) -> Optional[float]:
+     return None
+
+
+-def prepare_audio(path: str | Path) -> PreparedMedia:
++def prepare_audio(path: str | Path, *, mime: Optional[str] = None) -> PreparedMedia:
+     """One ``input_audio`` part for an audio file. WAV/MP3 under the size cap pass through untouched;
+     anything else is converted to MP3. Raises :class:`MediaUnavailable` past 20 minutes, when the length
+     cannot be checked (no ffprobe and not a WAV), or on failure."""
+@@ -334,7 +334,8 @@ def prepare_audio(path: str | Path) -> PreparedMedia:
+             raise MediaUnavailable(_UNKNOWN_LENGTH)
+         if duration > MAX_AUDIO_SECONDS:
+             raise MediaUnavailable(f"the clip is {_fmt_duration(duration)}, over the model's 20-minute limit")
+-        fmt = _PASSTHROUGH_FORMATS.get(p.suffix.lower())
++        fmt = (_PASSTHROUGH_FORMATS.get(p.suffix.lower()) if mime is None else
++               {"audio/mpeg": "mp3", "audio/wav": "wav"}.get(mime))
+         if fmt and p.stat().st_size <= _MAX_INLINE_AUDIO_BYTES:
+             part = _audio_part(p.read_bytes(), fmt, duration)
+         else:
+@@ -386,7 +387,7 @@ def _extract_frames(ffmpeg: str, src: Path, out_dir: Path, duration: Optional[fl
      raise MediaUnavailable("ffmpeg could not decode any video frames")
 
 
@@ -58,7 +77,7 @@ index 18f5d07..e07895a 100644
      """Uniformly sampled JPEG frames (≤ 32, ≤ 2 fps, ≤ 768 px) plus, when *include_audio* and the
      file has a soundtrack, the soundtrack as one ``input_audio`` part. The hint states the sampling
      so the model can place what it sees and hears in time."""
-@@ -394,17 +394,19 @@ def prepare_video(path: str | Path, *, include_audio: bool) -> PreparedMedia:
+@@ -394,17 +395,19 @@ def prepare_video(path: str | Path, *, include_audio: bool) -> PreparedMedia:
      _check_readable(p)
      ffmpeg = _require_ffmpeg()
      with _file_errors():
@@ -81,7 +100,7 @@ index 18f5d07..e07895a 100644
          elif probe.has_audio and probe.duration is None:  # ``-t`` would cut it silently
              sound = f"soundtrack not sent ({_UNKNOWN_LENGTH})"
          elif probe.has_audio and (probe.duration or 0.0) > MAX_AUDIO_SECONDS:
-@@ -415,6 +417,8 @@ def _prepare_video(p: Path, path: str | Path, ffmpeg: str, include_audio: bool)
+@@ -415,6 +418,8 @@ def _prepare_video(p: Path, path: str | Path, ffmpeg: str, include_audio: bool)
                  sound = "soundtrack attached as audio"
              except MediaUnavailable as exc:
                  sound = f"soundtrack not sent ({exc})"
@@ -116,6 +135,30 @@ index a223335..28583e5 100644
          if not self._content_has_image_parts(content):
              return content
 
+diff --git a/terminal_backends/credential_files.py b/terminal_backends/credential_files.py
+index 787a269..60ad674 100644
+--- a/terminal_backends/credential_files.py
++++ b/terminal_backends/credential_files.py
+@@ -404,8 +404,17 @@ def map_cache_path_to_container(host_path: str, container_base: str = "/root/.he
+
+
+ def from_agent_visible_cache_path(container_path: str, container_base: str = "/root/.hermes") -> str:
+-    """Inverse of :func:`to_agent_visible_cache_path`; unchanged unless Docker + cache dir."""
+-    if _terminal_backend() != "docker":
++    """Inverse of :func:`to_agent_visible_cache_path` for mounted and synced caches."""
++    backend = _terminal_backend()
++    if backend in _HOME_RELATIVE_BACKENDS:
++        path = Path(os.path.expanduser(container_path))
++        base = Path.home() / ".hermes"
++        if path.is_relative_to(base):
++            for host_dir, remote_dir in _cache_dir_roots(str(base), create_missing=False):
++                if path.is_relative_to(remote_dir):
++                    return str(host_dir / path.relative_to(remote_dir))
++        return container_path
++    if backend != "docker":
+         return container_path
+     mapped = _remap_cache_path(container_path, container_base, "container_path", "host_path", lambda root, rel: str(Path(root) / rel))
+     return mapped if mapped is not None else container_path
 diff --git a/tools/builtin/files/extract.py b/tools/builtin/files/extract.py
 index 7ccae8f..285ae3b 100644
 --- a/tools/builtin/files/extract.py
@@ -174,6 +217,49 @@ index e4e9cae..db5243e 100644
      "parameters": {
          "type": "object",
          "properties": {
+diff --git a/tools/image_source.py b/tools/image_source.py
+index be7483d..e03185c 100644
+--- a/tools/image_source.py
++++ b/tools/image_source.py
+@@ -84,6 +84,17 @@ async def resolve_image_source(
+     # Everything else is a filesystem path — including bare relative names like "pic.png"
+     # (a path-shape gate here regressed them once).
+     candidate = s[len("file://"):] if s.lower().startswith("file://") else s
++    resolved = await resolve_media_file(candidate, ctx, permitted)
++    if not isinstance(resolved, Path):
++        return resolved
++    # Only images are downscaled before embedding. Other byte consumers keep the ingest cap.
++    cap = max_host_bytes or (_MAX_HOST_READ_BYTES if "image" in permitted else _MAX_INGEST_BYTES)
++    data = await asyncio.to_thread(_read_host_bytes_bounded, resolved, s, cap)
++    return _finalize(data, "", "file", s, permitted)
++
++
++async def resolve_media_file(candidate: str, ctx: ResolveContext, permitted: tuple) -> Path | ResolvedImage:
++    """Return an authorized host path or fetch the bytes inside the active sandbox."""
+     p = Path(os.path.expanduser(candidate))
+     host_target = _permitted_host_read_target(p, ctx)
+     # Local backend only: under a sandbox a miss must still reach the in-container read, so the
+@@ -93,16 +104,12 @@ async def resolve_image_source(
+         if alt is not None:
+             host_target = _permitted_host_read_target(alt, ctx)
+     if host_target is not None and host_target.is_file():
+-        _guard_credential_read(host_target, s)
+-        # Videos are never downscaled and video_analyze refuses over 50 MB of base64, so the
+-        # larger host budget only helps images; videos keep the ingest cap and fail at the stat.
+-        cap = max_host_bytes or (_MAX_HOST_READ_BYTES if "image" in permitted else _MAX_INGEST_BYTES)
+-        data = await asyncio.to_thread(_read_host_bytes_bounded, host_target, s, cap)
+-        return _finalize(data, "", "file", s, permitted)
++        _guard_credential_read(host_target, candidate)
++        return host_target
+     if _is_local_terminal_backend():
+         # Any path was host-readable, so a miss means the file doesn't exist.
+-        raise SourceNotFound(f"media file not found: '{p}'", src=s, origin="file")
+-    return await _resolve_container_fallback(p, ctx, s, permitted)
++        raise SourceNotFound(f"media file not found: '{p}'", src=candidate, origin="file")
++    return await _resolve_container_fallback(p, ctx, candidate, permitted)
+
+
+ def _read_host_bytes_bounded(path: Path, src: str, cap: int) -> bytes:
 diff --git a/tools/schemas.py b/tools/schemas.py
 index e91c576..56602be 100644
 --- a/tools/schemas.py
@@ -224,10 +310,10 @@ index 25a1efe..0dd3e80 100644
 
  def agent_tool_surface(agent: Any, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
 diff --git a/tools/vision_tools.py b/tools/vision_tools.py
-index 2ff62d5..3c505c0 100644
+index 2ff62d5..5e087f8 100644
 --- a/tools/vision_tools.py
 +++ b/tools/vision_tools.py
-@@ -1048,6 +1048,85 @@ registry.register(
+@@ -1048,6 +1048,94 @@ registry.register(
      self_checked_args=("question",))  # the native-image route loads the image without one
 
 
@@ -253,20 +339,28 @@ index 2ff62d5..3c505c0 100644
 +
 +
 +def _prepare_clip(kind, source, resolved, frames_only):
++    from contextlib import ExitStack
 +    import tempfile
 +    from agent.media_input import MediaUnavailable, prepare_audio, prepare_video
-+    from tools.image_source import detect_video_mime_from_bytes
++    from tools.image_source import _finalize, detect_video_mime_from_bytes
 +
-+    if kind == "video" and not detect_video_mime_from_bytes(resolved.data):
-+        raise MediaUnavailable("Expected an MP4, MOV, Matroska, WebM or AVI video file.")
-+    suffix = {"audio/mpeg": ".mp3", "audio/wav": ".wav"}.get(resolved.mime, ".media")
-+    with tempfile.NamedTemporaryFile(suffix=suffix) as staged:
-+        staged.write(resolved.data)
-+        staged.flush()
-+        path = Path(staged.name)
-+        if kind == "audio":
-+            clip = prepare_audio(path)
++    with ExitStack() as stack:
++        if isinstance(resolved, Path):
++            path = resolved
++            # The decoder reads the file itself. Only the container header is needed for type checks.
++            with path.open("rb") as stream:
++                resolved = _finalize(stream.read(64), "", "file", source, (kind,))
 +        else:
++            suffix = ".wav" if resolved.mime == "audio/wav" else ".media"
++            staged = stack.enter_context(tempfile.NamedTemporaryFile(suffix=suffix))
++            staged.write(resolved.data)
++            staged.flush()
++            path = Path(staged.name)
++        if kind == "audio":
++            clip = prepare_audio(path, mime=resolved.mime)
++        else:
++            if not detect_video_mime_from_bytes(resolved.data):
++                raise MediaUnavailable("Expected an MP4, MOV, Matroska, WebM or AVI video file.")
 +            clip = prepare_video(path, include_audio=not frames_only, strict=True)
 +
 +    parts = [{"type": "text", "text": clip.hint}, *clip.parts]
@@ -279,7 +373,7 @@ index 2ff62d5..3c505c0 100644
 +async def _read_clip(kind, args, task_id):
 +    from agent.media_input import MediaUnavailable
 +    from tools.context import host_feature_enabled
-+    from tools.image_source import ImageResolutionError, ResolveContext, resolve_image_source
++    from tools.image_source import ImageResolutionError, ResolveContext, resolve_media_file
 +
 +    if not host_feature_enabled("media_processing"):
 +        return tool_error("Media processing is not available in this environment.")
@@ -287,7 +381,8 @@ index 2ff62d5..3c505c0 100644
 +    if not isinstance(source, str) or not source.strip() or source.strip().lower().startswith("data:") or "://" in source:
 +        return tool_error("Provide a file path in the terminal environment, not a URL.")
 +    try:
-+        resolved = await resolve_image_source(source, ResolveContext(task_id=task_id), permitted=(kind,))
++        source = source.strip()
++        resolved = await resolve_media_file(source, ResolveContext(task_id=task_id), permitted=(kind,))
 +        return await asyncio.to_thread(_prepare_clip, kind, source, resolved, kind == "video" and args.get("frames_only") is True)
 +    except (ImageResolutionError, MediaUnavailable, OSError, ValueError) as exc:
 +        return tool_error(str(exc))
