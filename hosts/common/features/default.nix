@@ -7,6 +7,7 @@
     ./shell/zsh.nix
     ./system/boot/tmp.nix
     ./system/coredump.nix
+    ./system/dbus-activation.nix
     ./system/journald.nix
     # keep-sorted end
   ];
