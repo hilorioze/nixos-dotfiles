@@ -68,6 +68,16 @@
           # keep-sorted end
         ]);
 
+      keybindings = [
+        {
+          key = "ctrl+shift+v";
+
+          command = "editor.action.pasteAsText";
+
+          when = "editorTextFocus && !editorReadonly";
+        }
+      ];
+
       userSettings = {
         "editor.wordWrap" = "on";
 
