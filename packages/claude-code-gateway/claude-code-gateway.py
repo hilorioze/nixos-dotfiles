@@ -11,7 +11,8 @@ import time
 import urllib.parse
 import uuid
 from collections import Counter
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Generator
+from contextlib import contextmanager
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Any
 
@@ -32,6 +33,8 @@ HOST: str = os.environ["CLAUDE_CODE_GATEWAY_HOST"]
 PORT: int = int(os.environ["CLAUDE_CODE_GATEWAY_PORT"])
 
 GATEWAY_URL: str = os.environ["CLAUDE_CODE_GATEWAY_URL"]
+
+COMPACTION: dict[str, dict[str, str]] = json.loads(os.environ["CLAUDE_CODE_GATEWAY_COMPACTION"])
 
 OIDC_ISSUER: str = os.environ["CLAUDE_CODE_GATEWAY_OIDC_ISSUER"]
 OIDC_CLIENT_ID: str = os.environ["CLAUDE_CODE_GATEWAY_OIDC_CLIENT_ID"]
@@ -517,9 +520,9 @@ def build_safeguard_results(reviews: dict[str, asyncio.Task[dict[str, Any]]]) ->
     return [{"type": SAFEGUARD, "status": {"type": "available", "tool_uses": {tool_use_id: review.result() for tool_use_id, review in reviews.items()}}}]
 
 
-async def read_events(content: aiohttp.StreamReader) -> AsyncIterator[bytes]:
+async def read_events(chunks: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
     pending: bytes = b""
-    async for chunk in content.iter_any():
+    async for chunk in chunks:
         pending += chunk
 
         *events, pending = pending.split(b"\n\n")
@@ -536,7 +539,7 @@ async def wait_for_reviews(reviews: dict[str, asyncio.Task[dict[str, Any]]], *, 
             await response.write(b'event: ping\ndata: {"type": "ping"}\n\n')
 
 
-async def relay_reviewed_events(answer: aiohttp.ClientResponse, *, response: web.StreamResponse, key: str, reviewer: str, payload: dict[str, Any]) -> None:
+async def relay_reviewed_events(chunks: AsyncIterator[bytes], *, response: web.StreamResponse, key: str, reviewer: str, payload: dict[str, Any]) -> None:
     context: dict[str, Any] = read_classifier_context(payload)
 
     entries, names = describe_messages(payload["messages"])
@@ -547,7 +550,7 @@ async def relay_reviewed_events(answer: aiohttp.ClientResponse, *, response: web
 
     # claude hanging up cancels the reviews with the handler
     async with asyncio.TaskGroup() as group:
-        async for event in read_events(answer.content):
+        async for event in read_events(chunks):
             fields: dict[bytes, bytes] = dict(line.split(b": ", 1) for line in event.split(b"\n") if line and not line.startswith(b":"))
 
             message: dict[str, Any] = json.loads(fields.get(b"data", b"{}"))  # cliproxyapi's keep-alive comments carry none
@@ -581,12 +584,12 @@ async def relay_reviewed_events(answer: aiohttp.ClientResponse, *, response: web
             await response.write(event)
 
 
-async def relay_reviewed_message(answer: aiohttp.ClientResponse, *, response: web.StreamResponse, key: str, reviewer: str, payload: dict[str, Any]) -> None:
+async def relay_reviewed_message(chunks: AsyncIterator[bytes], *, response: web.StreamResponse, key: str, reviewer: str, payload: dict[str, Any]) -> None:
     context: dict[str, Any] = read_classifier_context(payload)
 
     entries, names = describe_messages(payload["messages"])
 
-    message: dict[str, Any] = await answer.json()
+    message: dict[str, Any] = json.loads(b"".join([chunk async for chunk in chunks]))
 
     reviews: dict[str, asyncio.Task[dict[str, Any]]] = {}
     async with asyncio.TaskGroup() as group:
@@ -599,13 +602,7 @@ async def relay_reviewed_message(answer: aiohttp.ClientResponse, *, response: we
     await response.write(json.dumps({**message, "safeguard_results": build_safeguard_results(reviews)}).encode())
 
 
-def record_session_account(request: web.Request, body: bytes, answer: aiohttp.ClientResponse) -> None:
-    if request.path != "/v1/messages" or request.headers.get("X-Claude-Code-Request-Class") != "main" or answer.status != 200:
-        return
-
-    session: str = request.headers["X-Claude-Code-Session-Id"]
-    model: str = normalize_model(json.loads(body)["model"])
-
+def record_session_account(*, session: str, model: str, answer: aiohttp.ClientResponse) -> None:
     # cliproxyapi's trace id carries `<time>-<auth_index>-<request_id>`
     index: str = answer.headers["X-CPA-TRACE-ID"].split("-", 2)[1]
     accounts: dict[str, str] = sessions.get(session, {}).get("accounts", {})
@@ -687,6 +684,116 @@ def strip_framing(headers: CIMultiDictProxy[str]) -> CIMultiDict[str]:
     return stripped
 
 
+def route_compaction(*, headers: CIMultiDictProxy[str], payload: dict[str, Any]) -> dict[str, Any] | None:
+    if (payload.get("thinking") or {}).get("type", "adaptive") != "adaptive":
+        return None
+
+    if headers.getall("X-Claude-Code-Request-Class", []) != ["compaction"] or "X-Claude-Code-Agent-Id" in headers or "X-Claude-Code-Context-Compacted" in headers:
+        return None
+
+    if headers.getall("X-Claude-Code-Compaction", []) not in (["auto"], ["manual"], ["reactive"]):
+        return None
+
+    target: dict[str, str] | None = COMPACTION.get(normalize_model(payload["model"]))
+    if target is None:
+        return None
+
+    return {**payload, "model": target["model"], "output_config": {**(payload.get("output_config") or {}), "effort": target["effort"]}}
+
+
+class MessageTrace:
+    def __init__(self) -> None:
+        self.started: float = time.monotonic()
+        self.headers_ms: int | None = None
+        self.first_chunk_ms: int | None = None
+        self.status: int | None = None
+        self.terminal: str | None = None
+        self.tokens: dict[str, int] = {}
+        self.final_usage: bool = False
+
+    def elapsed(self) -> int:
+        return round((time.monotonic() - self.started) * 1000)
+
+    def observe(self, data: bytes) -> None:
+        event: dict[str, Any] = json.loads(data)
+        if event["type"] in ("message_stop", "error"):
+            self.terminal = event["type"]
+
+        # `message_start` keeps the usage in its message
+        usage: dict[str, Any] | None = event.get("message", event).get("usage")
+        if usage is None:
+            return
+
+        self.final_usage = event["type"] in ("message_delta", "message")
+        self.tokens.update({name: usage[name] for name in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens") if name in usage})
+        if "thinking_tokens" in usage.get("output_tokens_details", {}):
+            self.tokens["reasoning_tokens"] = usage["output_tokens_details"]["thinking_tokens"]
+
+    async def chunks(self, answer: aiohttp.ClientResponse) -> AsyncIterator[bytes]:
+        pending: bytearray = bytearray()
+        async for chunk in answer.content.iter_any():
+            if self.first_chunk_ms is None:
+                self.first_chunk_ms = self.elapsed()
+
+            if answer.status == 200 and answer.content_type == "text/event-stream":
+                # cliproxyapi writes one json line per event; forward the original chunks even on a truncated line
+                for line in chunk.splitlines(keepends=True):
+                    pending.extend(line)
+                    if line.endswith(b"\n"):
+                        if pending.startswith(b"data:") and not pending.startswith(b'data: {"type":"content_block_'):
+                            self.observe(bytes(pending[5:]))
+
+                        pending.clear()
+            elif answer.status == 200 and answer.content_type == "application/json":
+                pending.extend(chunk)
+
+            yield chunk
+
+        if pending and answer.content_type == "application/json":
+            self.observe(bytes(pending))
+
+
+@contextmanager
+def trace_message(*, request: web.Request, payload: dict[str, Any], requested: str) -> Generator[MessageTrace | None]:
+    category: str = request.headers.get("X-Claude-Code-Request-Class", "")
+    if category not in ("main", "compaction") or requested not in COMPACTION.keys() | {target["model"] for target in COMPACTION.values()}:
+        yield None
+
+        return
+
+    trace: MessageTrace = MessageTrace()
+    reason: str = "upstream_error"
+    try:
+        yield trace
+        reason = "http_error" if trace.status != 200 else trace.terminal or ("incomplete" if payload.get("stream") else "complete")
+    except asyncio.CancelledError, aiohttp.ClientConnectionResetError:
+        reason = trace.terminal or "cancelled"
+
+        raise
+    finally:
+        trigger: str | None = request.headers.get("X-Claude-Code-Compaction")
+        effort: str | None = (payload.get("output_config") or {}).get("effort")
+        print(
+            json.dumps({
+                "request_class": category,
+                "compaction": trigger if trigger in ("auto", "manual", "reactive") else None,
+                "requested_model": requested,
+                "model": normalize_model(payload["model"]),
+                "effort": effort if effort in EFFORT_LEVELS else None,
+                "stream": bool(payload.get("stream")),
+                "status": trace.status,
+                "headers_ms": trace.headers_ms,
+                "first_chunk_ms": trace.first_chunk_ms,
+                "duration_ms": trace.elapsed(),
+                "reason": reason,
+                "terminal": trace.terminal,
+                "final_usage": trace.final_usage,
+                **trace.tokens,
+            }),
+            flush=True,
+        )
+
+
 async def relay(request: web.Request) -> web.StreamResponse:
     headers: CIMultiDict[str] = strip_framing(request.headers)
     headers.popall(hdrs.AUTHORIZATION, None)
@@ -704,47 +811,62 @@ async def relay(request: web.Request) -> web.StreamResponse:
     if payload and {name: value for name, value in payload.items() if name != "model"} == CONNECTION_CHECK:
         return await answer_connection_check(key, model=payload["model"])
 
+    requested: str = normalize_model(payload.get("model", ""))
+
     # claude desktop's one-shot prompts carry no session and keep their model
     session: str | None = request.headers.get("X-Claude-Code-Session-Id")
-    if payload and session is not None:
+    if payload and session:
         # subagents share the session id but may use another provider
         agent: str | None = request.headers.get("X-Claude-Code-Agent-Id")
 
-        model: str | None = route_request(f"{session}/{agent}" if agent else session, payload)
-        if model is not None:
-            body = json.dumps({**payload, "model": model}).encode()
+        original: dict[str, Any] = payload
+        compact: dict[str, Any] | None = route_compaction(headers=request.headers, payload=payload)
+        if compact is not None:
+            payload = compact
+        elif model := route_request(f"{session}/{agent}" if agent else session, payload):
+            payload = {**payload, "model": model}
+
+        if payload is not original:
+            body = json.dumps(payload).encode()
 
     # cliproxyapi passes the check only to claude's api; for the other providers the gateway answers it
     reviewer: str | None = REVIEWERS.get(split_model(payload["model"])[0]) if "safeguards" in payload else None
-    if reviewer is not None:
-        headers[hdrs.ACCEPT_ENCODING] = "identity"  # the answer gets parsed
 
     # claude hanging up cancels the handler, which closes the upstream connection
-    # the body stays compressed, as its `content-encoding` says
-    async with (
-        aiohttp.ClientSession(auto_decompress=False, timeout=aiohttp.ClientTimeout(total=None)) as client,
-        client.request(request.method, f"{CLIPROXYAPI_URL}{request.raw_path}", headers=headers, data=body) as answer,
-    ):
-        record_session_account(request, body, answer)
+    with trace_message(request=request, payload=payload, requested=requested) as trace:
+        if reviewer is not None or trace is not None:
+            headers[hdrs.ACCEPT_ENCODING] = "identity"  # the answer gets parsed
 
-        response: web.StreamResponse = web.StreamResponse(
-            status=answer.status,
-            headers=strip_framing(answer.headers),
-        )
+        async with (
+            aiohttp.ClientSession(auto_decompress=False, timeout=aiohttp.ClientTimeout(total=None)) as client,
+            client.request(request.method, f"{CLIPROXYAPI_URL}{request.raw_path}", headers=headers, data=body) as answer,
+        ):
+            if trace is not None:
+                trace.status = answer.status
+                trace.headers_ms = trace.elapsed()
 
-        await response.prepare(request)
+            chunks: AsyncIterator[bytes] = trace.chunks(answer) if trace is not None else answer.content.iter_any()
+            if payload and session and answer.status == 200 and request.headers.getall("X-Claude-Code-Request-Class", []) == ["main"] and "X-Claude-Code-Agent-Id" not in request.headers:
+                record_session_account(session=session, model=normalize_model(payload["model"]), answer=answer)
 
-        if reviewer is None or answer.status != 200:
-            async for chunk in answer.content.iter_any():
-                await response.write(chunk)
-        elif payload.get("stream"):
-            await relay_reviewed_events(answer, response=response, key=key, reviewer=reviewer, payload=payload)
-        else:
-            await relay_reviewed_message(answer, response=response, key=key, reviewer=reviewer, payload=payload)
+            response: web.StreamResponse = web.StreamResponse(
+                status=answer.status,
+                headers=strip_framing(answer.headers),
+            )
 
-        await response.write_eof()
+            await response.prepare(request)
 
-        return response
+            if reviewer is None or answer.status != 200:
+                async for chunk in chunks:
+                    await response.write(chunk)
+            elif payload.get("stream"):
+                await relay_reviewed_events(chunks, response=response, key=key, reviewer=reviewer, payload=payload)
+            else:
+                await relay_reviewed_message(chunks, response=response, key=key, reviewer=reviewer, payload=payload)
+
+            await response.write_eof()
+
+            return response
 
 
 def read_home(transcript: str) -> str:

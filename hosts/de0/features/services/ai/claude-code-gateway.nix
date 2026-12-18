@@ -72,6 +72,13 @@ in {
         CLAUDE_CODE_GATEWAY_OIDC_ISSUER = "https://idm.${config.networking.domain}/application/o/claude-code-gateway/";
         CLAUDE_CODE_GATEWAY_OIDC_CLIENT_ID = "claude-code-gateway";
 
+        CLAUDE_CODE_GATEWAY_COMPACTION = builtins.toJSON {
+          "codex/gpt-6.3-astra" = {
+            model = "codex/gpt-6.1-sol";
+            effort = "medium";
+          };
+        };
+
         inherit (config.systemd.services.cliproxyapi-warmup.environment) CLIPROXYAPI_CODEX_HEADERS CLIPROXYAPI_URL;
 
         CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
