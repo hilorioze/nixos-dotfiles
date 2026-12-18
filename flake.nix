@@ -267,11 +267,26 @@
             "ControlPath=~/.ssh/deploy-rs-%C"
           ];
 
-          profiles.system = {
-            user = "root";
+          profiles.system =
+            {
+              user = "root";
 
-            path = deployLib.activate.nixos nixosConfiguration;
-          };
+              path = let
+                profile = deployLib.activate.nixos nixosConfiguration;
+              in
+                if nixosConfiguration.config.system.deployGuard == null
+                then profile
+                else
+                  import ./packages/deploy-rs-guard/activation.nix {
+                    inherit pkgs profile;
+                    inherit (nixosConfiguration.config.system.deployGuard) checkHealth recoverServices;
+                  };
+            }
+            # the guard waits for healthy services before and after the switch and holds the confirmation until they answer
+            // lib.optionalAttrs (nixosConfiguration.config.system.deployGuard != null) {
+              activationTimeout = 900;
+              confirmTimeout = 600;
+            };
         };
       in {
         lib = lib';
