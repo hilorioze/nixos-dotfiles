@@ -99,6 +99,7 @@
       wantedBy = ["multi-user.target"];
 
       after = ["cliproxyapi.service"];
+      requires = ["cliproxyapi.service"];
 
       environment = {
         CLIPROXYAPI_URL = "http://127.0.0.1:${toString config.services.cliproxyapi.settings.server.port}"; # management answers only local callers
