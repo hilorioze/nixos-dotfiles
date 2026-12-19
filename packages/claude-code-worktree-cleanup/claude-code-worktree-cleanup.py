@@ -97,7 +97,11 @@ def main() -> None:
     for worktree in Path(sys.argv[1]).glob("*/.claude/worktrees/*"):
         checkout: Path = worktree.parents[2]
         branch: str = run_git(worktree, "branch", "--show-current").stdout.strip()
-        if not branch.startswith("worktree-") or not is_disposable(worktree):
+        if not branch or not is_disposable(worktree):
+            continue
+
+        # a branch tracking a remote one (a pull request) lives on after it lands
+        if run_git(worktree, "rev-parse", "--verify", "--quiet", f"{branch}@{{upstream}}").returncode == 0:
             continue
 
         head: str = run_git(worktree, "rev-parse", "--verify", "HEAD").stdout.strip()
