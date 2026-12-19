@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import html
 import json
+import math
 import os
 import secrets
 import time
@@ -334,11 +335,33 @@ def route_request(session: str, payload: dict[str, Any]) -> str | None:
     return resolve_helper(provider, payload["model"])
 
 
+# an account serves again once every spent window of it resets
+def find_recovery(*, accounts: list[dict[str, Any]], now: float) -> float | None:
+    recoveries: list[float] = []
+    for account in accounts:
+        resets: list[float] = [window["resets_at"] for pool in account["pools"] for window in pool["windows"] if window["remaining"] <= 0 and window["resets_at"] > now]
+        if not resets:
+            return None
+
+        recoveries.append(max(resets))
+
+    return min(recoveries, default=None)
+
+
 async def answer_connection_check(key: str, *, model: str) -> web.Response:
     models: list[dict[str, Any]] = await read_models(key)
 
     if normalize_model(model) not in {normalize_model(listed["id"]) for listed in models}:
         return web.json_response({"type": "error", "error": {"type": "not_found_error", "message": f"model: {model}"}}, status=404)
+
+    quotas: dict[str, list[dict[str, Any]]] = await read_quotas(PICKER_QUOTA_TIMEOUT)
+
+    now: float = time.time()
+
+    # the api refuses a model whose every account is spent until the first of them resets
+    recovery: float | None = find_recovery(accounts=quotas.get(split_model(model)[0], []), now=now)
+    if recovery is not None:
+        return web.json_response({"type": "error", "error": {"type": "rate_limit_error", "message": f"model: {model}"}}, status=429, headers={"retry-after": str(math.ceil(recovery - now))})
 
     # the api's answer cut at the limit, without spending a request on a model
     return web.json_response({
