@@ -79,6 +79,11 @@ in {
           };
         };
 
+        # business seats spend fast at the standard rate through 2026
+        CLAUDE_CODE_GATEWAY_FAST_UNTIL = builtins.toJSON {
+          "codex/gpt-6.3-astra" = "2027-01-01T00:00:00Z";
+        };
+
         inherit (config.systemd.services.cliproxyapi-warmup.environment) CLIPROXYAPI_CODEX_HEADERS CLIPROXYAPI_URL;
 
         CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
