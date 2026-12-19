@@ -56,17 +56,17 @@ FRAMING_HEADERS: set[str] = {hdrs.CONNECTION, hdrs.CONTENT_LENGTH, hdrs.HOST, hd
 
 CONNECTION_CHECK: dict[str, Any] = {"max_tokens": 1, "messages": [{"role": "user", "content": "."}]}  # claude desktop's check of a gateway and its model, passed by any 2xx
 
-SAFEGUARD: str = "dangerous_tool_use"  # auto mode asks the api for a verdict on each tool call of an answer
+AUTO_MODE_SAFEGUARD: str = "dangerous_tool_use"  # auto mode asks the api for a verdict on each tool call of an answer
 
 # what each agent checks its actions with: codex the auto-review model of its catalog
 REVIEWERS: dict[str, str] = {
     "codex": "codex/codex-auto-review",
 }
 
-GUARDIAN_TEMPLATES: Path = Path(os.environ["CODEX_GUARDIAN_TEMPLATES"])
+CODEX_GUARDIAN_TEMPLATES: Path = Path(os.environ["CODEX_GUARDIAN_TEMPLATES"])
 
 # the json codex asks its reviewer for, from codex's `guardian_output_contract_prompt`
-GUARDIAN_OUTPUT_CONTRACT: str = """You may use read-only tool checks to gather any additional context you need before deciding. When you are ready to answer, your final message must be strict JSON.
+CODEX_GUARDIAN_OUTPUT_CONTRACT: str = """You may use read-only tool checks to gather any additional context you need before deciding. When you are ready to answer, your final message must be strict JSON.
 
 For low-risk actions, give the final answer directly: {"outcome":"allow"}.
 
@@ -79,15 +79,15 @@ For anything else, use this JSON schema:
 }"""
 
 # codex's policy assumes a codex agent and a reviewer with tools of its own
-GUARDIAN_EXTRA_POLICY: str = """# Review Environment
+CODEX_GUARDIAN_EXTRA_POLICY: str = """# Review Environment
 - The coding agent is Claude Code, not Codex. Its tools run on the user's machine as soon as you allow them; Claude Code sends you only the calls its own permission rules don't settle.
 - You have no tools in this review: decide from the transcript, the workspace context and the planned action. Treat what they don't show as missing context.
 - The workspace context is Claude Code's: `rules` are the user's permission rules; `auto_mode` holds the user's own rules for this review (`allow`: actions to allow, `soft_deny`: actions to deny unless the user authorized that exact action, `hard_deny`: actions to deny always, `environment`: facts about the user's infrastructure, and the destinations it names are trusted); `refused_calls` are the calls refused earlier in the session."""
 
 # filled as codex fills it: a placeholder inside the policy's own text stays as it is
-GUARDIAN_INSTRUCTIONS: str = "\n\n".join([
-    (GUARDIAN_TEMPLATES / "policy.md").read_text().strip().join(part.replace("{{ extra_policy }}", GUARDIAN_EXTRA_POLICY) for part in (GUARDIAN_TEMPLATES / "policy_template.md").read_text().rstrip().split("{{ tenant_policy_config }}")),
-    GUARDIAN_OUTPUT_CONTRACT,
+CODEX_GUARDIAN_INSTRUCTIONS: str = "\n\n".join([
+    (CODEX_GUARDIAN_TEMPLATES / "policy.md").read_text().strip().join(part.replace("{{ extra_policy }}", CODEX_GUARDIAN_EXTRA_POLICY) for part in (CODEX_GUARDIAN_TEMPLATES / "policy_template.md").read_text().rstrip().split("{{ tenant_policy_config }}")),
+    CODEX_GUARDIAN_OUTPUT_CONTRACT,
 ])
 
 # codex's transcript limits for a blocking review, in its estimate of 4 bytes per token
@@ -443,7 +443,7 @@ async def ask_reviewer(key: str, *, model: str, prompt: str) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "model": model,
         "max_tokens": REVIEW_MAX_TOKENS,
-        "system": GUARDIAN_INSTRUCTIONS,
+        "system": CODEX_GUARDIAN_INSTRUCTIONS,
         "messages": [{"role": "user", "content": prompt}],
         "thinking": {"type": "adaptive"},
         "output_config": {"effort": "low"},  # codex's for its reviewer
@@ -484,12 +484,12 @@ def read_tool_input(text: str) -> Any:
 
 
 def read_classifier_context(payload: dict[str, Any]) -> dict[str, Any]:
-    return next(safeguard["classifier_context"] for safeguard in payload["safeguards"] if safeguard["type"] == SAFEGUARD)
+    return next(safeguard["classifier_context"] for safeguard in payload["safeguards"] if safeguard["type"] == AUTO_MODE_SAFEGUARD)
 
 
 # a verdict for every call: claude checks a call without one locally, and an answer without any switches the session to local checks
 def build_safeguard_results(reviews: dict[str, asyncio.Task[dict[str, Any]]]) -> list[dict[str, Any]]:
-    return [{"type": SAFEGUARD, "status": {"type": "available", "tool_uses": {tool_use_id: review.result() for tool_use_id, review in reviews.items()}}}]
+    return [{"type": AUTO_MODE_SAFEGUARD, "status": {"type": "available", "tool_uses": {tool_use_id: review.result() for tool_use_id, review in reviews.items()}}}]
 
 
 async def read_events(chunks: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
