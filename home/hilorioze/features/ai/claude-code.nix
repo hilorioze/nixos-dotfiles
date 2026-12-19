@@ -15,7 +15,8 @@
 
   remoteControlProxyPort = 8319;
 
-  tmpDir = "${config.xdg.cacheHome}/claude/tmp"; # ctrl+g drafts and session scratchpads outlive a reboot here; `/tmp` is cleaned on boot
+  draftDir = "${config.xdg.stateHome}/claude/drafts";
+  tmpDir = "${config.xdg.cacheHome}/claude/tmp"; # session scratchpads outlive a reboot here; `/tmp` is cleaned on boot
 in {
   sops.secrets = {
     "apps/claude-remote-control-proxy/claude-code-gateway-token" = {};
@@ -42,8 +43,15 @@ in {
         nativeBuildInputs = [pkgs.makeWrapper];
 
         # `CLAUDE_CODE_GATEWAY=1` runs claude through the gateway, which adds the models of every cliproxyapi account to `/model`
-        postBuild = ''
+        postBuild = let
+          promptEditor = pkgs.writers.writePython3 "claude-code-prompt-editor" {
+            libraries = [pkgs.atomic-file];
+
+            doCheck = false; # treefmt lints the script with ruff
+          } (builtins.readFile ./claude-code-prompt-editor.py);
+        in ''
           wrapProgram $out/bin/${pkgs.claude-code-with-node.meta.mainProgram} \
+            --set VISUAL "${promptEditor} ${draftDir} ${tmpDir} ${config.home.sessionVariables.EDITOR}" \
             --set CLAUDE_CODE_TMPDIR ${tmpDir} \
             --run ${lib.escapeShellArg ''
             if [[ -n ''${CLAUDE_CODE_GATEWAY-} ]]; then
@@ -398,7 +406,13 @@ in {
   };
 
   systemd.user = {
-    tmpfiles.rules = ["e ${tmpDir} - - - 14d"]; # outlasts a weekly quota reset
+    # keep drafts and scratchpads across a weekly quota reset
+    tmpfiles.rules = [
+      # keep-sorted start
+      "d ${draftDir} 0700 - - 14d"
+      "e ${tmpDir} - - - 14d"
+      # keep-sorted end
+    ];
 
     timers = {
       # a lease on the inhibitor, renewed by every prompt and tool call; Esc interrupts a turn without any hook and keeps `idle_prompt` from coming, so only the lease releases it then
