@@ -18,10 +18,18 @@
 
     services =
       {
-        adb.Service = {
-          Environment = "ADB_TCP_KEEPALIVE_INTERVAL=0"; # let connected devices sleep; units don't get the session variables
+        adb = {
+          # the server loads `adbkey` only at start and stays keyless if sops-nix hasn't written it yet
+          Unit = {
+            After = ["sops-nix.service"];
+            Wants = ["sops-nix.service"];
+          };
 
-          ExecStart = "${lib.getExe' pkgs.android-tools "adb"} -L acceptfd:3 server nodaemon"; # `acceptfd:3` is the socket systemd passes
+          Service = {
+            Environment = "ADB_TCP_KEEPALIVE_INTERVAL=0"; # let connected devices sleep; units don't get the session variables
+
+            ExecStart = "${lib.getExe' pkgs.android-tools "adb"} -L acceptfd:3 server nodaemon"; # `acceptfd:3` is the socket systemd passes
+          };
         };
       }
       # keep these devices connected over the tailnet, home and away
