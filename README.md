@@ -13,7 +13,7 @@ A public repository for a project containing my personal NixOS and Home Manager 
 - Fully **declarative** self-hosted infrastructure with **Headscale**, **Authentik**, **[mailserver](https://gitlab.com/simple-nixos-mailserver/nixos-mailserver)**, **Traefik**, and a lot of other services
 - **Monitoring** driven by a stack of **Grafana**, **Prometheus**, **Loki**, **[Gatus](https://github.com/TwiN/gatus)** and **Alertmanager**
 - **[CI-driven deployments](/.github/workflows/deploy-nixos.yaml)** via **[deploy-rs](https://github.com/serokell/deploy-rs)**, powered by the **tailnet** and a self-hosted **[niks3](https://github.com/Mic92/niks3)** binary cache
-- **[Agentboxes](/hosts/de0/features/virtualisation/agentbox.nix)**: self-deploying **[agentbox-nixos](https://github.com/hilorioze/agentbox-nixos)**-based NixOS containers for **[Hermes](https://github.com/NousResearch/hermes-agent)** agents, with dedicated **[Knot DNS](https://www.knot-dns.cz/)** zones
+- Self-deploying **[agentboxes](/hosts/de0/features/virtualisation/agentbox.nix)** for **[Hermes](https://github.com/NousResearch/hermes-agent)** agents with dedicated **[Knot DNS](https://www.knot-dns.cz/)** zones and personal git repositories based on **[agentbox-nixos](https://github.com/hilorioze/agentbox-nixos)**
 - **Cloudflare** DNS records and workers declared by **OpenTofu** and auto-deployed by **[CI](/.github/workflows/deploy-tofu.yaml)**
 - **Secrets** via **[sops-nix](https://github.com/Mic92/sops-nix)**, encrypted with **age**
 - **[Custom rescue ISO](/hosts/hisonix)**
