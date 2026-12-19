@@ -47,7 +47,7 @@ in {
           promptEditor = pkgs.writers.writePython3 "claude-code-prompt-editor" {
             libraries = [pkgs.atomic-file];
 
-            doCheck = false; # treefmt lints the script with ruff
+            doCheck = false; # treefmt already lints the script with ruff
           } (builtins.readFile ./claude-code-prompt-editor.py);
         in ''
           wrapProgram $out/bin/${pkgs.claude-code-with-node.meta.mainProgram} \

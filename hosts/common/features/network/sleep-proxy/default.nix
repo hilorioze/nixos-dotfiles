@@ -156,7 +156,7 @@ in {
                     substituteWake = pkgs.writers.writePython3 "substitute-wake" {
                       libraries = [pkgs.tailnet-wake];
 
-                      doCheck = false; # treefmt lints the script with ruff
+                      doCheck = false; # treefmt already lints the script with ruff
                     } (builtins.readFile ./substitute-wake.py);
                   in "${substituteWake} --nflog-group ${toString nflogGroup} --node /run/sleep-proxy/${sleeper}.json --neighbours /run/sleep-proxy/${sleeper}.neighbours.json"; # `sleep-proxy` saves them right before starting the substitute
 
@@ -235,7 +235,7 @@ in {
                 # keep-sorted end
               ];
 
-              doCheck = false; # treefmt lints the script with ruff
+              doCheck = false; # treefmt already lints the script with ruff
             } (builtins.readFile ./sleep-proxy.py);
           in
             lib.concatStringsSep " " ([

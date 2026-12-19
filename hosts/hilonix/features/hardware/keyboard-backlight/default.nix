@@ -1,6 +1,6 @@
 {pkgs, ...}: let
   keyboardBacklightControl = pkgs.writers.writePython3 "keyboard-backlight-control" {
-    doCheck = false; # treefmt lints the script with ruff
+    doCheck = false; # treefmt already lints the script with ruff
   } (builtins.readFile ./keyboard-backlight-control.py);
 
   keyboardVendorId = "1532";

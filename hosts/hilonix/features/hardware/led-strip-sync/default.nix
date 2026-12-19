@@ -6,7 +6,7 @@
   ledStripControl = pkgs.writers.writePython3 "led-strip-control" {
     libraries = [pkgs.python3Packages.bleak];
 
-    doCheck = false; # treefmt lints the script with ruff
+    doCheck = false; # treefmt already lints the script with ruff
   } (builtins.readFile ./led-strip-control.py);
 
   ledStripAddress = "24:10:31:04:24:F1";

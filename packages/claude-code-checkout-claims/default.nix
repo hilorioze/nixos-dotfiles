@@ -11,7 +11,7 @@
 
   makeWrapperArgs = ["--prefix PATH : ${lib.makeBinPath [git]}"];
 
-  doCheck = false; # treefmt lints the script with ruff
+  doCheck = false; # treefmt already lints the script with ruff
 } (builtins.readFile ./claude-code-checkout-claims.py)).overrideAttrs (oldAttrs: {
   passthru.skipUpdate = true; # the script lives in this repository
 

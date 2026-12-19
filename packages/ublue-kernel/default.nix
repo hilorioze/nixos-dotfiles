@@ -105,7 +105,7 @@ in
       };
 
       updateScript = writers.writePython3 "update-ublue-kernel" {
-        doCheck = false; # treefmt lints the script with ruff
+        doCheck = false; # treefmt already lints the script with ruff
       } (builtins.readFile ./update-ublue-kernel.py);
     };
 

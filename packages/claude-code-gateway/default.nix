@@ -28,7 +28,7 @@ in
 
     makeWrapperArgs = ["--set CODEX_GUARDIAN_TEMPLATES ${guardianTemplates}"];
 
-    doCheck = false; # treefmt lints the script with ruff
+    doCheck = false; # treefmt already lints the script with ruff
   } (builtins.readFile ./claude-code-gateway.py)).overrideAttrs (oldAttrs: {
     passthru.skipUpdate = true; # the script lives in this repository
 

@@ -5,7 +5,7 @@
   ...
 }: let
   displayWatch = pkgs.writers.writePython3 "display-watch" {
-    doCheck = false; # treefmt lints the script with ruff
+    doCheck = false; # treefmt already lints the script with ruff
   } (builtins.readFile ./display-watch.py);
 
   systemctl = lib.getExe' pkgs.systemd "systemctl";

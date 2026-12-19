@@ -9,7 +9,7 @@
   # drop launchers of uninstalled programs; waydroid, wine and the like never remove the ones they write
   home.activation.pruneDesktopEntries = let
     pruneDesktopEntries = pkgs.writers.writePython3 "prune-desktop-entries" {
-      doCheck = false; # treefmt lints the script with ruff
+      doCheck = false; # treefmt already lints the script with ruff
     } (builtins.readFile ./prune-desktop-entries.py);
   in
     lib.hm.dag.entryAfter ["writeBoundary"] ''

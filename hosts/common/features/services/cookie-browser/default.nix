@@ -240,7 +240,7 @@ in {
               # keep-sorted end
             ];
 
-            doCheck = false; # treefmt lints the script with ruff
+            doCheck = false; # treefmt already lints the script with ruff
           } (builtins.readFile ./cookie-export.py);
 
           Restart = "on-failure";

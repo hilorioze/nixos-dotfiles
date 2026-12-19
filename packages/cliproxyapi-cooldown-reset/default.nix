@@ -13,7 +13,7 @@
     # keep-sorted end
   ];
 
-  doCheck = false; # treefmt lints the script with ruff
+  doCheck = false; # treefmt already lints the script with ruff
 } (builtins.readFile ./cliproxyapi-cooldown-reset.py)).overrideAttrs (oldAttrs: {
   passthru.skipUpdate = true; # the script lives in this repository
 
