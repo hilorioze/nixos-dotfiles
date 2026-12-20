@@ -68,22 +68,6 @@
       ];
     };
 
-    "/mnt/vol" = {
-      device = "/dev/disk/by-partlabel/vol";
-
-      fsType = "ntfs-3g"; # never use `ntfs3` here; it honors wsl `$LX*` extended attributes and breaks shared access
-
-      options = [
-        # ntfs-3g mounts world-accessible by default; no additional access-control options needed
-        # keep-sorted start
-        "big_writes"
-        "noatime"
-        "nofail"
-        "windows_names"
-        # keep-sorted end
-      ];
-    };
-
     "/mnt/Ventoy" = {
       device = "/dev/disk/by-partlabel/Ventoy";
 
