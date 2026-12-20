@@ -12,6 +12,7 @@
     ../../../../common/features/files/7z.nix
     ../../../../common/features/files/rar.nix
     ../../../../common/features/gaming/mangohud.nix
+    ../../../../common/features/gaming/steam.nix
     ../../../../common/features/hardware/thermalmonitor.nix
     ../../../../common/features/media/spectacle.nix
     ../../../../common/features/productivity/kcalc.nix
