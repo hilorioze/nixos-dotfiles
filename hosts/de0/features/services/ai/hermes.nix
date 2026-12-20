@@ -130,6 +130,15 @@
 
               providers.custom = cliproxyapi; # a `providers` entry without an endpoint hides the live catalog from `/model`
 
+              # the review after each turn rewrites skills and memory from the chat; astra turns consents given there into bans
+              auxiliary.background_review =
+                cliproxyapi
+                // {
+                  provider = "custom";
+
+                  model = "codex/gpt-6.1-sol";
+                };
+
               # codex serves its image models only on `/v1/images/generations` and `/v1/images/edits`, which the openai provider calls
               image_gen = {
                 provider = "openai";
