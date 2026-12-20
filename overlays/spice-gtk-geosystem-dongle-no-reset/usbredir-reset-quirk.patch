@@ -1,0 +1,12 @@
+diff --git a/usbredirhost/usbredirhost.c b/usbredirhost/usbredirhost.c
+index 03c56e9..873899c 100644
+--- a/usbredirhost/usbredirhost.c
++++ b/usbredirhost/usbredirhost.c
+@@ -151,6 +151,7 @@ struct usbredirhost_dev_ids {
+ static const struct usbredirhost_dev_ids usbredirhost_reset_blacklist[] = {
+     { 0x1210, 0x001c },
+     { 0x2798, 0x0001 },
++    { 0x10c4, 0x86d2 },
+     { -1, -1 } /* Terminating Entry */
+ };
+ 

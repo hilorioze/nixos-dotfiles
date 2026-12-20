@@ -65,6 +65,7 @@
   (import ./spectacle-ocr-clipboard-fix)
   (import ./spectacle-ocr-save)
   (import ./spectacle-region-select-all)
+  (import ./spice-gtk-geosystem-dongle-no-reset)
   (import ./switch-to-configuration-user-units-after-wrappers)
   (import ./tailscale-multiple-wake-macs)
   (import ./traefik-skip-unused-cert-renewal)
