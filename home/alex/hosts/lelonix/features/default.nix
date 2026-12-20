@@ -26,6 +26,7 @@
     # keep-sorted end
 
     # keep-sorted start
+    ../../../features/ai/opencode-desktop.nix
     ../../../features/browsers/google-chrome.nix
     ../../../features/communication/telegram-desktop.nix
     ../../../features/desktop/stylix.nix

@@ -3,6 +3,7 @@
   _3proxy = import ./3proxy.nix;
   agentbox = import ./agentbox.nix;
   deploy-guard = import ./deploy-guard.nix;
+  llama-cpp = import ./llama-cpp.nix;
   postgresql = import ./postgresql.nix;
   rabbitmq = import ./rabbitmq.nix;
   sleep-proxy = import ./sleep-proxy.nix;

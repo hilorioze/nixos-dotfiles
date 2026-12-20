@@ -1,6 +1,7 @@
 {inputs, ...}: {
   imports = [
     # keep-sorted start
+    ../../common/features/ai/llama-cpp.nix
     ../../common/features/android/adb.nix
     ../../common/features/audio/pipewire/lowlatency.nix
     ../../common/features/audio/pipewire/pipewire.nix
