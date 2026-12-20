@@ -45,6 +45,7 @@ entries:
           - !Find [authentik_providers_proxy.proxyprovider, [name, traefik-de0]]
           - !Find [authentik_providers_proxy.proxyprovider, [name, traefik-fakesynology-nixos]]
           - !Find [authentik_providers_proxy.proxyprovider, [name, traefik-hel0]]
+          - !Find [authentik_providers_proxy.proxyprovider, [name, traefik-se0]]
           # keep-sorted end
 
           - !Find [authentik_providers_proxy.proxyprovider, [name, carcass]]

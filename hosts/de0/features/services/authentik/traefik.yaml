@@ -121,4 +121,30 @@ entries:
         group: !Find [authentik_core.group, [name, authentik Admins]]
       attrs:
         order: 0
+
+  se0:
+    - model: authentik_providers_proxy.proxyprovider
+      id: traefik-se0-provider
+      identifiers:
+        name: traefik-se0
+      attrs:
+        authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+        invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+
+        mode: forward_single
+        external_host: https://traefik.se0.@domain@
+
+    - model: authentik_core.application
+      identifiers:
+        slug: traefik-se0
+      attrs:
+        name: Traefik (se0)
+        provider: !KeyOf traefik-se0-provider
+
+    - model: authentik_policies.policybinding
+      identifiers:
+        target: !Find [authentik_core.application, [slug, traefik-se0]]
+        group: !Find [authentik_core.group, [name, authentik Admins]]
+      attrs:
+        order: 0
   # keep-sorted end

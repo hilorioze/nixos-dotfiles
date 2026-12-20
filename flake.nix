@@ -308,6 +308,7 @@
           ./hosts/hilonix
           ./hosts/hisonix
           ./hosts/lelonix
+          ./hosts/se0
           # keep-sorted end
         ]);
 

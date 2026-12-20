@@ -34,6 +34,7 @@ List of machines managed by this project:
 | [`hilonix`](/hosts/hilonix)                       | Desktop | AMD Zen 4 / RDNA 2, NVIDIA Ampere, btrfs, ublue kernel                        |
 | [`hisonix`](/hosts/hisonix)                       | ISO     | Rescue ISO                                                                    |
 | [`lelonix`](/hosts/lelonix)                       | Laptop  | Lenovo Legion 5 Pro, Intel Alder Lake, NVIDIA Ampere, btrfs, ublue kernel     |
+| [`se0`](/hosts/se0)                               | Server  | [OCI](https://www.oracle.com/cloud/), `aarch64`                               |
 <!-- keep-sorted end -->
 
 

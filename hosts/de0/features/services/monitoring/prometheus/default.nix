@@ -58,6 +58,7 @@
               (mkNodeTarget de0)
               (mkNodeTarget fakesynology-nixos)
               (mkNodeTarget hel0)
+              (mkNodeTarget se0)
               # keep-sorted end
             ];
           }

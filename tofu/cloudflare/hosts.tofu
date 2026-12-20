@@ -37,6 +37,7 @@ resource "cloudflare_dns_record" "host_services" {
     "de0",
     "fakesynology-nixos",
     "hel0",
+    "se0",
     # keep-sorted end
   ])
 

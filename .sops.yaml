@@ -11,6 +11,7 @@ keys:
     - &age_host_hel0 age1p3frcuge4x5dwz7acaymzkq2jl039uedgw7598j09hnz2zaw94mqd5pzrz
     - &age_host_hilonix age1tag1q0xtusdehplrkmqe3aqxh4z5l55ecej04pv90tx7rtq0vdfgt59865fukuj
     - &age_host_lelonix age1tag1q2c3ynh4zsx0q02edafjv8pwxe2ezv4e646wh8s9gsj7wtfdy83my2j4l72
+    - &age_host_se0 age1jmfk00t670dmv3kehn8ec84k0l0hspckftt0j4q6f50qay4qfafqncej2v
     # keep-sorted end
 
   - &age_home_keys
@@ -67,6 +68,12 @@ creation_rules:
     key_groups:
       - age:
           - *age_host_lelonix
+        pgp: *pgp_admin_keys
+
+  - path_regex: ^hosts/se0/secrets\.yaml$
+    key_groups:
+      - age:
+          - *age_host_se0
         pgp: *pgp_admin_keys
   # keep-sorted end
 

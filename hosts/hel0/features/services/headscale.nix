@@ -168,6 +168,14 @@ in {
         published = true;
       };
 
+      se0 = {
+        user = "servers";
+
+        preauthKeyPrefix = "0RS5aYCTIsyL";
+
+        tagged = true;
+      };
+
       tab8 = {
         user = "home";
 
@@ -291,6 +299,7 @@ in {
                 "tag:cex-nixos:9100"
                 "tag:fakesynology-nixos:9100"
                 "tag:hel0:9100"
+                "tag:se0:9100"
                 # keep-sorted end
               ];
             }
@@ -330,15 +339,6 @@ in {
               src = ["tag:hel0"];
 
               dst = ["tag:de0:6636"];
-            }
-
-            # de0 reaches the https services of hel0: gatus checks them, hermes goes through the bot api server
-            {
-              action = "accept";
-
-              src = ["tag:de0"];
-
-              dst = ["tag:hel0:443"];
             }
 
             # de0 (gatus) checks mailserver health on hel0
@@ -445,6 +445,7 @@ in {
                 "tag:cex-nixos"
                 "tag:fakesynology-nixos"
                 "tag:hel0"
+                "tag:se0"
                 # keep-sorted end
               ];
 
@@ -503,13 +504,19 @@ in {
               dst = ["group:servers:22"] ++ map (name: "tag:${name}:22") (lib.attrNames outputs.deploy.nodes);
             }
 
-            # everyone can reach the https services of de0
+            # everyone can reach the https services of the public servers; split dns sends tailnet clients to their tailnet addresses
             {
               action = "accept";
 
               src = ["*"];
 
-              dst = ["tag:de0:443"];
+              dst = [
+                # keep-sorted start
+                "tag:de0:443"
+                "tag:hel0:443"
+                "tag:se0:443"
+                # keep-sorted end
+              ];
             }
 
             # everyone can reach factorio server on hel0

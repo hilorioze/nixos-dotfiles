@@ -61,6 +61,7 @@
           de0Config = outputs.nixosConfigurations.de0.config;
           fakesynologyNixosConfig = outputs.nixosConfigurations.fakesynology-nixos.config;
           hel0Config = outputs.nixosConfigurations.hel0.config;
+          se0Config = outputs.nixosConfigurations.se0.config;
           # keep-sorted end
 
           # keep-sorted start
@@ -503,6 +504,8 @@
 
             (mkNodeExporterEndpoint hel0Config)
 
+            (mkNodeExporterEndpoint se0Config)
+
             {
               name = "podman-exporter-de0";
               group = "telemetry";
@@ -582,6 +585,8 @@
             (mkTraefikDashboardEndpoint fakesynologyNixosConfig)
 
             (mkTraefikDashboardEndpoint hel0Config)
+
+            (mkTraefikDashboardEndpoint se0Config)
             # keep-sorted end
           ]
           ++ mkAgentboxZoneEndpoints "agentbox" de0Config.virtualisation.agentbox.domain

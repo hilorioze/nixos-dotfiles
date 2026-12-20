@@ -52,6 +52,8 @@
             (mkTraefikDashboardService outputs.nixosConfigurations.fakesynology-nixos)
 
             (mkTraefikDashboardService outputs.nixosConfigurations.hel0)
+
+            (mkTraefikDashboardService outputs.nixosConfigurations.se0)
             # keep-sorted end
           ];
         }
