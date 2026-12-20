@@ -18,6 +18,7 @@
     # inspection tools for ssh sessions
     packages = with pkgs; [
       # keep-sorted start
+      dmidecode
       dnsutils
       file
       jq
