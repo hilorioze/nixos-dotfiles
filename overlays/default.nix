@@ -66,7 +66,6 @@
   (import ./spectacle-ocr-save)
   (import ./spectacle-region-select-all)
   (import ./switch-to-configuration-user-units-after-wrappers)
-  (import ./syncthingtray-connector-test-fix)
   (import ./tailscale-multiple-wake-macs)
   (import ./traefik-skip-unused-cert-renewal)
   (import ./yubikey-touch-detector-retry-flood-refusal)
