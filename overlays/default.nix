@@ -57,6 +57,7 @@
   (import ./pear-desktop-video-toggle-video-mode)
   (import ./plasma-pa-volume-step-snap)
   (import ./plasma-workspace-media-keys-no-repeat)
+  (import ./plasma-workspace-ungrouped-task-reordering)
   (import ./playwright-mcp-patchright)
   (import ./pytapo-aiofiles)
   (import ./return-youtube-dislikes-data-collection-no-prompt)
