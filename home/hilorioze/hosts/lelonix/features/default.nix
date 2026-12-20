@@ -16,6 +16,7 @@
     ../../../../common/features/media/spectacle.nix
     ../../../../common/features/productivity/kcalc.nix
     ../../../../common/features/productivity/onlyoffice.nix
+    ../../../../common/features/virtualisation/virt-manager.nix
     # keep-sorted end
 
     # keep-sorted start
@@ -110,7 +111,6 @@
     ../../../features/shell/atuin.nix
     ../../../features/storage/ventoy.nix
     ../../../features/terminal/konsole.nix
-    ../../../features/virtualisation/virt-manager.nix
     # keep-sorted end
 
     (inputs.import-tree.filterNot (path: path == "/default.nix") ./.) # this file is left out so it doesn't import itself
