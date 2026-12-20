@@ -74,6 +74,8 @@
   systemd.services.cloudflare-ddns = {
     after = ["nss-lookup.target"];
 
+    startLimitIntervalSec = 0; # the hooks above restart it for every interface that comes up, all within a second when networkmanager itself restarts; don't fail on systemd's start limit
+
     serviceConfig.RestrictAddressFamilies = ["AF_UNIX"]; # reach nsncd while tailscale's dns in `/etc/resolv.conf` is still starting
   };
 }
