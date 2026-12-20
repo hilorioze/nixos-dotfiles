@@ -15,6 +15,7 @@
     ../../common/features/gaming/easy-anti-cheat.nix
     ../../common/features/gaming/gamemode.nix
     ../../common/features/gaming/mangohud.nix
+    ../../common/features/gaming/steam-library.nix
     ../../common/features/gaming/steam.nix
     ../../common/features/hardware/bluetooth.nix
     ../../common/features/hardware/display-watch
