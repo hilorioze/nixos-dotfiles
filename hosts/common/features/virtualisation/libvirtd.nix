@@ -86,6 +86,8 @@
 
       "L+ /var/lib/libvirt/images/virtio-win.iso - - - - ${pkgs.virtio-win.src}" # drivers and guest agents for windows guests
 
+      "L+ /var/lib/libvirt/qemu/networks/autostart/default.xml - - - - ../default.xml" # `virsh net-autostart default` creates this link so libvirt brings up the guest network at boot
+
       "d /var/lib/libvirt/shares 2770 root libvirtd -"
       "A+ /var/lib/libvirt/shares - - - - default:group:libvirtd:rwx" # virtiofsd writes the files of guests as root; keep them editable for the group
     ];
