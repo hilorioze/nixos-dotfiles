@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   fetchurl,
+  kmod,
   lib,
   libarchive,
   stdenv,
@@ -46,7 +47,12 @@ in
       "nvidia"
     ];
 
-    nativeBuildInputs = [libarchive];
+    nativeBuildInputs = [
+      # keep-sorted start
+      kmod
+      libarchive
+      # keep-sorted end
+    ];
 
     installPhase = ''
       runHook preInstall
@@ -74,6 +80,9 @@ in
       for module in $nvidia/$modules/nvidia/*.ko.xz; do
         touch ''${module%.xz}.cer
       done
+
+      # the rpms leave the module index to the installer; nixos regenerates it only when it adds modules of its own, as the nvidia ones
+      depmod --basedir=$out $release
 
       runHook postInstall
     '';
