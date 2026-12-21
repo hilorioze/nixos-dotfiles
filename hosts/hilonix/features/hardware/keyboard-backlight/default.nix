@@ -1,4 +1,10 @@
-{pkgs, ...}: let
+{
+  # keep-sorted start
+  lib,
+  pkgs,
+  # keep-sorted end
+  ...
+}: let
   keyboardBacklightControl = pkgs.writers.writePython3 "keyboard-backlight-control" {
     doCheck = false; # treefmt already lints the script with ruff
   } (builtins.readFile ./keyboard-backlight-control.py);
@@ -13,7 +19,9 @@ in {
     SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="${keyboardVendorId}", ENV{ID_MODEL_ID}=="${keyboardProductId}", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="keyboard-backlight", TAG+="systemd", ENV{SYSTEMD_WANTS}+="keyboard-backlight-store.service"
   '';
 
-  systemd.services = {
+  systemd.services = let
+    keyboardConnected.unitConfig.ConditionPathExists = "/dev/keyboard-backlight"; # a display change with the keyboard unplugged has nothing to light
+  in {
     # the keyboard keeps the static effect and the brightness in its own memory and starts with them; set them once per connection
     keyboard-backlight-store.serviceConfig = {
       Type = "oneshot";
@@ -21,24 +29,32 @@ in {
       ExecStart = "${keyboardBacklightControl} store --color ${keyboardBacklightColor} --brightness ${toString keyboardBacklightBrightness}";
     };
 
-    keyboard-backlight = {
-      wantedBy = ["displays-on.target"];
+    keyboard-backlight = lib.mkMerge [
+      keyboardConnected
 
-      partOf = ["displays-on.target"]; # displays turning off stop the frames
+      {
+        wantedBy = ["displays-on.target"];
 
-      serviceConfig.ExecStart = "${keyboardBacklightControl} show --color ${keyboardBacklightColor} --repeat-interval 1"; # custom frames stay in the keyboard's ram, so repeating them doesn't wear its flash
-    };
+        partOf = ["displays-on.target"]; # displays turning off stop the frames
 
-    keyboard-backlight-off = {
-      wantedBy = ["displays-off.target"];
+        serviceConfig.ExecStart = "${keyboardBacklightControl} show --color ${keyboardBacklightColor} --repeat-interval 1"; # custom frames stay in the keyboard's ram, so repeating them doesn't wear its flash
+      }
+    ];
 
-      after = ["keyboard-backlight.service"]; # the frames stop before the black one, so the keyboard ends up dark
+    keyboard-backlight-off = lib.mkMerge [
+      keyboardConnected
 
-      serviceConfig = {
-        Type = "oneshot";
+      {
+        wantedBy = ["displays-off.target"];
 
-        ExecStart = "${keyboardBacklightControl} show --color 000000";
-      };
-    };
+        after = ["keyboard-backlight.service"]; # the frames stop before the black one, so the keyboard ends up dark
+
+        serviceConfig = {
+          Type = "oneshot";
+
+          ExecStart = "${keyboardBacklightControl} show --color 000000";
+        };
+      }
+    ];
   };
 }

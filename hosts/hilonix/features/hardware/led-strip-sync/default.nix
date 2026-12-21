@@ -21,7 +21,11 @@
   ledStripTurnOnCommand = "${ledStripControlCommand} on --color ${ledStripColor} --brightness ${toString ledStripBrightness}";
   ledStripTurnOffCommand = "${ledStripControlCommand} off";
 
-  ledStripService.serviceConfig.Type = "oneshot";
+  ledStripService = {
+    unitConfig.ConditionPathIsDirectory = "/sys/class/bluetooth"; # without an adapter the strip is out of reach; `bluetooth.service` checks the same
+
+    serviceConfig.Type = "oneshot";
+  };
 in {
   systemd = {
     tmpfiles.rules = ["f ${ledStripLock} 0644 root root -"];

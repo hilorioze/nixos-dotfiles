@@ -5,29 +5,46 @@
   # keep-sorted end
   ...
 }: let
-  setCaseLighting = lighting: "${lib.getExe pkgs.liquidctl} --vendor 0b05 --product 19af set sync color ${lighting}";
+  controllerVendorId = "0b05";
+  controllerProductId = "19af";
+
+  setCaseLighting = lighting: "${lib.getExe pkgs.liquidctl} --vendor ${controllerVendorId} --product ${controllerProductId} set sync color ${lighting}";
 in {
-  systemd.services = {
-    case-lighting = {
-      wantedBy = ["displays-on.target"];
+  services.udev.extraRules = ''
+    SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="${controllerVendorId}", ENV{ID_MODEL_ID}=="${controllerProductId}", SYMLINK+="case-lighting"
+  '';
 
-      serviceConfig = {
-        Type = "oneshot";
+  systemd.services = let
+    controllerConnected.unitConfig.ConditionPathExists = "/dev/case-lighting"; # a display change without the controller has nothing to light
+  in {
+    case-lighting = lib.mkMerge [
+      controllerConnected
 
-        ExecStart = setCaseLighting "static 002020"; # the controller has no brightness setting, so the color itself is dimmed: this is `00ffff` at 1/8
-      };
-    };
+      {
+        wantedBy = ["displays-on.target"];
 
-    case-lighting-off = {
-      wantedBy = ["displays-off.target"];
+        serviceConfig = {
+          Type = "oneshot";
 
-      after = ["case-lighting.service"]; # a turn-on that is still running finishes first, so the case ends up dark
+          ExecStart = setCaseLighting "static 002020"; # the controller has no brightness setting, so the color itself is dimmed: this is `00ffff` at 1/8
+        };
+      }
+    ];
 
-      serviceConfig = {
-        Type = "oneshot";
+    case-lighting-off = lib.mkMerge [
+      controllerConnected
 
-        ExecStart = setCaseLighting "off";
-      };
-    };
+      {
+        wantedBy = ["displays-off.target"];
+
+        after = ["case-lighting.service"]; # a turn-on that is still running finishes first, so the case ends up dark
+
+        serviceConfig = {
+          Type = "oneshot";
+
+          ExecStart = setCaseLighting "off";
+        };
+      }
+    ];
   };
 }
