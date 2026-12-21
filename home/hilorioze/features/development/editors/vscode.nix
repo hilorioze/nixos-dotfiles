@@ -10,14 +10,17 @@
     enable = true;
 
     # stable's recipe still removes the bundled ripgrep from a path 1.144.0 no longer has and fails to build
-    package = pkgs.unstablePkgs.vscode.overrideAttrs (oldAttrs: {
-      # append nil to `PATH`, so a devenv's own nil comes first
-      preFixup =
-        oldAttrs.preFixup
-        + ''
-          gappsWrapperArgs+=(--suffix PATH : ${lib.makeBinPath [pkgs.nil]})
-        '';
-    });
+    package =
+      (pkgs.unstablePkgs.vscode.override {
+        commandLineArgs = "--password-store=gnome-libsecret"; # kwallet is disabled; keep the encryption key of saved logins in keepassxc
+      }).overrideAttrs (oldAttrs: {
+        # append nil to `PATH`, so a devenv's own nil comes first
+        preFixup =
+          oldAttrs.preFixup
+          + ''
+            gappsWrapperArgs+=(--suffix PATH : ${lib.makeBinPath [pkgs.nil]})
+          '';
+      });
 
     mutableExtensionsDir = false;
 
