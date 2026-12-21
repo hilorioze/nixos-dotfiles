@@ -524,6 +524,15 @@
               conditions = ["[STATUS] == 200"];
             }
 
+            {
+              name = "restic";
+              group = "platform";
+
+              url = "https://restic.${config.networking.domain}";
+
+              conditions = ["[STATUS] == 401"]; # it has no page open without a login
+            }
+
             (mkSnmpExporterEndpoint "cex")
 
             (mkSnmpExporterEndpoint "fakesynology")
