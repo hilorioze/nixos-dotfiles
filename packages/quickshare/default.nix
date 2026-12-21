@@ -8,12 +8,12 @@
 }: let
   pname = "quickshare";
 
-  version = "0.6";
+  version = "0.7";
 
   src = fetchurl {
     url = "https://github.com/kidfromjupiter/nearby/releases/download/v${version}/QuickShare-x86_64.AppImage";
 
-    hash = "sha256-jIF/XsyhQwILexUvSyuGEplu9/IxRJCumAcgGzOUbFs=";
+    hash = "sha256-5jTANKzWyd1KAKaSFlepSqRjs4UL3gdJL+jfyO+4k7k=";
   };
 
   contents = appimageTools.extract {

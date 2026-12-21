@@ -22,14 +22,14 @@
 stdenv.mkDerivation (finalAttrs: {
   pname = "xash3d-fwgs";
 
-  version = "0-unstable-2026-12-17";
+  version = "0-unstable-2026-12-20";
 
   src = fetchFromGitHub {
     owner = "FWGS";
     repo = "xash3d-fwgs";
 
-    rev = "632197d5dbacbf493a18bdaf70f5a7a5fe97a147";
-    hash = "sha256-Au5dHLlJpYkE1g3UJjceJfTeYoqWF2mBW8gCF8he3zM=";
+    rev = "5c0b95ca825d4aec0facf64828c47f5e5ac95249";
+    hash = "sha256-fRLP81Sfz6XYvXGm3Y2VrYYsSJVy4N0XF+a4dIpLpz4=";
 
     fetchSubmodules = true;
   };

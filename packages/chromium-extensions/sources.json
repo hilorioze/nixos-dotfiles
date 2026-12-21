@@ -1,9 +1,9 @@
 {
   "chromium-extension-keepassxc-browser": {
     "id": "oboonakemofpalcgghocfoadofidjkkk",
-    "version": "1.10.4.1",
-    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MOXCMn7HCQysxnwmMl33z9w-PY03sl9yvOW7Q3K_NspBgpJJ2FDKEQX8dZC0iT0-YYz-YnhtMjEExG8zqnAXPusbkAxYGEe3jl6OHJNDctKcVJzfg9BS2puRVKB4G8AxlKa5VgeJQ_JrqSPYGs_K7q9gNWbOQAv/OBOONAKEMOFPALCGGHOCFOADOFIDJKKK_1_10_4_1.crx",
-    "hash": "sha256-rabNmvObnhSuu20w6sNltm6HBO8/3ORucbFf7CZGME4="
+    "version": "1.10.5",
+    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MM8cHArfetZDdMx04zfn7RcUE1x05JqYfcez9BAebLDwQ7ZDo5GVNt5un-7XLIJ6oKMqdneFzqwdRMaC5VXrzTZrUC46A-c1idx75NuPP_XjWOKK1zG4xmrWMYPFpAAxlKa5TvcaffQBM7jAJ7ElPzEDdUrsy7J/OBOONAKEMOFPALCGGHOCFOADOFIDJKKK_1_10_5_0.crx",
+    "hash": "sha256-QeGkbYJceSONDfwWzBrHMQJlSpeJIRgM0p5iu+7wbsQ="
   },
   "chromium-extension-playwright": {
     "id": "mmlmfjhmonkocbjadbfplnigmagldckm",
@@ -19,8 +19,8 @@
   },
   "chromium-extension-ublock-origin-lite": {
     "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
-    "version": "2026.1214.1444",
-    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MNSDVPpGAZxuZZGLI5uIDMD2IhwxCY7__D09BGpctvJo-6kmgsXbcqA3lT_KbAcwTNki9tcDUDPNopcl_t-02ZS7yZwYQzIpqAcoQbKieiqnmLr3SteIq6QmM2NmxdNAMZSmuWtvIGIDmyvLW396dXn7ZAdbHY2aw/DDKJIAHEJLHFCAFBDDMGIAHCPHECMPFH_2026_1214_1444_0.crx",
-    "hash": "sha256-6UR/b7pEtuqKjVrf+QLPNKVitqclZnDamKAbtp6OjCc="
+    "version": "2026.1218.1630",
+    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MNHIWTxU0nehdrrBgvWmrSgSEI8HZgwwpk2ynqsU3ibLGUH2gYIOvHnM5IJpLl9PxSeKIEdd-CJJpzdri7ivKXLLHASMIILqqXFYIMPz-hzh17-N5qL-K_rOzosiXQoAMZSmuVhXY9pmCG5A67wTXIdtfrcvwzTVg/DDKJIAHEJLHFCAFBDDMGIAHCPHECMPFH_2026_1218_1630_0.crx",
+    "hash": "sha256-RDxuNu4dRmALCyGDJ5P/ZReyl+zczd2VZuAUfIISNWk="
   }
 }
