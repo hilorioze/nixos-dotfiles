@@ -39,7 +39,7 @@ in {
       routers = {
         archisteamfarm-http = {
           entryPoints = ["http"];
-          rule = "Host(`archisteamfarm.${config.networking.fqdn}`)";
+          rule = "Host(`archisteamfarm.${config.networking.domain}`)";
 
           middlewares = ["redirect-to-https"];
 
@@ -48,7 +48,7 @@ in {
 
         archisteamfarm = {
           entryPoints = ["https"];
-          rule = "Host(`archisteamfarm.${config.networking.fqdn}`)";
+          rule = "Host(`archisteamfarm.${config.networking.domain}`)";
 
           service = "archisteamfarm";
         };

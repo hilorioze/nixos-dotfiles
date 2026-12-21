@@ -61,7 +61,7 @@
         {
           Services = [
             # keep-sorted start block=yes newline_separated=yes case=no by_regex=mkService\s+"([^"]+)
-            (mkService "ArchiSteamFarm" "archisteamfarm.png" "https://archisteamfarm.${de0Host}")
+            (mkService "ArchiSteamFarm" "archisteamfarm.png" "https://archisteamfarm.${config.networking.domain}")
 
             (mkService "Carcass" "mdi-cube-outline" "https://carcass.${config.networking.domain}")
 
