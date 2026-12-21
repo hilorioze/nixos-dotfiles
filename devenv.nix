@@ -68,6 +68,7 @@
             markdown-it-py
             plyvel
             pytapo
+            python-telegram-bot
             signify
             virt-firmware
             zeroconf

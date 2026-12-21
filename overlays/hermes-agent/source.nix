@@ -22,7 +22,13 @@ src: final: _prev: {
       ./steer-attachments-by-path.patch
       ./telegram-documents-by-path.patch
       ./telegram-inline-answers.patch
+      ./telegram-providers.patch
       # keep-sorted end
     ];
+
+    postPatch = ''
+      cp ${./byok.py} gateway/byok.py
+      cp ${./telegram_providers.py} plugins/platforms/telegram/telegram_providers.py
+    '';
   };
 }

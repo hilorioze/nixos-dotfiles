@@ -1,0 +1,241 @@
+diff --git a/gateway/run_agent_cache.py b/gateway/run_agent_cache.py
+index c40b1499..3a23e72e 100644
+--- a/gateway/run_agent_cache.py
++++ b/gateway/run_agent_cache.py
+@@ -166,6 +166,8 @@ class GatewayAgentCacheMixin:
+         from hermes_cli.runtime_provider import is_foreign_provider_endpoint
+         if is_foreign_provider_endpoint(provider, override.get("base_url")):
+             override["base_url"] = None  # left over from a switch that kept the previous provider's URL
++        if str(provider).startswith("byok-"):
++            override["base_url"] = None  # the provider proxy listens on a new port after every restart
+         if provider:
+             # Re-resolve credentials for the persisted provider. On failure (e.g. credentials removed
+             # since the switch) keep the credential-less override — _resolve_session_agent_runtime
+diff --git a/gateway/run_bootstrap.py b/gateway/run_bootstrap.py
+index 1e340ae9..653f0b8a 100644
+--- a/gateway/run_bootstrap.py
++++ b/gateway/run_bootstrap.py
+@@ -1019,6 +1019,8 @@ async def _start_gateway_runtime(config: Optional[GatewayConfig] = None, replace
+ 
+     # Config verdicts come before the duplicate-instance guard: `--replace` must not stop a healthy
+     # gateway for a launch that cannot start.
++    from gateway.byok import publish_config
++    await asyncio.to_thread(publish_config)  # before the first config read below
+     boot_baseline = await _boot_platform_baseline(config)  # the files as the read below sees them
+     resolved_config = config if config is not None else load_gateway_config_for_runner()
+     exit_on_invalid_api_port()
+diff --git a/gateway/run_busy.py b/gateway/run_busy.py
+index 684e2cc6..9ad31b85 100644
+--- a/gateway/run_busy.py
++++ b/gateway/run_busy.py
+@@ -1274,6 +1274,7 @@ class GatewayBusySessionMixin:
+         "status", "context", "restart", "approve", "deny", "pause", "discard", "agents", "bg", "btw",
+         "kanban", "busy", "yolo", "verbose", "footer", "mute", "help",
+         "profile", "login", "update", "version", "autoprune",
++        "providers",
+     )
+     # Dispatched only on the idle path (busy dispatch has its own allowlist).
+     _IDLE_COMMANDS = (
+diff --git a/gateway/run_turn_prepare.py b/gateway/run_turn_prepare.py
+index b9651e06..b8c060d2 100644
+--- a/gateway/run_turn_prepare.py
++++ b/gateway/run_turn_prepare.py
+@@ -313,6 +313,10 @@ class GatewayTurnPrepareMixin:
+             self._rehydrate_session_model_override(skey)
+         _override_state = self._peek_session_state(skey) if skey else None
+         override = _override_state.conversation.model_override if _override_state else None
++        if override and str(override.get("provider")).startswith("byok-"):
++            from gateway.run import _load_gateway_config
++            if override["provider"] not in (_load_gateway_config().get("providers") or {}):
++                override = {**override, "api_key": None}  # removed or turned off: resolve it again below, which falls back with a notice
+         managed_oauth = _session_override_uses_managed_oauth(override)
+         if override:
+             override_model = override.get("model", model)
+diff --git a/gateway/slash_commands_model.py b/gateway/slash_commands_model.py
+index 38ffa571..86182256 100644
+--- a/gateway/slash_commands_model.py
++++ b/gateway/slash_commands_model.py
+@@ -66,7 +66,9 @@ async def _persist_model_switch_to_config(result, config_path) -> None:
+     """Write-through a resolved /model switch to the profile config at ``config_path``, off the
+     event loop (the route comparison can do cold-start disk I/O)."""
+     from hermes_cli.model_switch import persist_model_selection
+-    await asyncio.to_thread(persist_model_selection, result, config_path)
++    from gateway.byok import save_default
++    if not await asyncio.to_thread(save_default, result.target_provider, model=result.new_model):
++        await asyncio.to_thread(persist_model_selection, result, config_path)
+ 
+ 
+ @dataclasses.dataclass
+@@ -165,6 +167,9 @@ class GatewayModelCommandsMixin:
+         skew_error = _model_switch_skew_guard()
+         if skew_error:
+             return None, skew_error
++        from gateway.byok import switch_provider
++        explicit_provider = await asyncio.to_thread(
++            switch_provider, explicit_provider, model=raw_input, routes=ctx.user_provs or {})
+         # Off-loop: switch_model() can hit a synchronous models.dev fetch (15s) on a cold cache.
+         result = await asyncio.to_thread(
+             switch_model, raw_input=raw_input, current_provider=ctx.current_provider,
+@@ -603,6 +608,18 @@ class GatewayModelCommandsMixin:
+             event=event, command="model", title=warning.title, message=message, handler=_on_cost_confirm,
+         )
+ 
++    async def _handle_providers_command(self, event: MessageEvent) -> Optional[str]:
++        """Handle /providers command — open the provider menu."""
++        source = await asyncio.to_thread(self._normalize_source_for_session_key, event.source)
++        adapter = self._delivery_adapter_for(source)
++        if adapter is None or getattr(type(adapter), "send_providers_menu", None) is None:
++            return "The provider menu isn't available on this platform."
++        result = await adapter.send_providers_menu(
++            chat_id=source.chat_id,
++            metadata=self._thread_metadata_for_source(source, self._reply_anchor_for_event(event)),
++        )
++        return None if result.success else "Couldn't open the provider menu. Try again."
++
+     async def _handle_model_command(self, event: MessageEvent) -> Optional[str]:
+         """Handle /model command — switch model. Taken under the switch lock BEFORE the first await so
+         concurrent commands commit in issue order (see ``_model_switch_lock``)."""
+diff --git a/hermes_cli/commands.py b/hermes_cli/commands.py
+index 5442adab..9f2ccdf6 100644
+--- a/hermes_cli/commands.py
++++ b/hermes_cli/commands.py
+@@ -185,6 +185,8 @@ COMMAND_REGISTRY: list[CommandDef] = [
+                args_hint="[model|reset] [--provider name] [--reasoning level] [--global|--session] [--refresh] | --runtime [auto|codex_app_server]",
+                folded_hints=(("model-runtime", "--runtime [auto|codex_app_server]"),),
+                busy_policy="reject", busy_handler="model", desktop="hidden"),
++    CommandDef("providers", "Add and manage API providers", "Configuration",
++               gateway_only=True, busy_policy="dispatch", desktop="messaging"),
+     CommandDef("personality", "Set a predefined personality", "Configuration",
+                args_hint="[name]", argument_mode="options"),
+     CommandDef("statusbar", "Toggle the context/model status bar", "Configuration",
+diff --git a/hermes_cli/commands_platforms.py b/hermes_cli/commands_platforms.py
+index af08baae..7cbcc88a 100644
+--- a/hermes_cli/commands_platforms.py
++++ b/hermes_cli/commands_platforms.py
+@@ -112,7 +112,7 @@ _TELEGRAM_PRIORITY_TIERS: dict[str, tuple[str, ...]] = {
+ # Built-ins that must survive Telegram's small visible menu cap (everything else stays
+ # dispatchable when typed). Order = rank: everyday, maintenance, mid-turn control, operational.
+ _TELEGRAM_MENU_PRIORITY = (
+-    "help", "new", "stop", "status", "resume", "model",
++    "help", "new", "stop", "status", "resume", "model", "providers",
+     "debug", "restart", "update", "verbose",
+     "approve", "deny", "queue", "steer", "bg", "btw",
+     "reasoning", "usage", "platforms", "profile", "whoami")
+diff --git a/hermes_cli/config.py b/hermes_cli/config.py
+index f620e88d..c6471759 100644
+--- a/hermes_cli/config.py
++++ b/hermes_cli/config.py
+@@ -2071,6 +2071,21 @@ def _strip_managed_keys_for_save(config: dict[str, Any]) -> dict[str, Any]:
+     return config
+ 
+ 
++def _restore_shadowed_values(config: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
++    """Keep the file's own values under managed leaves: they apply again once the managed layer drops the key."""
++    for dotted in managed_scope.managed_config_keys():
++        *parents, leaf = dotted.split(".")
++        section = cfg_get(raw, *parents) if parents else raw
++        if isinstance(section, dict) and leaf in section:
++            shadowed: Any = {leaf: copy.deepcopy(section[leaf])}
++            for parent in reversed(parents):
++                shadowed = {parent: shadowed}
++            config = _deep_merge(config, shadowed)
++        elif section is None and cfg_get(config, *parents) == {}:
++            _strip_dotted_keys(config, {".".join(parents)})  # a section only the managed layer has
++    return config
++
++
+ def _commented_sections_for_save(normalized: dict[str, Any]) -> Optional[str]:
+     """Commented-out example blocks for features that are off/unconfigured."""
+     parts = []
+@@ -2108,6 +2123,7 @@ def save_config(
+             _raw_for_paths = keeping_read_base(lambda: require_readable_config_before_write(config_path))
+             from hermes_cli.config_worker_save import rebase_for_save  # frozen-worker writes + merge_existing
+             config = rebase_for_save(config, _raw_for_paths, merge_existing)
++            config = _restore_shadowed_values(config, _raw_for_paths)
+             normalized = current_normalized = _canonicalize_config(config)
+             canonical_raw = _canonicalize_config(_raw_for_paths) if _raw_for_paths else {}
+             if _raw_for_paths:
+diff --git a/hermes_cli/model_switch.py b/hermes_cli/model_switch.py
+index 0fc17520..ff096221 100644
+--- a/hermes_cli/model_switch.py
++++ b/hermes_cli/model_switch.py
+@@ -1450,7 +1450,7 @@ def _switch_provider_label(st: _Switch) -> str:
+         custom_pdef = resolve_provider_full(st.target_provider, st.user_providers, st.custom_providers)
+         if custom_pdef is not None:
+             label = custom_pdef.name
+-    return label
++    return ((st.user_providers or {}).get(st.target_provider) or {}).get("name") or label
+ 
+ 
+ def _creds_for_switched_provider(st: _Switch) -> Optional[ModelSwitchResult]:
+diff --git a/plugins/platforms/telegram/adapter.py b/plugins/platforms/telegram/adapter.py
+index 19631373..f0f7c30a 100644
+--- a/plugins/platforms/telegram/adapter.py
++++ b/plugins/platforms/telegram/adapter.py
+@@ -2716,6 +2716,10 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         """Register every PTB handler on ``app`` (initial connect and the transient-init rebuild)."""
+         table = getattr(app, "handlers", None)
+         prior = {id(h) for hs in table.values() for h in hs} if isinstance(table, dict) else set()
++        from plugins.platforms.telegram.telegram_providers import ProvidersMenu
++        providers_menu = ProvidersMenu(self, app.bot)
++        app.add_handler(CallbackQueryHandler(providers_menu.tap, pattern="^pv:"))
++        app.add_handler(TelegramMessageHandler(filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND & providers_menu, providers_menu.receive))
+         app.add_handler(TelegramMessageHandler((filters.TEXT | rich_message_filter(filters)) & ~filters.COMMAND, self._handle_text_message))
+         app.add_handler(TelegramMessageHandler(filters.COMMAND, self._handle_command))
+         app.add_handler(TelegramMessageHandler(filters.LOCATION | getattr(filters, "VENUE", filters.LOCATION), self._handle_location_message))
+@@ -3932,6 +3936,10 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+                 return slug
+         return get_label
+ 
++    @staticmethod
++    def _picker_provider_label(providers: list, slug: str, get_label) -> str:
++        return next((p["name"] for p in providers if p["slug"] == slug and p.get("is_user_defined")), None) or get_label(slug)
++
+     async def send_model_picker(
+         self, chat_id: str, providers: list, current_model: str, current_provider: str, session_key: str,
+         on_model_selected, metadata: Optional[dict[str, Any]] = None) -> SendResult:
+@@ -3939,7 +3947,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         def build():
+             keyboard, provider_page_info = self._build_provider_keyboard(providers, 0)
+             text = self.format_message(
+-                self._provider_list_text(current_model, self._provider_get_label()(current_provider), provider_page_info)
++                self._provider_list_text(current_model, self._picker_provider_label(providers, current_provider, self._provider_get_label()), provider_page_info)
+             )
+ 
+             def _remember(msg):
+@@ -3951,6 +3959,17 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+             "send_model_picker", chat_id, metadata, build, thread_id=metadata.get("thread_id") if metadata else None,
+             reply_to_mode=self._reply_to_mode)
+ 
++    async def send_providers_menu(self, chat_id: str, metadata: Optional[dict[str, Any]] = None) -> SendResult:
++        """Inline-keyboard menu behind /providers; ``ProvidersMenu`` handles its taps."""
++        from plugins.platforms.telegram.telegram_providers import list_screen
++
++        def build():
++            text, keyboard = list_screen()
++            return self.format_message(text), keyboard, None
++        return await self._send_prompt(
++            "send_providers_menu", chat_id, metadata, build, thread_id=metadata.get("thread_id") if metadata else None,
++            reply_to_mode=self._reply_to_mode)
++
+     _PROVIDER_PAGE_SIZE = 10
+ 
+     async def send_choice_picker(
+@@ -4066,7 +4085,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         else:
+             buttons = [self._provider_button(p) for p in providers]
+         page_buttons, page_meta = self._format_choice_page(buttons, page, self._PROVIDER_PAGE_SIZE)
+-        return self._paged_keyboard(page_buttons, page_meta, "mpv", [InlineKeyboardButton(t("platform.telegram.picker.cancel"), callback_data="mx")])
++        return self._paged_keyboard(page_buttons, page_meta, "mpv", [InlineKeyboardButton("⚙ Providers", callback_data="pv:list"), InlineKeyboardButton(t("platform.telegram.picker.cancel"), callback_data="mx")])
+ 
+     def _build_model_keyboard(self, models: list, page: int, provider: Optional[dict] = None) -> tuple:
+         """Build paginated model buttons. Returns (keyboard, page_info_text). Window plans: each button
+@@ -4117,7 +4136,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         """Render the (folded, paginated) provider list."""
+         keyboard, provider_page_info = self._build_provider_keyboard(state["providers"], page)
+         try:
+-            provider_label = get_label(state["current_provider"])
++            provider_label = self._picker_provider_label(state["providers"], state["current_provider"], get_label)
+         except Exception:
+             provider_label = state["current_provider"]
+         await self._picker_edit(query, self._provider_list_text(state["current_model"], provider_label, provider_page_info), keyboard)

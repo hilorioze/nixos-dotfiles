@@ -6,9 +6,7 @@
   pkgs,
   # keep-sorted end
   ...
-}: let
-  usePlusVibe = name: name == "shared";
-in {
+}: {
   sops = {
     secrets = lib.mkMerge (lib.mapAttrsToList (name: _machine: let
         agentSecret.restartUnits = ["hermes-${name}.service"];
@@ -24,34 +22,29 @@ in {
 
         "services/hermes/agents/${name}/mcpproxy/api-key" = agentSecret;
 
-        "credentials/groq/api-key" = agentSecret;
+        "services/hermes/provider-keys/${name}" = agentSecret;
 
-        "credentials/plusvibe/api-key" = lib.mkIf (usePlusVibe name) agentSecret;
+        "credentials/groq/api-key" = agentSecret;
       })
       config.virtualisation.agentbox.machines);
 
     templates =
       lib.mapAttrs' (name: _machine:
         lib.nameValuePair "services/hermes/agents/${name}.env" {
-          content =
-            ''
-              TELEGRAM_BOT_TOKEN=${config.sops.placeholder."services/hermes/agents/${name}/telegram/bot-token"}
+          content = ''
+            TELEGRAM_BOT_TOKEN=${config.sops.placeholder."services/hermes/agents/${name}/telegram/bot-token"}
 
-              TELEGRAM_GROUP_ALLOWED_CHATS=${config.sops.placeholder."services/hermes/agents/${name}/telegram/chat"}
-              TELEGRAM_ALLOWED_USERS=${config.sops.placeholder."services/hermes/agents/${name}/telegram/allowed-users"}
+            TELEGRAM_GROUP_ALLOWED_CHATS=${config.sops.placeholder."services/hermes/agents/${name}/telegram/chat"}
+            TELEGRAM_ALLOWED_USERS=${config.sops.placeholder."services/hermes/agents/${name}/telegram/allowed-users"}
 
-              TELEGRAM_HOME_CHANNEL=${config.sops.placeholder."services/hermes/agents/${name}/telegram/chat"}
+            TELEGRAM_HOME_CHANNEL=${config.sops.placeholder."services/hermes/agents/${name}/telegram/chat"}
 
-              CLIPROXYAPI_API_KEY=${config.sops.placeholder."services/cliproxyapi/users/hermes-${name}/inference-key"}
+            CLIPROXYAPI_API_KEY=${config.sops.placeholder."services/cliproxyapi/users/hermes-${name}/inference-key"}
 
-              MCPPROXY_API_KEY=${config.sops.placeholder."services/hermes/agents/${name}/mcpproxy/api-key"}
+            MCPPROXY_API_KEY=${config.sops.placeholder."services/hermes/agents/${name}/mcpproxy/api-key"}
 
-              GROQ_API_KEY=${config.sops.placeholder."credentials/groq/api-key"}
-            ''
-            + lib.optionalString (usePlusVibe name) ''
-
-              PLUSVIBE_API_KEY=${config.sops.placeholder."credentials/plusvibe/api-key"}
-            '';
+            GROQ_API_KEY=${config.sops.placeholder."credentials/groq/api-key"}
+          '';
         })
       config.virtualisation.agentbox.machines;
   };
@@ -115,6 +108,7 @@ in {
 
           environment = {
             HERMES_HOME = "%S/${serviceConfig.StateDirectory}";
+            HERMES_MANAGED_DIR = "%t/${serviceConfig.RuntimeDirectory}/managed"; # the providers and the default model picked in telegram, merged over `config.yaml`
 
             CLIPROXYAPI_QUOTAS_URL = with config.systemd.services.cliproxyapi-quotas.environment; "http://${CLIPROXYAPI_QUOTAS_HOST}:${CLIPROXYAPI_QUOTAS_PORT}";
           };
@@ -139,14 +133,10 @@ in {
                   default = "codex/gpt-6.3-astra"; # at its default medium effort it beats sol at max on artificial analysis' index for less
                 };
 
-              providers =
-                {custom = cliproxyapi;} # a `providers` entry without an endpoint hides the live catalog from `/model`
-                // lib.optionalAttrs (usePlusVibe name) {
-                  plusvibe = {
-                    base_url = "https://gw.plusvibeapi.ru/v1";
-
-                    key_env = "PLUSVIBE_API_KEY";
-                  };
+              providers.custom =
+                cliproxyapi # a `providers` entry without an endpoint hides the live catalog from `/model`
+                // {
+                  name = "CLIProxyAPI";
                 };
 
               # the review after each turn rewrites skills and memory from the chat; astra turns consents given there into bans
@@ -311,11 +301,11 @@ in {
               };
             };
           in ''
-            mkdir --parents $HERMES_HOME/plugins/model-providers
+            mkdir --parents $HERMES_HOME/plugins/model-providers $RUNTIME_DIRECTORY/{cliproxyapi-quotas,managed}
 
             # hermes copies the provider directory with its permissions and can't rename a read-only copy; link the files into a writable directory
-            ln --symbolic --force --no-dereference ${pkgs.hermes-cliproxyapi-quotas}/* $RUNTIME_DIRECTORY
-            ln --symbolic --force --no-dereference $RUNTIME_DIRECTORY $HERMES_HOME/plugins/model-providers/cliproxyapi-quotas
+            ln --symbolic --force --no-dereference ${pkgs.hermes-cliproxyapi-quotas}/* $RUNTIME_DIRECTORY/cliproxyapi-quotas
+            ln --symbolic --force --no-dereference $RUNTIME_DIRECTORY/cliproxyapi-quotas $HERMES_HOME/plugins/model-providers/cliproxyapi-quotas
 
             ln --symbolic --force --no-dereference ${pkgs.hermes-open-topic} $HERMES_HOME/plugins/open-topic
 
@@ -346,10 +336,16 @@ in {
           serviceConfig = {
             User = config.users.users."hermes-${name}".name;
 
-            RuntimeDirectory = "hermes-${name}/cliproxyapi-quotas";
+            RuntimeDirectory = "hermes-${name}";
             StateDirectory = "hermes/${name}";
 
-            LoadCredential = ["ssh-key:${config.sops.secrets."services/hermes/agents/${name}/ssh/private-key".path}"]; # the sandbox hides `/run/secrets`
+            # the sandbox hides `/run/secrets`
+            LoadCredential = [
+              # keep-sorted start
+              "provider-key:${config.sops.secrets."services/hermes/provider-keys/${name}".path}"
+              "ssh-key:${config.sops.secrets."services/hermes/agents/${name}/ssh/private-key".path}"
+              # keep-sorted end
+            ];
 
             EnvironmentFile = config.sops.templates."services/hermes/agents/${name}.env".path;
 

@@ -3,6 +3,11 @@
 
   "executionEnvironments": [
     {
+      "root": "overlays/hermes-agent",
+
+      "extraPaths": [".devenv/profile/share/hermes-agent"]
+    },
+    {
       "root": "packages/hermes-cliproxyapi-quotas",
 
       "extraPaths": [".devenv/profile/share/hermes-agent"]
