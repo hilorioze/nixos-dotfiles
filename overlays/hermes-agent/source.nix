@@ -10,6 +10,7 @@ src: final: _prev: {
       ./cron-agent-reasoning-effort.patch
       ./cron-monitor-url-in-terminal.patch
       ./cron-scripts-in-terminal.patch
+      ./idle-compaction-in-background.patch
       ./image-cache-model-path.patch # the cache file part of https://github.com/NousResearch/hermes-agent/pull/128229; drop once it lands
       ./memory-diff.patch
       ./mid-turn-model-usage.patch
