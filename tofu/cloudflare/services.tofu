@@ -29,6 +29,7 @@ resource "cloudflare_dns_record" "service" {
     dashboard        = { host = "de0", proxied = true }
     grafana          = { host = "de0" }
     idm              = { host = "de0" }
+    lampac           = { host = "se0" }
     loki             = { host = "de0" }
     mud              = { host = "de0" }
     niks3            = { host = "de0" }

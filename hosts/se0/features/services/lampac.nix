@@ -65,7 +65,7 @@ in {
       "traefik.enable" = "true";
 
       "traefik.http.routers.lampac.entryPoints" = "http,https";
-      "traefik.http.routers.lampac.rule" = "Host(`lampac.${config.networking.fqdn}`)";
+      "traefik.http.routers.lampac.rule" = "Host(`lampac.${config.networking.domain}`)";
 
       "traefik.http.routers.lampac.service" = "lampac";
       "traefik.http.services.lampac.loadBalancer.server.port" = "9118";

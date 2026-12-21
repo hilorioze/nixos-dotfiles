@@ -73,7 +73,7 @@
 
           headscaleBaseUrl = hel0Config.services.headscale.settings.server_url;
 
-          lampacBaseUrl = "https://lampac.${hel0Host}";
+          lampacBaseUrl = "https://lampac.${config.networking.domain}";
 
           mailserverHost = hel0Config.mailserver.fqdn;
 

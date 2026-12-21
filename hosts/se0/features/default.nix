@@ -13,10 +13,13 @@
     ../../common/features/security/fail2ban.nix
     ../../common/features/services/monitoring/fluent-bit.nix
     ../../common/features/services/monitoring/node-exporter.nix
+    ../../common/features/services/web/traefik/podman.nix
     ../../common/features/services/web/traefik/traefik.nix
     ../../common/features/services/web/whoami.nix
     ../../common/features/storage/btrfs.nix
     ../../common/features/system/boot/systemd-boot.nix
+    ../../common/features/virtualisation/podman-auto-prune.nix
+    ../../common/features/virtualisation/podman.nix
     # keep-sorted end
 
     (inputs.import-tree.filterNot (path: path == "/default.nix") ./.) # this file is left out so it doesn't import itself
