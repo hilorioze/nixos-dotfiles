@@ -1,0 +1,112 @@
+diff --git a/plugins/platforms/telegram/adapter.py b/plugins/platforms/telegram/adapter.py
+index f0f7c30a..f19a496f 100644
+--- a/plugins/platforms/telegram/adapter.py
++++ b/plugins/platforms/telegram/adapter.py
+@@ -424,6 +424,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+     allow_from_covers_groups = True  # allow_from is global (DMs + groups); group_allow_from adds group-only users
+     splits_long_messages = True  # send() chunks via truncate_message(MAX_MESSAGE_LENGTH)
+     RICH_MESSAGE_MAX_CHARS = 32768  # Bot API 10.1 rich cap; above it use legacy chunking
++    _SPLIT_COMMENT_GAP_SECONDS = 3
+     _SPLIT_THRESHOLD = 4000  # chunk near this length ⇒ a client-side split continuation is almost certain
+     MEDIA_GROUP_WAIT_SECONDS = 1.5  # default album debounce; extra.media_group_wait_seconds overrides
+     HELD_INBOUND_MAX = 64  # inbound events held across a disconnect window; oldest dropped first
+@@ -531,6 +532,9 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         self._pending_photo_batches: dict[str, MessageEvent] = {}
+         self._pending_photo_batch_tasks: dict[str, asyncio.Task] = {}
+         self._media_group_events: dict[str, MessageEvent] = {}
++        self._ignored_albums: set[tuple[int, str]] = set()
++        self._ignored_parts: set[tuple[int, int]] = set()  # later parts of split comments, which don't start with ``//``
++        self._split_comments: dict[tuple, Message] = {}  # last near-limit part per chat, topic and sender
+         self._media_group_tasks: dict[str, asyncio.Task] = {}
+         # Flushes past their pop, by (family, key): a newer chunk must not cancel them (teardown still does).
+         self._committed_flush_tasks: dict[tuple[str, TextBatchKey], asyncio.Task] = {}
+@@ -2712,11 +2716,58 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         """Install the runner's root-DM topic-transfer hook (``dm_topic_auto_transfer``); None clears."""
+         self._topic_transfer_fn = fn
+ 
++    def _is_comment(self, msg) -> bool:
++        if not msg:
++            return False
++        return addressing_text(msg).lstrip().startswith("//") or (
++            (msg.chat.id, msg.message_id) in self._ignored_parts
++            or msg.media_group_id is not None and (msg.chat.id, msg.media_group_id) in self._ignored_albums)
++
++    @staticmethod
++    def _comment_lane(msg) -> tuple:
++        sender = msg.from_user or msg.sender_chat
++        return msg.chat.id, msg.message_thread_id if msg.is_topic_message else None, sender.id if sender else None
++
++    def _continues_comment(self, msg) -> bool:
++        """A client splits a >4096-char comment; only its first part starts with ``//``."""
++        if not msg or not msg.text or msg.text.startswith("/"):
++            return False
++        part = self._split_comments.get(self._comment_lane(msg))
++        return (part is not None and msg.message_id > part.message_id
++                and (msg.date - part.date).total_seconds() <= self._SPLIT_COMMENT_GAP_SECONDS)
++
++    async def _skip_comment(self, update, context) -> None:
++        from telegram.ext import ApplicationHandlerStop
++        msg = update.effective_message
++        if self._continues_comment(msg):
++            self._ignored_parts.add((msg.chat.id, msg.message_id))
++        if not self._is_comment(msg):
++            return
++        self._split_comments.pop(self._comment_lane(msg), None)
++        if len(msg.text or "") >= self._SPLIT_THRESHOLD:
++            self._split_comments[self._comment_lane(msg)] = msg
++        if msg.media_group_id:
++            # Telegram delivers the caption on one item, not necessarily the first to arrive.
++            album = (msg.chat.id, msg.media_group_id)
++            self._ignored_albums.add(album)
++            for key, event in list(self._media_group_events.items()):
++                if key.split("|", 1)[0] == msg.media_group_id and event.source.chat_id == str(msg.chat.id):
++                    self._media_group_events.pop(key)
++                    task = self._media_group_tasks.pop(key, None)
++                    if task:
++                        task.cancel()
++                    if absorbed := getattr(event, "_absorbed_text", None):
++                        absorbed._photo_claim = None
++                        self._enqueue_text_event(absorbed)  # typed before the album, not part of it
++        self._accept_update()
++        raise ApplicationHandlerStop
++
+     def _register_handlers(self, app) -> None:
+         """Register every PTB handler on ``app`` (initial connect and the transient-init rebuild)."""
+         table = getattr(app, "handlers", None)
+         prior = {id(h) for hs in table.values() for h in hs} if isinstance(table, dict) else set()
+         from plugins.platforms.telegram.telegram_providers import ProvidersMenu
++        app.add_handler(TelegramMessageHandler(filters.ALL, self._skip_comment), group=-1)
+         providers_menu = ProvidersMenu(self, app.bot)
+         app.add_handler(CallbackQueryHandler(providers_menu.tap, pattern="^pv:"))
+         app.add_handler(TelegramMessageHandler(filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND & providers_menu, providers_menu.receive))
+@@ -5793,7 +5844,8 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+ 
+     async def _cache_replied_media(self, msg: Any, event: MessageEvent) -> None:
+         """Cache media from the message this turn replies to, if any (see telegram_media_fetch)."""
+-        await cache_replied_media(self, msg, event)
++        if not self._is_comment(getattr(msg, "reply_to_message", None)):
++            await cache_replied_media(self, msg, event)
+ 
+     def _observed_media_source(self, msg: Message):
+         """Return (telegram_file_source, filename, mime, default_kind) or Nones."""
+@@ -6475,7 +6527,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+     def _reply_context(self, message: Message) -> tuple:
+         """``(reply_to_id, reply_to_text)`` for the replied-to message: Telegram's native partial quote
+         first, then text/caption (hidden link URLs inlined), rich echo, then the sent index."""
+-        if not message.reply_to_message:
++        if not message.reply_to_message or self._is_comment(message.reply_to_message):
+             return None, None
+         reply_to_id = str(message.reply_to_message.message_id)
+         quote = getattr(message, "quote", None)
+diff --git a/plugins/platforms/telegram/telegram_text_photo_pairing.py b/plugins/platforms/telegram/telegram_text_photo_pairing.py
+index a70f516b..6fca46ef 100644
+--- a/plugins/platforms/telegram/telegram_text_photo_pairing.py
++++ b/plugins/platforms/telegram/telegram_text_photo_pairing.py
+@@ -97,6 +97,7 @@ def absorb_claimed_text(adapter: Any, msg: Any, event: MessageEvent) -> None:
+     task = adapter._pending_text_batch_tasks.pop(key, None)
+     if task is not None and not task.done():
+         task.cancel()
++    event._absorbed_text = pending  # type: ignore[attr-defined]
+     event.text = with_comment(adapter, pending.text, event.text)
+     if CAPTION_TEXT_ATTR in event.__dict__:  # a document inlined its text: an album merge rebuilds from the caption
+         event.__dict__[CAPTION_TEXT_ATTR] = with_comment(adapter, pending.text, event.__dict__[CAPTION_TEXT_ATTR])

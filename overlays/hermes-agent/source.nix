@@ -24,6 +24,7 @@ src: final: _prev: {
       ./telegram-documents-by-path.patch
       ./telegram-inline-answers.patch
       ./telegram-providers.patch
+      ./telegram-skip-comments.patch
       # keep-sorted end
     ];
 
