@@ -29,7 +29,7 @@
 
         args = [
           "--extension"
-          "--executable-path=${lib.getExe config.programs.chromium.package}"
+          "--executable-path=${lib.getExe config.programs.chromium.finalPackage}"
 
           # nixpkgs' wrapper defaults to `chromium`, which playwright treats as chrome for testing and starts with `--no-sandbox` when the browser isn't running yet; with `--executable-path` set, the channel only decides that flag
           "--browser=chrome"

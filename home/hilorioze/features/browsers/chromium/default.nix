@@ -37,6 +37,8 @@
 
     package = pkgs.ungoogled-chromium;
 
+    commandLineArgs = ["--password-store=basic"]; # chromium drops every cookie when the keyring fails to give it the key, even after a cancelled keepassxc unlock
+
     # ungoogled-chromium never updates extensions from the web store; install the pinned crx files that `update-packages.yaml` keeps current
     extensions =
       map (crx: {
