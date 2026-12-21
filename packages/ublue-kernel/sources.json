@@ -1,10 +1,10 @@
 {
   "kernel": {
-    "version": "7.3.9-ogc1.1.fc45.x86_64",
-    "layerDigest": "143d16a91417fb17305e9c6aec961ad899ee4ede57efb44390943a53fdfc5656"
+    "version": "7.3.9-ogc2.1.fc45.x86_64",
+    "layerDigest": "59d6ac1e651447e37cadbc056c619819158a4d015e791b697e8a007bbba076a0"
   },
   "nvidiaModules": {
-    "layerDigest": "4c86cbdf2db55267407bc6b3b07af350000d69586c7f29df0dbb39bf8eef8f1d"
+    "layerDigest": "b8efe3c37218464092771db1136a44ba8bf21be79429ad8f9696b083e8998797"
   },
   "nvidia": {
     "version": "620.85.02",
