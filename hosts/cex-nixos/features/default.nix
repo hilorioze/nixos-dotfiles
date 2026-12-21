@@ -5,6 +5,7 @@
     ../../common/features/network/cloudflare-ddns-home.nix # always on at home
     ../../common/features/network/cloudflare-ddns.nix
     ../../common/features/network/dhcpcd.nix
+    ../../common/features/network/discovery-replies.nix # upnpc finds the router
     ../../common/features/network/netcat.nix
     ../../common/features/network/openssh.nix
     ../../common/features/network/sleep-proxy

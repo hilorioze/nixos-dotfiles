@@ -8,6 +8,7 @@
   rabbitmq = import ./rabbitmq.nix;
   sleep-proxy = import ./sleep-proxy.nix;
   tailnet = import ./tailnet.nix;
+  upnp = import ./upnp.nix;
   wake-on-demand = import ./wake-on-demand.nix;
   # keep-sorted end
 }
