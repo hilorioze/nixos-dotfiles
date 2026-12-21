@@ -26,7 +26,7 @@ resource "cloudflare_dns_record" "service" {
     # keep-sorted start
     archisteamfarm               = { host = "se0" }
     carcass                      = { host = "se0" }
-    codex-radar                  = { host = "de0", proxied = true }
+    codex-radar                  = { host = "se0", proxied = true }
     dashboard                    = { host = "de0", proxied = true }
     grafana                      = { host = "de0" }
     idm                          = { host = "de0" }
