@@ -23,8 +23,6 @@
       allowedHosts = "dashboard.${config.networking.domain}";
 
       services = let
-        de0Host = outputs.nixosConfigurations.de0.config.networking.fqdn;
-
         mkService = name: icon: href: {
           ${name} = {
             inherit href icon;
@@ -67,11 +65,11 @@
 
             (mkService "Codex Radar" "mdi-radar" "https://codex-radar.${config.networking.domain}")
 
-            (mkService "Twitch Drops Miner (caligula)" "twitch.svg" "https://twitch-drops-miner-caligula.${de0Host}")
+            (mkService "Twitch Drops Miner (caligula)" "twitch.svg" "https://twitch-drops-miner-caligula.${config.networking.domain}")
 
-            (mkService "Twitch Drops Miner (hilorioze)" "twitch.svg" "https://twitch-drops-miner-hilorioze.${de0Host}")
+            (mkService "Twitch Drops Miner (hilorioze)" "twitch.svg" "https://twitch-drops-miner-hilorioze.${config.networking.domain}")
 
-            (mkService "Twitch Drops Miner (zikkk)" "twitch.svg" "https://twitch-drops-miner-zikkk.${de0Host}")
+            (mkService "Twitch Drops Miner (zikkk)" "twitch.svg" "https://twitch-drops-miner-zikkk.${config.networking.domain}")
             # keep-sorted end
           ];
         }

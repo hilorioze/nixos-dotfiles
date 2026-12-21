@@ -36,7 +36,7 @@ entries:
       attrs:
         <<: *provider
 
-        external_host: https://twitch-drops-miner-caligula.de0.@domain@
+        external_host: https://twitch-drops-miner-caligula.@domain@
 
     - model: authentik_core.application
       identifiers:
@@ -67,7 +67,7 @@ entries:
       attrs:
         <<: *provider
 
-        external_host: https://twitch-drops-miner-hilorioze.de0.@domain@
+        external_host: https://twitch-drops-miner-hilorioze.@domain@
 
     - model: authentik_core.application
       identifiers:
@@ -98,7 +98,7 @@ entries:
       attrs:
         <<: *provider
 
-        external_host: https://twitch-drops-miner-zikkk.de0.@domain@
+        external_host: https://twitch-drops-miner-zikkk.@domain@
 
     - model: authentik_core.application
       identifiers:

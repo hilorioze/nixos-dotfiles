@@ -589,6 +589,18 @@
             (mkTraefikDashboardEndpoint se0Config)
             # keep-sorted end
           ]
+          ++ map (name: {
+            inherit name;
+            group = "services";
+
+            url = "https://${name}.${config.networking.domain}/health";
+
+            conditions = [
+              "[STATUS] == 200"
+
+              "[BODY].status == ok"
+            ];
+          }) (lib.filter (lib.hasPrefix "twitch-drops-miner-") (lib.attrNames se0Config.virtualisation.oci-containers.containers))
           ++ mkAgentboxZoneEndpoints "agentbox" de0Config.virtualisation.agentbox.domain
           ++ lib.concatLists (lib.mapAttrsToList (name: _machine: let
               zone = "${name}.${de0Config.virtualisation.agentbox.domain}";

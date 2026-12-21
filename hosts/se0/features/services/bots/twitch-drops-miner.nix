@@ -6,7 +6,7 @@
   # keep-sorted end
   ...
 }: let
-  # each also needs its block in `authentik/twitch-drops-miner.yaml`
+  # each also needs its dns record and its block in de0's `authentik/twitch-drops-miner.yaml`
   users = [
     # keep-sorted start
     "caligula"
@@ -27,7 +27,7 @@
         environment = {
           # twitch answers the login chromium with "your browser is not currently supported" unless its timezone matches the ip's location; the image has no `/etc/localtime`
           # see: https://github.com/fireph/docker-twitch-drops-miner/issues/73
-          TZ = "Europe/Berlin";
+          TZ = "Europe/Stockholm";
 
           # truststore reapplies default verify paths per tls connection and the bundled openssl 3.0 appends a `/usr/lib/ssl/certs` store lookup each time, so every handshake rescans that directory once per past connection; a missing directory keeps the store lookup from being added while `cert.pem` still supplies the roots
           # see: https://github.com/sethmlarson/truststore/issues/212
@@ -38,12 +38,12 @@
           "traefik.enable" = "true";
 
           "traefik.http.routers.twitch-drops-miner-${name}-http.entryPoints" = "http";
-          "traefik.http.routers.twitch-drops-miner-${name}-http.rule" = "Host(`twitch-drops-miner-${name}.${config.networking.fqdn}`)";
+          "traefik.http.routers.twitch-drops-miner-${name}-http.rule" = "Host(`twitch-drops-miner-${name}.${config.networking.domain}`)";
           "traefik.http.routers.twitch-drops-miner-${name}-http.middlewares" = "redirect-to-https@file";
           "traefik.http.routers.twitch-drops-miner-${name}-http.service" = "noop@internal";
 
           "traefik.http.routers.twitch-drops-miner-${name}.entryPoints" = "https";
-          "traefik.http.routers.twitch-drops-miner-${name}.rule" = "Host(`twitch-drops-miner-${name}.${config.networking.fqdn}`)";
+          "traefik.http.routers.twitch-drops-miner-${name}.rule" = "Host(`twitch-drops-miner-${name}.${config.networking.domain}`)";
           "traefik.http.routers.twitch-drops-miner-${name}.middlewares" = "oidc-login@file";
           "traefik.http.routers.twitch-drops-miner-${name}.service" = "twitch-drops-miner-${name}";
 
@@ -84,21 +84,6 @@
     users;
 in {
   virtualisation.oci-containers.containers = lib.attrsets.mergeAttrsList userContainersList;
-
-  services.gatus.settings.endpoints =
-    map (name: {
-      name = "twitch-drops-miner-${name}";
-      group = "services";
-
-      url = "https://twitch-drops-miner-${name}.${config.networking.fqdn}/health";
-
-      conditions = [
-        "[STATUS] == 200"
-
-        "[BODY].status == ok"
-      ];
-    })
-    users;
 
   systemd.tmpfiles.rules = [
     "d /tmp/twitch-drops-miner-cache 2777 nobody nogroup -" # workaround for `Error: statfs /tmp/twitch-drops-miner-cache: no such file or directory`

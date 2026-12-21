@@ -24,18 +24,21 @@ resource "cloudflare_dns_record" "website_www" {
 resource "cloudflare_dns_record" "service" {
   for_each = {
     # keep-sorted start
-    archisteamfarm   = { host = "se0" }
-    carcass          = { host = "de0" }
-    codex-radar      = { host = "de0", proxied = true }
-    dashboard        = { host = "de0", proxied = true }
-    grafana          = { host = "de0" }
-    idm              = { host = "de0" }
-    lampac           = { host = "se0" }
-    loki             = { host = "de0" }
-    mud              = { host = "de0" }
-    niks3            = { host = "de0" }
-    status           = { host = "de0", proxied = true }
-    telegram-bot-api = { host = "hel0" }
+    archisteamfarm               = { host = "se0" }
+    carcass                      = { host = "de0" }
+    codex-radar                  = { host = "de0", proxied = true }
+    dashboard                    = { host = "de0", proxied = true }
+    grafana                      = { host = "de0" }
+    idm                          = { host = "de0" }
+    lampac                       = { host = "se0" }
+    loki                         = { host = "de0" }
+    mud                          = { host = "de0" }
+    niks3                        = { host = "de0" }
+    status                       = { host = "de0", proxied = true }
+    telegram-bot-api             = { host = "hel0" }
+    twitch-drops-miner-caligula  = { host = "se0" }
+    twitch-drops-miner-hilorioze = { host = "se0" }
+    twitch-drops-miner-zikkk     = { host = "se0" }
     # keep-sorted end
   }
 
