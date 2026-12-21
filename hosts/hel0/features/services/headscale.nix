@@ -279,15 +279,6 @@ in {
               dst = ["*:4444"];
             }
 
-            # everyone can play mud on de0; split dns sends tailnet clients to its tailnet address
-            {
-              action = "accept";
-
-              src = ["*"];
-
-              dst = ["tag:de0:4000"];
-            }
-
             # de0 (prometheus, gatus) scrapes node-exporter on other hosts
             {
               action = "accept";
@@ -328,30 +319,6 @@ in {
                 # keep-sorted start
                 "tag:cex:9116"
                 "tag:fakesynology:9116"
-                # keep-sorted end
-              ];
-            }
-
-            # hel0 mailserver reaches authentik's ldaps on de0
-            {
-              action = "accept";
-
-              src = ["tag:hel0"];
-
-              dst = ["tag:de0:6636"];
-            }
-
-            # de0 (gatus) checks mailserver health on hel0
-            {
-              action = "accept";
-
-              src = ["tag:de0"];
-
-              dst = [
-                # keep-sorted start
-                "tag:hel0:4190"
-                "tag:hel0:465"
-                "tag:hel0:993"
                 # keep-sorted end
               ];
             }
@@ -436,22 +403,6 @@ in {
               ];
             }
 
-            # traefik on the other hosts asks authentik's embedded outpost on de0 whether a request may pass
-            {
-              action = "accept";
-
-              src = [
-                # keep-sorted start
-                "tag:cex-nixos"
-                "tag:fakesynology-nixos"
-                "tag:hel0"
-                "tag:se0"
-                # keep-sorted end
-              ];
-
-              dst = ["tag:de0:9443"];
-            }
-
             # the sleep proxies tell each other which of them took a sleeping host's node
             (let
               proxyTags = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.networking.sleepProxy.priority != null) outputs.nixosConfigurations);
@@ -504,28 +455,16 @@ in {
               dst = ["group:servers:22"] ++ map (name: "tag:${name}:22") (lib.attrNames outputs.deploy.nodes);
             }
 
-            # everyone can reach the https services of the public servers; split dns sends tailnet clients to their tailnet addresses
+            # everyone can reach the ports the servers open to the internet; split dns sends tailnet clients to their tailnet addresses
             {
               action = "accept";
 
               src = ["*"];
 
-              dst = [
-                # keep-sorted start
-                "tag:de0:443"
-                "tag:hel0:443"
-                "tag:se0:443"
-                # keep-sorted end
-              ];
-            }
-
-            # everyone can reach factorio server on hel0
-            {
-              action = "accept";
-
-              src = ["*"];
-
-              dst = ["tag:hel0:${toString config.services.factorio.port}"];
+              dst =
+                lib.mapAttrsToList (name: _: let
+                  inherit (outputs.nixosConfigurations.${name}.config.networking) firewall;
+                in "tag:${name}:${lib.concatMapStringsSep "," toString (lib.unique (firewall.allowedTCPPorts ++ firewall.allowedUDPPorts))}") (lib.importJSON ../../../servers.json);
             }
           ];
 
