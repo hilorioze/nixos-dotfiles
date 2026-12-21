@@ -10,6 +10,10 @@ on:
     types:
       - completed
 
+  schedule:
+    # run daily at 00:30 utc
+    - cron: '30 0 * * *'
+
   workflow_call:
 
 jobs:
@@ -64,3 +68,16 @@ jobs:
             --squash \
             --delete-branch \
             --match-head-commit ${{ github.event.workflow_run.head_sha }}
+
+  # merge pull requests with a `/schedule <date>` line once the date passes
+  merge-scheduled:
+    if: github.event_name == 'schedule'
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: gr2m/merge-schedule-action@a9b6ddcf1282dfd66907bda8e7941dff59f03bad # v2.7.0
+        with:
+          merge_method: squash
+        env:
+          GITHUB_TOKEN: ${{ secrets.AUTO_MERGE_PAT }} # merges through `github.token` trigger no builds on main
