@@ -32,30 +32,34 @@
       ipv6 = "none";
     };
 
-    updateCron = "@once"; # whatever holds the host's address restarts it on every change
+    updateCron = "@once"; # whatever holds the host's address starts it again on every change
   };
 
   # each host runs only one of these, so only its hook fires
   networking = let
-    restartUpdate = "${lib.getExe' config.systemd.package "systemctl"} restart --no-block cloudflare-ddns.service";
+    startUpdate = "${lib.getExe' config.systemd.package "systemctl"} start --no-block cloudflare-ddns.service"; # not `restart`: the stop cuts off a running update, which then exits with a failure, as the one `network-online.target` starts while the connection comes up at boot
   in {
     networkmanager.dispatcherScripts = [
       {
         source = pkgs.writeShellScript "nm-cloudflare-ddns.sh" ''
           case $NM_DISPATCHER_ACTION in
             up|dhcp4-change)
-              ${restartUpdate}
+              ${startUpdate}
               ;;
           esac
         '';
       }
     ];
 
-    dhcpcd.runHook = ''
-      if [ -n "$new_ip_address" ] && [ "$new_ip_address" != "$old_ip_address" ]; then
-        ${restartUpdate}
-      fi
-    '';
+    dhcpcd = {
+      wait = "ipv4"; # hold `network-online.target` until the ipv4 lease, the address the first update reads; by default a router advertisement alone reaches it
+
+      runHook = ''
+        if [ -n "$new_ip_address" ] && [ "$new_ip_address" != "$old_ip_address" ]; then
+          ${startUpdate}
+        fi
+      '';
+    };
   };
 
   # dhcpcd runs its hooks as its own unprivileged user, named so by the nixpkgs module
@@ -64,7 +68,7 @@
 
     extraConfig = ''
       polkit.addRule(function (action, subject) {
-        if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("unit") == "cloudflare-ddns.service" && action.lookup("verb") == "restart" && subject.user == "dhcpcd") {
+        if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("unit") == "cloudflare-ddns.service" && action.lookup("verb") == "start" && subject.user == "dhcpcd") {
           return polkit.Result.YES;
         }
       });
@@ -74,7 +78,7 @@
   systemd.services.cloudflare-ddns = {
     after = ["nss-lookup.target"];
 
-    startLimitIntervalSec = 0; # the hooks above restart it for every interface that comes up, all within a second when networkmanager itself restarts; don't fail on systemd's start limit
+    startLimitIntervalSec = 0; # the hooks above start it for every interface that comes up, all within a second when networkmanager itself restarts; don't fail on systemd's start limit
 
     serviceConfig.RestrictAddressFamilies = ["AF_UNIX"]; # reach nsncd while tailscale's dns in `/etc/resolv.conf` is still starting
   };
