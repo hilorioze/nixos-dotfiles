@@ -8,7 +8,7 @@
   system.deployGuard = let
     guests = pkgs.lib.escapeShellArgs (builtins.attrNames config.virtualisation.agentbox.machines);
   in {
-    checkHealth = pkgs.writeShellScript "check-de0" ''
+    checkHealth = pkgs.writeShellScript "check-se0" ''
       set -uo pipefail
       export PATH=${pkgs.lib.makeBinPath (with pkgs; [
         # keep-sorted start
@@ -32,7 +32,7 @@
       }
 
       for service in claude-code-gateway cliproxyapi; do
-        probe "$service.${config.networking.fqdn}" /healthz | jq --exit-status '.status == "ok"' >/dev/null || {
+        probe "$service.${config.networking.domain}" /healthz | jq --exit-status '.status == "ok"' >/dev/null || {
           echo "$service unavailable" >&2
           result=1
         }
@@ -74,7 +74,7 @@
       exit $result
     '';
 
-    recoverServices = pkgs.writeShellScript "recover-de0" ''
+    recoverServices = pkgs.writeShellScript "recover-se0" ''
       set -u
       for name in ${guests}; do
         systemctl start --no-block "systemd-nspawn@agentbox-$name.service" "hermes-$name.service"
@@ -83,7 +83,7 @@
       systemctl start --no-block cliproxyapi.service claude-code-gateway.service
 
       # a busy traefik can stop serving tls while its unit stays active
-      if ! ${pkgs.curl}/bin/curl --cacert ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt --noproxy '*' --silent --fail --max-time 4 --resolve cliproxyapi.${config.networking.fqdn}:443:127.0.0.1 https://cliproxyapi.${config.networking.fqdn}/healthz >/dev/null; then
+      if ! ${pkgs.curl}/bin/curl --cacert ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt --noproxy '*' --silent --fail --max-time 4 --resolve cliproxyapi.${config.networking.domain}:443:127.0.0.1 https://cliproxyapi.${config.networking.domain}/healthz >/dev/null; then
         systemctl restart --no-block traefik.service
       fi
     '';
