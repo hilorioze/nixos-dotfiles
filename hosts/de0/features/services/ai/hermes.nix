@@ -118,6 +118,8 @@
               key_env = "CLIPROXYAPI_API_KEY";
             };
 
+            telegramApiUrl = "https://telegram-bot-api.${config.networking.domain}"; # hel0's bot api server takes files up to 2 GB
+
             settings = {
               # cliproxyapi serves every model; `/model` and `/reasoning` switch the model and its effort for the chat's session
               model =
@@ -170,11 +172,28 @@
                 ssh_key = "/run/credentials/hermes-${name}.service/ssh-key";
               };
 
-              # every mcp server runs in the agentbox, behind its mcpproxy, which the agent manages itself
-              mcp_servers.mcpproxy = {
-                url = "http://${machine.address}:${toString config.virtualisation.agentbox.mcpProxy.port}/mcp";
+              mcp_servers = {
+                # every mcp server the agent installs runs in the agentbox, behind its mcpproxy
+                mcpproxy = {
+                  url = "http://${machine.address}:${toString config.virtualisation.agentbox.mcpProxy.port}/mcp";
 
-                headers.X-API-Key = "\${MCPPROXY_API_KEY}"; # hermes fills it in from its environment when it connects
+                  headers.X-API-Key = "\${MCPPROXY_API_KEY}"; # hermes fills it in from its environment when it connects
+                };
+
+                # runs here, so the bot token stays out of the agentbox
+                telegram = {
+                  command = lib.getExe pkgs.dynamic-telegram-bot-api-mcp;
+
+                  env = {
+                    TELEGRAM_BOT_TOKEN = "\${TELEGRAM_BOT_TOKEN}";
+
+                    TELEGRAM_API_BASE_URL = telegramApiUrl;
+
+                    TELEGRAM_SCHEMA_MAX_AGE_HOURS = toString (10 * 365 * 24); # the catalog in the package is read-only, so a refresh at start can only fail
+                  };
+
+                  tools.exclude = ["telegram_refresh_schema"]; # it would write the catalog
+                };
               };
 
               plugins.enabled = ["open-topic"]; # hermes finds plugins in `$HERMES_HOME/plugins` but loads only the ones listed here
@@ -213,6 +232,8 @@
 
                     Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
 
+                    The `telegram` tools reach the whole Bot API with the token of your gateway: `telegram_search_methods` finds a method, `telegram_get_method` lists its parameters and `telegram_call_method` runs it, where deleting and banning methods need `confirm: true`. Your gateway receives its messages with `getUpdates`, so calling `getUpdates`, `setWebhook`, `deleteWebhook`, `logOut` or `close` on your bot cuts it off.
+
                     To stay silent in Telegram, reply with exactly `[SILENT]`. An empty response triggers retries.
                   ''
                   + lib.optionalString (name == "hilorioze") ''
@@ -240,12 +261,10 @@
 
               gateway.max_inbound_media_bytes = 2 * 1024 * 1024 * 1024; # hermes refuses received files over 128 MiB by default; take files up to the 2 GiB its telegram adapter allows with a bot api server
 
-              platforms.telegram.extra = let
-                apiUrl = "https://telegram-bot-api.${config.networking.domain}"; # hel0's bot api server takes files up to 2 GB
-              in {
-                base_url = apiUrl;
+              platforms.telegram.extra = {
+                base_url = telegramApiUrl;
 
-                base_file_url = apiUrl;
+                base_file_url = telegramApiUrl;
 
                 allow_silence = true; # accept `[SILENT]` even on replies to the bot
               };
