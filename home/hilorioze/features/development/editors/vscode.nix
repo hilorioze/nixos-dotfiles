@@ -90,6 +90,8 @@
 
         "git.confirmSync" = false; # disable the boring confirmation dialog on every push
 
+        "githubPullRequests.createOnPublishBranch" = "never";
+
         "terminal.integrated.stickyScroll.enabled" = false; # disable the weird-looking and obstructive block in the terminal header
         "terminal.integrated.env.linux".EDITOR = "${lib.getExe config.programs.vscode.package} --wait";
 
