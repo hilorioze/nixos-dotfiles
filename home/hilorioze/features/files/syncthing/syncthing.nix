@@ -21,10 +21,10 @@
       devices = {
         # keep-sorted start
         agentbox-hilorioze.id = "TMPMR7N-X2LPFNM-CYWPLTG-VEX74EH-J5Y6J7Q-FEORRMF-VKMRUXJ-IKDHNQL";
-        de0.id = "OEB2SDB-6WQEXX5-D5FBIJY-GBFA7GN-EQ7K73O-OWXUKZC-5U6ZDEU-TZQCVA4";
         hilonix.id = "GFGZO74-4OYK3ER-NTZYIJN-OLC6GYO-2EVMICU-HKZPQES-SFZMO7A-YDFS6AZ";
         lelonix.id = "JQI5YOS-SSATHW7-2474YVF-JHB32UO-53NLVN2-HCXT7S5-74TI6MT-6HCD7QC";
         philone.id = "VHDWD3D-HFPWFYH-BZZAWGB-F62N6XS-QFND3NG-XZKLAX2-MOEX46X-CUXXIQX";
+        se0.id = "OEB2SDB-6WQEXX5-D5FBIJY-GBFA7GN-EQ7K73O-OWXUKZC-5U6ZDEU-TZQCVA4";
         # keep-sorted end
       };
 
@@ -43,7 +43,7 @@
 
           # always-on relay between devices; only holds the encrypted data
           {
-            name = "de0";
+            name = "se0";
 
             encryptionPasswordFile = config.sops.secrets."apps/syncthing/folders/sync/encryption-password".path;
           }

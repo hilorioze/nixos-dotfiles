@@ -48,7 +48,7 @@ entries:
 
         redirect_uris:
           - matching_mode: strict
-            url: https://claude-code-gateway.de0.@domain@/device/callback
+            url: https://claude-code-gateway.@domain@/device/callback
 
         signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
 
@@ -59,7 +59,7 @@ entries:
         name: Claude Code
         provider: !KeyOf claude-code-gateway-provider
 
-        meta_launch_url: https://claude-code-gateway.de0.@domain@/device
+        meta_launch_url: https://claude-code-gateway.@domain@/device
 
         policy_engine_mode: any
 

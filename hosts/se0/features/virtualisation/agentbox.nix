@@ -28,7 +28,7 @@
 
       internalInterfaces = ["agentbox"];
 
-      externalInterface = "enp0s3";
+      externalInterface = "enp0s6";
     };
 
     # keep agentboxes off the host's private networks, the tailnet, cloud metadata and each other; only the internet stays reachable
@@ -45,7 +45,7 @@
           iifname "agentbox" oifname != "${config.networking.nat.externalInterface}" ct state != { established, related } drop
         }
 
-        # fixed-output builds share de0's network, and agentboxes start them through de0's nix daemon; keep them off de0's own addresses and the private networks too, all but the tailnet's dns, which de0 resolves through
+        # fixed-output builds share se0's network, and agentboxes start them through se0's nix daemon; keep them off se0's own addresses and the private networks too, all but the tailnet's dns, which se0 resolves through
         chain output {
           type filter hook output priority filter; policy accept;
 
@@ -116,7 +116,7 @@
     };
   };
 
-  # the substituters of the agentboxes' `nixConfig`, which de0's daemon refuses an untrusted user unless it trusts them itself
+  # the substituters of the agentboxes' `nixConfig`, which se0's daemon refuses an untrusted user unless it trusts them itself
   nix.settings = {
     trusted-substituters = [
       # keep-sorted start
@@ -125,11 +125,11 @@
       # keep-sorted end
     ];
 
-    extra-trusted-public-keys = ["cache.thalheim.io-1:R7msbosLEZKrxk/lKxf9BTjOOH7Ax3H0Qj0/6wiHOgc="]; # nix-community's is de0's own
+    extra-trusted-public-keys = ["cache.thalheim.io-1:R7msbosLEZKrxk/lKxf9BTjOOH7Ax3H0Qj0/6wiHOgc="]; # nix-community's is se0's own
   };
 
   systemd = {
-    # cap all agentboxes together: their memory hogs reclaim and get oom-killed inside the cap instead of swapping de0's own services out
+    # cap all agentboxes together: their memory hogs reclaim and get oom-killed inside the cap instead of swapping se0's own services out
     slices.machine-agentbox.sliceConfig = {
       MemoryHigh = "5G";
       MemoryMax = "6G";
@@ -208,13 +208,13 @@
             Files = {
               PrivateUsersOwnership = "auto";
 
-              # every agentbox shares de0's store: reads it, and writes through de0's daemon as an untrusted user; nix picks the daemon on its own while it can't write the state
+              # every agentbox shares se0's store: reads it, and writes through se0's daemon as an untrusted user; nix picks the daemon on its own while it can't write the state
               BindReadOnly = map (path: "${path}:${path}:idmap") [
                 "/nix/store"
                 "/nix/var/nix"
               ];
 
-              # its generations and roots, where de0's garbage collection finds them
+              # its generations and roots, where se0's garbage collection finds them
               Bind = map (directory: "/nix/var/nix/${directory}/per-container/agentbox-${name}:/nix/var/nix/${directory}:idmap") [
                 "gcroots"
                 "profiles"
@@ -237,7 +237,7 @@
 
           unitConfig.StartLimitIntervalSec = 0; # a booting agentbox adds a burst of roots, each a trigger
 
-          # nix records an indirect root, such as a `result` link or a profile in a home, by the path the agentbox sees, which de0's garbage collection resolves against its own root and then deletes as stale; keep each through the same path inside the agentbox's root
+          # nix records an indirect root, such as a `result` link or a profile in a home, by the path the agentbox sees, which se0's garbage collection resolves against its own root and then deletes as stale; keep each through the same path inside the agentbox's root
           script = ''
             for root in /nix/var/nix/gcroots/auto/*; do
               target=$(readlink $root)
@@ -290,7 +290,7 @@
           };
 
           script = ''
-            # one install at a time: several at once exhaust de0's memory and cpu
+            # one install at a time: several at once exhaust se0's memory and cpu
             flock /run/lock/agentbox-bootstrap \
               nix build --no-link --profile /nix/var/nix/profiles/per-container/agentbox-${name}/system ${machine.flake}#nixosConfigurations.agentbox-${name}.config.system.build.toplevel
 

@@ -7,7 +7,7 @@
   # keep-sorted end
   ...
 }: let
-  domain = outputs.nixosConfigurations.de0.config.networking.domain;
+  domain = outputs.nixosConfigurations.se0.config.networking.domain;
   providerURL = "https://idm.${domain}";
 
   thunderbirdOAuthProvider = pkgs.callPackage ../../../../../packages/thunderbird-oauth-provider {

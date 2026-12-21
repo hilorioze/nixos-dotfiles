@@ -12,7 +12,7 @@
   directory = "/var/lib/${stateDirectory}";
 
   apiPort = 8081; # telegram-bot-api's default port
-  filesPort = 8082;
+  filesPort = 8083; # 8082 is the default port of homepage
 
   # any bot can use the server after `logOut` from telegram's, and a `--local` one sends files of its own disk by their path, so traefik lets only these bots through
   botIds = [
@@ -49,7 +49,7 @@
     ];
   };
 in {
-  # the hermes bots on de0 take files up to 2 GB here; hilot also sends rich messages through `@hilorioze_agentbot`
+  # the hermes bots on se0 take files up to 2 GB here; hilot also sends rich messages through `@hilorioze_agentbot`
   # a bot moves here after `curl https://api.telegram.org/bot<token>/logOut`, and back to telegram's server after `logOut` here
   users = {
     users.telegram-bot-api = {
@@ -142,7 +142,7 @@ in {
         }
       ];
 
-      # a `--local` server doesn't serve its files, de0's hermes takes them from here
+      # a `--local` server doesn't serve its files, se0's hermes takes them from here
       telegram-bot-api-files = lib.mkMerge [
         lib'.systemd.hardening
 

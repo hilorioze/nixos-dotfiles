@@ -11,7 +11,7 @@
   # gateway sessions get a config dir of their own, so their `/model` pick doesn't become the native default
   gatewayConfigDir = "${config.programs.claude-code.configDir}-gateway";
 
-  gatewayUrl = "https://claude-code-gateway.${outputs.nixosConfigurations.de0.config.networking.fqdn}";
+  gatewayUrl = "https://claude-code-gateway.${outputs.nixosConfigurations.se0.config.networking.domain}";
 
   remoteControlProxyPort = 8319;
 
@@ -302,7 +302,7 @@ in {
 
           # always-on relay between devices; only holds the encrypted data
           {
-            name = "de0";
+            name = "se0";
 
             encryptionPasswordFile = config.sops.secrets."apps/syncthing/folders/${name}/encryption-password".path;
           }
@@ -313,7 +313,7 @@ in {
         claude-memory = "${config.xdg.userDirs.documents}/claude/memory"; # a folder of its own to share the memory with the hermes agent of agentbox-hilorioze, without the sessions around it
       })
 
-    {claude-memory.devices = ["agentbox-hilorioze"];} # receives it read-only, from de0 too while the desktops are off
+    {claude-memory.devices = ["agentbox-hilorioze"];} # receives it read-only, from se0 too while the desktops are off
   ];
 
   home = let

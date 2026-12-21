@@ -71,7 +71,7 @@
     in {
       # not the wildcard, which podman's aardvark-dns on its bridge would collide with
       server.listen = [
-        "10.0.0.229@53" # oci translates the public ipv4 to this private one
+        "10.0.0.68@53" # oci translates the public ipv4 to this private one
         "${(lib.importJSON ../../../servers.json).${config.networking.hostName}.ipv6}@53"
 
         "${config.virtualisation.agentbox.bridge.address}@53" # agentboxes update their zones here
@@ -179,7 +179,7 @@
       ];
 
       zone = let
-        # the only nameserver; agentbox zones go down with de0 anyway
+        # the only nameserver; agentbox zones go down with se0 anyway
         nameserver = "${config.networking.fqdn}.";
 
         zoneFile = name: records:

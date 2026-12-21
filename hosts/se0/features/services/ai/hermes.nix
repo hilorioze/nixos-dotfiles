@@ -214,8 +214,8 @@
                 disabled_toolsets = [
                   # keep-sorted start
                   "browser" # the agentbox's playwright behind its mcpproxy drives the browser instead
-                  "computer_use" # would drive the desktop of de0, not of the agentbox
-                  "connections" # installs catalog mcp servers as processes on de0 without asking in telegram, instead of behind the agentbox's mcpproxy
+                  "computer_use" # would drive the desktop of se0, not of the agentbox
+                  "connections" # installs catalog mcp servers as processes on se0 without asking in telegram, instead of behind the agentbox's mcpproxy
                   "delegation" # a subagent works in the same agentbox, but telegram never shows its tool calls
                   # keep-sorted end
                 ];
@@ -227,13 +227,13 @@
 
                     Install software by declaring it in that repository and deploying it, never with `nix profile`, `nix-env`, `pip install` or other imperative installs.
 
-                    Hermes itself runs on de0, outside the agentbox: your skills, memory and sessions live there and are reached only through Hermes' own tools such as `skill_view`, `skill_manage` and `memory`, while the terminal and file tools act inside the agentbox. The MCP servers behind mcpproxy don't pass you their own instructions; `retrieve_tools` shows what they offer, so look there before doing a lookup or a task by hand.
+                    Hermes itself runs on se0, outside the agentbox: your skills, memory and sessions live there and are reached only through Hermes' own tools such as `skill_view`, `skill_manage` and `memory`, while the terminal and file tools act inside the agentbox. The MCP servers behind mcpproxy don't pass you their own instructions; `retrieve_tools` shows what they offer, so look there before doing a lookup or a task by hand.
 
                     Your browser is shared with the people you work for, who see and control it at https://browser.${name}.${config.virtualisation.agentbox.domain}. Drive it with the `playwright` tools behind your mcpproxy: find them with its `retrieve_tools` and run them through its `call_tool_read` and `call_tool_write`. When a site wants a login, a captcha or a confirmation only a person can give, send them that link and wait until they say they are done.
 
-                    All agentboxes on de0 share ${config.systemd.slices.machine-agentbox.sliceConfig.MemoryMax} of memory, and every tab your browser keeps open holds its share until `browser_tabs` closes it.
+                    All agentboxes on se0 share ${config.systemd.slices.machine-agentbox.sliceConfig.MemoryMax} of memory, and every tab your browser keeps open holds its share until `browser_tabs` closes it.
 
-                    yt-dlp and gallery-dl already go out through a home proxy, since YouTube asks de0's address to sign in, and already use the shared logins of the cookie browser at home, which reach `~/.local/share/cookies.txt` every five minutes. When a site still wants an account, ask the people you work for to log in to it there; for a login only your own browser has, pass `--cookies-from-browser chromium+basictext:~/.local/share/chromium/Default` to yt-dlp.
+                    yt-dlp and gallery-dl already go out through a home proxy, since YouTube asks se0's address to sign in, and already use the shared logins of the cookie browser at home, which reach `~/.local/share/cookies.txt` every five minutes. When a site still wants an account, ask the people you work for to log in to it there; for a login only your own browser has, pass `--cookies-from-browser chromium+basictext:~/.local/share/chromium/Default` to yt-dlp.
 
                     An image already visible in the conversation needs no tool call. For a path, link or `[screenshot]` placeholder, `read_image` loads the image directly into your context. On models without native image input, `vision_analyze` sends the image and your question to a vision model and returns text. Both accept a `region` for a closer look.
 

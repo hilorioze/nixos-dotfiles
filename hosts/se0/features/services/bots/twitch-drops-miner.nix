@@ -6,7 +6,7 @@
   # keep-sorted end
   ...
 }: let
-  # each also needs its dns record and its block in de0's `authentik/twitch-drops-miner.yaml`
+  # each also needs its dns record and its block in `authentik/twitch-drops-miner.yaml`
   users = [
     # keep-sorted start
     "caligula"

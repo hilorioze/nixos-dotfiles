@@ -13,7 +13,7 @@
   exportPort = 6090;
 in {
   sops = let
-    consumers = map (name: "agentbox-${name}") (lib.attrNames outputs.nixosConfigurations.de0.config.virtualisation.agentbox.machines) ++ ["hilot"];
+    consumers = map (name: "agentbox-${name}") (lib.attrNames outputs.nixosConfigurations.se0.config.virtualisation.agentbox.machines) ++ ["hilot"];
   in {
     secrets = lib.genAttrs (map (consumer: "services/cookie-browser/users/${consumer}/hashed-password") consumers) (_: {});
 
@@ -150,7 +150,7 @@ in {
         service = "cookie-browser";
       };
 
-      # de0's gatus checks that the viewer is served, without an authentik session
+      # se0's gatus checks that the viewer is served, without an authentik session
       cookie-browser-health = {
         entryPoints = ["https"];
         rule = "Host(`cookie-browser.${config.networking.fqdn}`) && Path(`/health`)";
@@ -174,7 +174,7 @@ in {
         service = "cookies";
       };
 
-      # de0's gatus checks that the profile's cookies can be read, without getting them
+      # se0's gatus checks that the profile's cookies can be read, without getting them
       cookies-health = {
         entryPoints = ["https"];
         rule = "Host(`cookies.${config.networking.fqdn}`) && Path(`/health`)";

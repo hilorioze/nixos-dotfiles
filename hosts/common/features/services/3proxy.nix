@@ -16,7 +16,7 @@
 
     namedServices = {
       # keep-sorted start block=yes newline_separated=yes
-      # agentboxes go out through this home address, which anti-bot checks trust more than de0's datacenter one
+      # agentboxes go out through this home address, which anti-bot checks trust more than se0's datacenter one
       agentboxes = {
         type = "socks";
 

@@ -47,7 +47,7 @@
     traefik.dynamicConfigOptions.http = {
       routers.cliproxyapi = {
         entryPoints = ["https"];
-        rule = "Host(`cliproxyapi.${config.networking.fqdn}`) && (PathPrefix(`/v1/`) || Path(`/healthz`))"; # keep management and oauth callbacks private
+        rule = "Host(`cliproxyapi.${config.networking.domain}`) && (PathPrefix(`/v1/`) || Path(`/healthz`))"; # keep management and oauth callbacks private
 
         service = "cliproxyapi";
       };

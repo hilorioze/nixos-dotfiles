@@ -2,6 +2,7 @@
   imports = [
     # keep-sorted start
     ../../common/features/desktop/dconf.nix # fixes `ca.desrt.dconf` error (https://github.com/nix-community/home-manager/blob/f384af1bec6423a0d4ba1855917ab948f64e5808/docs/manual/faq/ca-desrt-dconf.md)
+    ../../common/features/files/syncthing.nix
     ../../common/features/network/dhcpcd.nix
     ../../common/features/network/netcat.nix
     ../../common/features/network/openssh.nix
@@ -11,6 +12,7 @@
     ../../common/features/nix/home-manager.nix
     ../../common/features/nix/nix.nix
     ../../common/features/security/fail2ban.nix
+    ../../common/features/services/databases/postgresql.nix
     ../../common/features/services/monitoring/fluent-bit.nix
     ../../common/features/services/monitoring/node-exporter.nix
     ../../common/features/services/web/traefik/podman.nix

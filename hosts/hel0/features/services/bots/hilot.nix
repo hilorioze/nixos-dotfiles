@@ -84,10 +84,10 @@ in {
           # , mkpasswd --method=bcrypt --rounds=10
           "services/nats/tokens/hilot/hashed-token" = {};
 
-          # the key of de0's hermes, from https://console.groq.com/keys
+          # the key of se0's hermes, from https://console.groq.com/keys
           "credentials/groq/api-key".restartUnits = ["hilot-transcriber.service"];
 
-          # the bot of hilorioze's hermes on de0, from @BotFather
+          # the bot of hilorioze's hermes on se0, from @BotFather
           "credentials/telegram/bots/hilorioze_agentbot/token".restartUnits = lib.mapAttrsToList (name: _: "hilot-bot-${name}.service") botPorts;
 
           # password=$(, openssl rand -hex 32); printf 'password: %s\nhashed-password: %s\n' $password $(, openssl passwd -1 $password)
@@ -224,7 +224,7 @@ in {
             service = "hilot-browser";
           };
 
-          # de0's gatus checks that the viewer is served, without an authentik session
+          # se0's gatus checks that the viewer is served, without an authentik session
           hilot-browser-health = {
             entryPoints = ["https"];
             rule = "Host(`hilot-browser.${config.networking.fqdn}`) && Path(`/health`)";
@@ -447,7 +447,7 @@ in {
 
                       max_message_age = "0:30:00";
 
-                      # the groups of hilorioze's and shared's hermes on de0
+                      # the groups of hilorioze's and shared's hermes on se0
                       commands_only_chats = [
                         (-1003877047703)
                         (-1003983310201)

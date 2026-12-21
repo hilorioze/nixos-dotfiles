@@ -8,7 +8,7 @@
   # keep-sorted end
   ...
 }: let
-  gatewayHost = "claude-code-gateway.${config.networking.fqdn}";
+  gatewayHost = "claude-code-gateway.${config.networking.domain}";
 in {
   sops = {
     secrets = {

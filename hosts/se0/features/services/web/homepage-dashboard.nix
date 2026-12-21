@@ -41,7 +41,7 @@
 
             (mkService "Gatus" "gatus.svg" "https://status.${config.networking.domain}")
 
-            (mkService "Grafana" "grafana.svg" outputs.nixosConfigurations.de0.config.services.grafana.settings.server.root_url)
+            (mkService "Grafana" "grafana.svg" outputs.nixosConfigurations.se0.config.services.grafana.settings.server.root_url)
 
             (mkService "Synology DSM" "synology.svg" "https://fakesynology.${config.networking.domain}")
 

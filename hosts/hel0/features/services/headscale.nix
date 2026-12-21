@@ -9,7 +9,7 @@
 }: let
   cfg = config.services.headscale;
 
-  agentboxes = outputs.nixosConfigurations.de0.config.virtualisation.agentbox;
+  agentboxes = outputs.nixosConfigurations.se0.config.virtualisation.agentbox;
 
   agentboxTags = lib.mapAttrsToList (name: _machine: "tag:agentbox-${name}") agentboxes.machines;
 
@@ -218,7 +218,7 @@ in {
           )
           (lib.attrNames agentboxes.machines)}
 
-          # `grafana.${domain}` -> CNAME (public dns) `de0.${domain}` -> `de0.${tailnetDomain}`
+          # `grafana.${domain}` -> CNAME (public dns) `se0.${domain}` -> `se0.${tailnetDomain}`
           ${lib.concatMapStringsSep "\n" (
             hostName: "rewrite continue cname exact ${hostName}.${domain}. ${hostName}.${tailnetDomain}."
           )
@@ -279,27 +279,27 @@ in {
               dst = ["*:4444"];
             }
 
-            # de0 (prometheus, gatus) scrapes node-exporter on other hosts
+            # se0 (prometheus, gatus) scrapes node-exporter on other hosts
             {
               action = "accept";
 
-              src = ["tag:de0"];
+              src = ["tag:se0"];
 
               dst = [
                 # keep-sorted start
                 "tag:cex-nixos:9100"
+                "tag:de0:9100"
                 "tag:fakesynology-nixos:9100"
                 "tag:hel0:9100"
-                "tag:se0:9100"
                 # keep-sorted end
               ];
             }
 
-            # de0 (gatus) checks the lan dns servers
+            # se0 (gatus) checks the lan dns servers
             {
               action = "accept";
 
-              src = ["tag:de0"];
+              src = ["tag:se0"];
 
               dst = [
                 # keep-sorted start
@@ -309,11 +309,11 @@ in {
               ];
             }
 
-            # de0 (prometheus) scrapes snmp-exporter on fakesynology and cex
+            # se0 (prometheus) scrapes snmp-exporter on fakesynology and cex
             {
               action = "accept";
 
-              src = ["tag:de0"];
+              src = ["tag:se0"];
 
               dst = [
                 # keep-sorted start
@@ -323,11 +323,11 @@ in {
               ];
             }
 
-            # de0 (gatus) checks the services at home
+            # se0 (gatus) checks the services at home
             {
               action = "accept";
 
-              src = ["tag:de0"];
+              src = ["tag:se0"];
 
               dst = [
                 # keep-sorted start numeric=yes
@@ -338,11 +338,11 @@ in {
               ];
             }
 
-            # de0 (prometheus) scrapes hilot on hel0
+            # se0 (prometheus) scrapes hilot on hel0
             {
               action = "accept";
 
-              src = ["tag:de0"];
+              src = ["tag:se0"];
 
               dst = ["tag:hel0:9101-9106"];
             }
@@ -414,7 +414,7 @@ in {
               dst = map (tag: "${tag}:${toString config.networking.wakeOnDemand.sleepAnnouncementPort}") proxyTags;
             })
 
-            # agentboxes reach each other through the tailnet; de0's bridge keeps them apart
+            # agentboxes reach each other through the tailnet; se0's bridge keeps them apart
             {
               action = "accept";
 
@@ -707,7 +707,7 @@ in {
 
         ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: device: "reconcile_device ${name} ${device.user} ${device.preauthKeyPrefix} ${config.sops.secrets."services/headscale/preauth-keys/${name}/bcrypt-hash".path} ${lib.boolToString device.tagged} ${lib.boolToString device.shared} ${lib.boolToString device.ephemeral}") config.networking.tailnet.devices)}
 
-        # every agentbox of de0, tagged by its name
+        # every agentbox of se0, tagged by its name
         ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: "reconcile_device agentbox-${name} agentboxes ${machine.preauthKeyPrefix} ${config.sops.secrets."services/headscale/preauth-keys/agentbox-${name}/bcrypt-hash".path} true false false") agentboxes.machines)}
       '';
     };

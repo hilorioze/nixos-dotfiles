@@ -1,16 +1,16 @@
-# agentboxes' zones, served by knot on de0 (`hosts/de0/features/services/knot.nix`)
+# agentboxes' zones, served by knot on se0 (`hosts/se0/features/services/knot.nix`)
 resource "cloudflare_dns_record" "agentbox_ns" {
   zone_id = local.zone_id
 
   name = "agentbox.hilorioze.com"
   type = "NS"
 
-  content = "de0.hilorioze.com"
+  content = "se0.hilorioze.com"
 
   ttl = local.automatic_ttl
 }
 
-# the zone's signing key never rolls; this is `keymgr agentbox.hilorioze.com. ds` of the key in de0's `services/agentbox/knot/signing-key`, uppercased as cloudflare stores it so plans stay empty
+# the zone's signing key never rolls; this is `keymgr agentbox.hilorioze.com. ds` of the key in se0's `services/agentbox/knot/signing-key`, uppercased as cloudflare stores it so plans stay empty
 resource "cloudflare_dns_record" "agentbox_ds" {
   zone_id = local.zone_id
 

@@ -12,7 +12,7 @@
 
   imapHost = "imap.${domain}";
 
-  ldapURI = "ldaps://${outputs.nixosConfigurations.de0.config.networking.fqdn}:6636";
+  ldapURI = "ldaps://${outputs.nixosConfigurations.se0.config.networking.fqdn}:6636";
 
   ldapBaseDN = "DC=ldap,DC=goauthentik,DC=io";
   ldapUsersDN = "ou=users,${ldapBaseDN}";

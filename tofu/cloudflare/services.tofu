@@ -26,16 +26,18 @@ resource "cloudflare_dns_record" "service" {
     # keep-sorted start
     archisteamfarm               = { host = "se0" }
     carcass                      = { host = "se0" }
+    claude-code-gateway          = { host = "se0" }
+    cliproxyapi                  = { host = "se0" }
     codex-radar                  = { host = "se0", proxied = true }
-    dashboard                    = { host = "de0", proxied = true }
-    grafana                      = { host = "de0" }
-    idm                          = { host = "de0" }
+    dashboard                    = { host = "se0", proxied = true }
+    grafana                      = { host = "se0" }
+    idm                          = { host = "se0" }
     lampac                       = { host = "se0" }
-    loki                         = { host = "de0" }
-    mud                          = { host = "de0" }
-    niks3                        = { host = "de0" }
-    status                       = { host = "de0", proxied = true }
-    telegram-bot-api             = { host = "hel0" }
+    loki                         = { host = "se0" }
+    mud                          = { host = "se0" }
+    niks3                        = { host = "se0" }
+    status                       = { host = "se0", proxied = true }
+    telegram-bot-api             = { host = "se0" }
     twitch-drops-miner-caligula  = { host = "se0" }
     twitch-drops-miner-hilorioze = { host = "se0" }
     twitch-drops-miner-zikkk     = { host = "se0" }

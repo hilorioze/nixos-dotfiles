@@ -52,6 +52,6 @@ stdenv.mkDerivation {
 
     mainProgram = "telegram-bot-api";
 
-    platforms = ["x86_64-linux"];
+    platforms = ["aarch64-linux"];
   };
 }

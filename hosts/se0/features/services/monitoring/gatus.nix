@@ -65,11 +65,11 @@
           # keep-sorted end
 
           # keep-sorted start
-          de0Host = de0Config.networking.fqdn;
           hel0Host = hel0Config.networking.fqdn;
+          se0Host = se0Config.networking.fqdn;
           # keep-sorted end
 
-          prometheusBaseUrl = "http://${de0Host}:${toString de0Config.services.prometheus.port}";
+          prometheusBaseUrl = "http://${se0Host}:${toString se0Config.services.prometheus.port}";
 
           headscaleBaseUrl = hel0Config.services.headscale.settings.server_url;
 
@@ -82,7 +82,7 @@
               name = "${name}-dns";
               group = "agentboxes";
 
-              url = de0Config.virtualisation.agentbox.bridge.address; # knot doesn't listen on the tailnet
+              url = se0Config.virtualisation.agentbox.bridge.address; # knot doesn't listen on the tailnet
 
               dns = {
                 query-name = zone;
@@ -92,7 +92,7 @@
               conditions = [
                 "[DNS_RCODE] == NOERROR"
 
-                "[BODY] == ${de0Host}."
+                "[BODY] == ${se0Host}."
               ];
             }
 
@@ -110,7 +110,7 @@
               conditions = [
                 "[DNS_RCODE] == NOERROR"
 
-                "[BODY] == ${de0Host}."
+                "[BODY] == ${se0Host}."
               ];
             }
           ];
@@ -208,7 +208,7 @@
               name = "alertmanager";
               group = "observability";
 
-              url = "http://${de0Host}:${toString de0Config.services.prometheus.alertmanager.port}/-/ready"; # `/-/healthy` only proves the process is up
+              url = "http://${se0Host}:${toString se0Config.services.prometheus.alertmanager.port}/-/ready"; # `/-/healthy` only proves the process is up
 
               conditions = ["[STATUS] == 200"];
             }
@@ -226,7 +226,7 @@
               name = "authentik-ldap";
               group = "platform";
 
-              url = "tls://${de0Host}:6636";
+              url = "tls://${se0Host}:6636";
 
               conditions = ["[CONNECTED] == true"];
             }
@@ -248,7 +248,7 @@
               name = "claude-code-gateway";
               group = "services";
 
-              url = "https://claude-code-gateway.${de0Host}/healthz"; # relayed to cliproxyapi, so both have to answer
+              url = "https://claude-code-gateway.${config.networking.domain}/healthz"; # relayed to cliproxyapi, so both have to answer
 
               conditions = [
                 "[STATUS] == 200"
@@ -261,7 +261,7 @@
               name = "cliproxyapi";
               group = "services";
 
-              url = "https://cliproxyapi.${de0Host}/healthz";
+              url = "https://cliproxyapi.${config.networking.domain}/healthz";
 
               conditions = [
                 "[STATUS] == 200"
@@ -335,7 +335,7 @@
               name = "grafana";
               group = "observability";
 
-              url = "${de0Config.services.grafana.settings.server.root_url}/api/health";
+              url = "${se0Config.services.grafana.settings.server.root_url}/api/health";
 
               conditions = [
                 "[STATUS] == 200"
@@ -507,10 +507,10 @@
             (mkNodeExporterEndpoint se0Config)
 
             {
-              name = "podman-exporter-de0";
+              name = "podman-exporter-se0";
               group = "telemetry";
 
-              url = "http://${de0Host}:${toString de0Config.services.prometheus.exporters.podman.port}/";
+              url = "http://${se0Host}:${toString se0Config.services.prometheus.exporters.podman.port}/";
 
               conditions = ["[STATUS] == 200"];
             }
@@ -529,10 +529,10 @@
             (mkSnmpExporterEndpoint "fakesynology")
 
             {
-              name = "syncthing-de0";
+              name = "syncthing-se0";
               group = "platform";
 
-              url = "http://${de0Host}:8384/rest/noauth/health";
+              url = "http://${se0Host}:8384/rest/noauth/health";
 
               conditions = [
                 "[STATUS] == 200"
@@ -601,9 +601,9 @@
               "[BODY].status == ok"
             ];
           }) (lib.filter (lib.hasPrefix "twitch-drops-miner-") (lib.attrNames se0Config.virtualisation.oci-containers.containers))
-          ++ mkAgentboxZoneEndpoints "agentbox" de0Config.virtualisation.agentbox.domain
+          ++ mkAgentboxZoneEndpoints "agentbox" se0Config.virtualisation.agentbox.domain
           ++ lib.concatLists (lib.mapAttrsToList (name: _machine: let
-              zone = "${name}.${de0Config.virtualisation.agentbox.domain}";
+              zone = "${name}.${se0Config.virtualisation.agentbox.domain}";
             in
               mkAgentboxZoneEndpoints "agentbox-${name}" zone
               ++ [
@@ -611,7 +611,7 @@
                   name = "agentbox-${name}-https";
                   group = "agentboxes";
 
-                  url = "https://traefik.${zone}/ping"; # through de0's traefik, which passes it through to the agentbox's
+                  url = "https://traefik.${zone}/ping"; # through se0's traefik, which passes it through to the agentbox's
 
                   conditions = [
                     "[STATUS] == 200"
@@ -633,7 +633,7 @@
                   ];
                 }
               ])
-            de0Config.virtualisation.agentbox.machines);
+            se0Config.virtualisation.agentbox.machines);
       };
     };
   };

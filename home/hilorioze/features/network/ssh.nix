@@ -23,7 +23,7 @@
       ${mkKnownHostLine outputs.nixosConfigurations.de0 ../../../../hosts/de0/ssh_host_ed25519_key.pub}
       ${mkKnownHostLine outputs.nixosConfigurations.hel0 ../../../../hosts/hel0/ssh_host_ed25519_key.pub}
       ${mkKnownHostLine outputs.nixosConfigurations.se0 ../../../../hosts/se0/ssh_host_ed25519_key.pub}
-      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: "${name}.${outputs.nixosConfigurations.de0.config.virtualisation.agentbox.domain} ${machine.sshHostKey}") outputs.nixosConfigurations.de0.config.virtualisation.agentbox.machines)}
+      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: "${name}.${outputs.nixosConfigurations.se0.config.virtualisation.agentbox.domain} ${machine.sshHostKey}") outputs.nixosConfigurations.se0.config.virtualisation.agentbox.machines)}
 
       node0.rayttage.net ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHXciAYeEmJZU2PwXBXamfoa/BGDJhry9elTZWOaEsNl
     '';
