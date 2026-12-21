@@ -6,7 +6,9 @@
   pkgs,
   # keep-sorted end
   ...
-}: {
+}: let
+  usePlusVibe = name: name == "shared";
+in {
   sops = {
     secrets = lib.mkMerge (lib.mapAttrsToList (name: _machine: let
         agentSecret.restartUnits = ["hermes-${name}.service"];
@@ -23,26 +25,33 @@
         "services/hermes/agents/${name}/mcpproxy/api-key" = agentSecret;
 
         "credentials/groq/api-key" = agentSecret;
+
+        "credentials/plusvibe/api-key" = lib.mkIf (usePlusVibe name) agentSecret;
       })
       config.virtualisation.agentbox.machines);
 
     templates =
       lib.mapAttrs' (name: _machine:
         lib.nameValuePair "services/hermes/agents/${name}.env" {
-          content = ''
-            TELEGRAM_BOT_TOKEN=${config.sops.placeholder."services/hermes/agents/${name}/telegram/bot-token"}
+          content =
+            ''
+              TELEGRAM_BOT_TOKEN=${config.sops.placeholder."services/hermes/agents/${name}/telegram/bot-token"}
 
-            TELEGRAM_GROUP_ALLOWED_CHATS=${config.sops.placeholder."services/hermes/agents/${name}/telegram/chat"}
-            TELEGRAM_ALLOWED_USERS=${config.sops.placeholder."services/hermes/agents/${name}/telegram/allowed-users"}
+              TELEGRAM_GROUP_ALLOWED_CHATS=${config.sops.placeholder."services/hermes/agents/${name}/telegram/chat"}
+              TELEGRAM_ALLOWED_USERS=${config.sops.placeholder."services/hermes/agents/${name}/telegram/allowed-users"}
 
-            TELEGRAM_HOME_CHANNEL=${config.sops.placeholder."services/hermes/agents/${name}/telegram/chat"}
+              TELEGRAM_HOME_CHANNEL=${config.sops.placeholder."services/hermes/agents/${name}/telegram/chat"}
 
-            CLIPROXYAPI_API_KEY=${config.sops.placeholder."services/cliproxyapi/users/hermes-${name}/inference-key"}
+              CLIPROXYAPI_API_KEY=${config.sops.placeholder."services/cliproxyapi/users/hermes-${name}/inference-key"}
 
-            MCPPROXY_API_KEY=${config.sops.placeholder."services/hermes/agents/${name}/mcpproxy/api-key"}
+              MCPPROXY_API_KEY=${config.sops.placeholder."services/hermes/agents/${name}/mcpproxy/api-key"}
 
-            GROQ_API_KEY=${config.sops.placeholder."credentials/groq/api-key"}
-          '';
+              GROQ_API_KEY=${config.sops.placeholder."credentials/groq/api-key"}
+            ''
+            + lib.optionalString (usePlusVibe name) ''
+
+              PLUSVIBE_API_KEY=${config.sops.placeholder."credentials/plusvibe/api-key"}
+            '';
         })
       config.virtualisation.agentbox.machines;
   };
@@ -121,7 +130,7 @@
             telegramApiUrl = "https://telegram-bot-api.${config.networking.domain}"; # hel0's bot api server takes files up to 2 GB
 
             settings = {
-              # cliproxyapi serves every model; `/model` and `/reasoning` switch the model and its effort for the chat's session
+              # `/model` and `/reasoning` switch the model and its effort for the chat's session
               model =
                 cliproxyapi
                 // {
@@ -130,7 +139,15 @@
                   default = "codex/gpt-6.3-astra"; # at its default medium effort it beats sol at max on artificial analysis' index for less
                 };
 
-              providers.custom = cliproxyapi; # a `providers` entry without an endpoint hides the live catalog from `/model`
+              providers =
+                {custom = cliproxyapi;} # a `providers` entry without an endpoint hides the live catalog from `/model`
+                // lib.optionalAttrs (usePlusVibe name) {
+                  plusvibe = {
+                    base_url = "https://gw.plusvibeapi.ru/v1";
+
+                    key_env = "PLUSVIBE_API_KEY";
+                  };
+                };
 
               # the review after each turn rewrites skills and memory from the chat; astra turns consents given there into bans
               auxiliary.background_review =

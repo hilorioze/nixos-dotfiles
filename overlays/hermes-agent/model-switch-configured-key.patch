@@ -1,5 +1,5 @@
 diff --git a/gateway/slash_commands_model.py b/gateway/slash_commands_model.py
-index 39d71007..2d13a1c6 100644
+index 2edc6c8..8113d94 100644
 --- a/gateway/slash_commands_model.py
 +++ b/gateway/slash_commands_model.py
 @@ -104,6 +104,8 @@ class _ModelSwitchContext:
@@ -11,3 +11,16 @@ index 39d71007..2d13a1c6 100644
              self.user_provs = cfg.get("providers")
              try:
                  from hermes_cli.config import get_compatible_custom_providers
+@@ -528,10 +530,8 @@ class GatewayModelCommandsMixin:
+             current_provider=display_provider, current_base_url=ctx.current_base_url,
+             current_model=ctx.current_model, user_providers=ctx.user_provs,
+             custom_providers=ctx.custom_provs, excluded_providers=ctx.excluded_provs,
+-            # Chat `/model` is a read path: catalogs come from the disk cache and stale ones warm
+-            # in the background, and only the selected custom endpoint is probed live, so one
+-            # degraded provider can't stall the reply (#74003). Mirrors the GUI read path.
+-            non_blocking_catalogs=True, probe_custom_providers=False, probe_current_custom_provider=True,
++            # Probe every configured endpoint so the first picker can offer models before a switch.
++            non_blocking_catalogs=True, probe_custom_providers=True,
+         )
+         adapter = self._delivery_adapter_for(ctx.source)
+         if adapter is not None and getattr(type(adapter), "send_model_picker", None) is not None:
