@@ -1,6 +1,12 @@
 name: setup-nix
 description: Install nix with the substituters of the checked out flake
 
+inputs:
+  access-tokens:
+    description: Access tokens for private flakes, in the format of nix's `access-tokens`
+
+    default: ""
+
 runs:
   using: composite
 
@@ -20,10 +26,18 @@ runs:
 
     # `nixConfig` applies only to flake commands; pass it to `--expr` and `--file` calls too
     - shell: bash
+      env:
+        NIX_ACCESS_TOKENS: ${{ inputs.access-tokens }}
       run: |
         {
           printf 'NIX_CONFIG<<EOF\n'
           printf 'extra-substituters = %s\n' "$(nix eval --raw --file flake.nix --apply 'flake: builtins.concatStringsSep " " flake.nixConfig.extra-substituters')"
           printf 'extra-trusted-public-keys = %s\n' "$(nix eval --raw --file flake.nix --apply 'flake: builtins.concatStringsSep " " flake.nixConfig.extra-trusted-public-keys')"
+
+          # an empty value would drop the github token the installer sets
+          if [[ -n $NIX_ACCESS_TOKENS ]]; then
+            printf 'access-tokens = %s\n' "$NIX_ACCESS_TOKENS"
+          fi
+
           printf 'EOF\n'
         } >> $GITHUB_ENV

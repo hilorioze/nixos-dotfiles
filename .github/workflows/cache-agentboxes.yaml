@@ -1,0 +1,84 @@
+on:
+  push:
+    branches:
+      - main
+
+    paths:
+      - .github/workflows/cache-agentboxes.yaml
+      - .github/actions/setup-niks3/action.yaml
+      - .github/actions/setup-nix/action.yaml
+
+  # pushes to the agentboxes' own repositories can't start a run here
+  schedule:
+    - cron: '0 3 * * *'
+
+  workflow_dispatch:
+
+jobs:
+  collect-machines:
+    outputs:
+      machines: ${{ steps.collect-machines.outputs.machines }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-nix
+
+      - id: collect-machines
+        run: |
+          machines=$(nix eval --json .#nixosConfigurations.se0.config.virtualisation.agentbox.machines --apply '
+            machines: map (name: {
+              inherit name;
+              inherit (machines.${name}) flake;
+            }) (builtins.attrNames machines)
+          ')
+
+          printf 'machines=%s\n' "$machines" >> $GITHUB_OUTPUT
+
+  # the system an agentbox installs on its first boot, so se0 and the host vm checks download it instead of building it
+  cache-machines:
+    needs: collect-machines
+
+    permissions:
+      id-token: write # required so niks3 can authenticate via oidc
+
+    strategy:
+      matrix:
+        machine: ${{ fromJSON(needs.collect-machines.outputs.machines) }}
+
+      fail-fast: false # don't cancel the matrix if one job fails
+
+    concurrency:
+      # one run per machine; latest completes last
+      group: ${{ github.workflow }}-${{ matrix.machine.name }}
+
+      cancel-in-progress: false
+
+    runs-on: ubuntu-24.04-arm
+
+    env:
+      AGENTBOX_TOPLEVEL: ${{ matrix.machine.flake }}#nixosConfigurations.agentbox-${{ matrix.machine.name }}.config.system.build.toplevel
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-nix
+        with:
+          access-tokens: github.com=${{ secrets.CACHE_AGENTBOXES_PAT }} # the agentboxes' repositories are private
+
+      # skip a system the cache already has; building it would only download its whole closure
+      - id: query-cache
+        run: |
+          result=$(nix eval --raw $AGENTBOX_TOPLEVEL)
+
+          if nix path-info --store https://nix-cache.hilorioze.com $result; then
+            printf 'cached=true\n' >> $GITHUB_OUTPUT
+          fi
+
+      - if: steps.query-cache.outputs.cached != 'true'
+        uses: ./.github/actions/setup-niks3
+
+      - if: steps.query-cache.outputs.cached != 'true'
+        run: nix build --no-link --print-build-logs $AGENTBOX_TOPLEVEL
