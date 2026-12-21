@@ -13,12 +13,17 @@
     # keep-sorted end
 
     (callPackage ./packages/deploy-rs-guard {})
+    (callPackage ./packages/host-vm-check {})
 
     (linkFarm "hermes-plugin-imports" {
       "share/hermes-agent" = let
         inherit (builtins.fromJSON (builtins.readFile ./flake.lock)) nodes root;
       in
         (pkgs.extend (import ./overlays/hermes-agent/source.nix (builtins.fetchTree nodes.${nodes.${root}.inputs.hermes-agent}.locked))).hermes-agent-source;
+    })
+
+    (linkFarm "nixos-test-driver-imports" {
+      "share/nixos-test-driver" = "${pkgs.path}/nixos/lib/test-driver/src";
     })
   ];
 
@@ -63,6 +68,7 @@
             aiohttp
             bleak
             dbus-fast
+            dnslib
             firebase-messaging
             httpx
             markdown-it-py

@@ -193,6 +193,16 @@
 
       perSystem = {pkgs, ...}: let
         pkgs' = pkgs.extend inputs.self.overlays.default;
+
+        installerImages = lib.filterAttrs (_name: configuration: configuration.config.system.build ? isoImage) inputs.self.nixosConfigurations;
+
+        # each host booted in a vm; one of another architecture runs emulated
+        hostTests = lib.mapAttrs (_name: configuration:
+          import ./tests/hosts {
+            inherit configuration;
+
+            hostPkgs = pkgs;
+          }) (removeAttrs inputs.self.nixosConfigurations (lib.attrNames installerImages));
       in {
         apps = let
           mkApp = package: {
@@ -207,6 +217,8 @@
           # keep-sorted end
         };
 
+        checks = lib.mapAttrs' (name: test: lib.nameValuePair "vm-${name}" test) hostTests;
+
         packages =
           import ./packages {
             inherit lib;
@@ -217,13 +229,24 @@
             inherit (pkgs') memtest86-efi; # include the overlay in `update-packages.yaml`
           };
 
-        # nixpkgs packages as the overlays leave them
-        legacyPackages = {
-          # keep-sorted start
-          niks3 = pkgs'.unstablePkgs.niks3; # nixpkgs' niks3 client for the workflows
-          playwright-mcp = pkgs'.unstablePkgs.playwright-mcp; # the patchright build for the agentboxes' mcpproxy
-          # keep-sorted end
-        };
+        legacyPackages =
+          # nixpkgs packages as the overlays leave them
+          {
+            # keep-sorted start
+            niks3 = pkgs'.unstablePkgs.niks3; # nixpkgs' niks3 client for the workflows
+            playwright-mcp = pkgs'.unstablePkgs.playwright-mcp; # the patchright build for the agentboxes' mcpproxy
+            # keep-sorted end
+          }
+          # each host in a window beside the stand-in for the internet; not apps: nix-monitored's `nix run` builds its target as a package first; not packages: the workflows build and update those
+          // lib.mapAttrs' (name: test: lib.nameValuePair "testbed:${name}" test.driverInteractive) hostTests
+          # each installer image in a window, booted from the image itself
+          // lib.mapAttrs' (name: configuration:
+            lib.nameValuePair "testbed:${name}" (import ./tests/hosts/image.nix {
+              inherit configuration;
+
+              hostPkgs = pkgs;
+            }))
+          installerImages;
       };
 
       flake = {config, ...}: let

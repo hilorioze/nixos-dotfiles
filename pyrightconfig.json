@@ -13,6 +13,11 @@
       "extraPaths": [".devenv/profile/share/hermes-agent"]
     },
     {
+      "root": "tests/hosts",
+
+      "extraPaths": [".devenv/profile/share/nixos-test-driver"]
+    },
+    {
       "root": "packages/hermes-open-topic",
 
       "extraPaths": [".devenv/profile/share/hermes-agent"]

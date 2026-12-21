@@ -61,6 +61,7 @@
     ../../../features/development/goldsrc/bspguy.nix
     ../../../features/development/goldsrc/half-life-asset-manager.nix
     ../../../features/development/hilot.nix
+    ../../../features/development/host-vm-check.nix
     ../../../features/development/pahole.nix
     ../../../features/development/wakatime.nix
     ../../../features/files/ark.nix

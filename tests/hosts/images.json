@@ -1,0 +1,23 @@
+{
+  "docker.io/dungfu/twitch-drops-miner:latest@sha256:a4c1f98e3678d1ae07817d042ba884f8d3ac240ca70964db9c0576953f0742f0": {
+    "arm64": "sha256-JQCMhewrsA41TxpAcFLEHw7LtaKN4qZ48eldDQAIKtI="
+  },
+  "ghcr.io/hilorioze/bloodzonebot:main@sha256:31a3411cb572fbcac63d20788c21b7960fe8be2386e96dac1c4398fc4711c3d8": {
+    "arm64": "sha256-7nHCPQQUrbJouhBUxKyp1iM3uLzHIzWT2wJB+LWFVzU="
+  },
+  "ghcr.io/hilorioze/carcass:main@sha256:400c0e39290bfbfa47c0e12a11d3108d77a37f792efc407888ed05b3c95f6755": {
+    "arm64": "sha256-vT16HK+IUL8UjuevOgxukBQOgA2YKkQnTLWDGkEUCG8="
+  },
+  "ghcr.io/hilorioze/codex-radar:main@sha256:54ccf4d261c0f00d02cbd0c59c0eb6af5dcf23be26180f4a4e263b5d6362d776": {
+    "arm64": "sha256-7q/e3ACvJsFxFgYJgak97E/qVYW2TZLPbyNFOLaqovk="
+  },
+  "ghcr.io/hilorioze/goldsrc-proxy-rs@sha256:2c9176d9650dfccaac3a131e7f4c064f2b6e48af15d1b08640add00e0c865f03": {
+    "amd64": "sha256-covtkV+06ddQJe4V4ILWzhsSrmRHmHdmGQB3X4h3nWE="
+  },
+  "ghcr.io/hilorioze/whyareyoulookinghere:main@sha256:02b2068bcfb378c46a4ce47b36a8447d8cf7c6478f04530f4427e87f1489415c": {
+    "arm64": "sha256-Bgu2W58QaD8jVOeE2FXRn/hOMP2vsZQXVKHjnYSwwvE="
+  },
+  "ghcr.io/lampac-nextgen/lampac:v1.93.2@sha256:1d40bef59274c5f9fcdde35e4a7edebde030c40f1120e5560ee62b1f6b5f2794": {
+    "arm64": "sha256-M4595s6b4skLnLs1hnT/nRbn3BNnx+ZZqHCKbcEUjf0="
+  }
+}

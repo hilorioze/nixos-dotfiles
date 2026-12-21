@@ -20,7 +20,11 @@
 
   doCheck = false; # treefmt already lints the script with ruff
 } (builtins.replaceStrings ["@cloudCa@"] ["${./cloud-ca.pem}"] (builtins.readFile ./tapo-recordings.py))).overrideAttrs (oldAttrs: {
-  passthru.skipUpdate = true; # the script lives in this repository
+  passthru = {
+    skipUpdate = true; # the script lives in this repository
+
+    cloudCa = ./cloud-ca.pem; # the only ca the script trusts for the cloud
+  };
 
   meta = oldAttrs.meta // {platforms = ["x86_64-linux"];};
 })
