@@ -68,6 +68,8 @@
             markdown-it-py
             plyvel
             pytapo
+            signify
+            virt-firmware
             zeroconf
             # keep-sorted end
 

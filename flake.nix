@@ -207,11 +207,15 @@
           # keep-sorted end
         };
 
-        packages = import ./packages {
-          inherit lib;
+        packages =
+          import ./packages {
+            inherit lib;
 
-          pkgs = pkgs';
-        };
+            pkgs = pkgs';
+          }
+          // {
+            inherit (pkgs') memtest86-efi; # include the overlay in `update-packages.yaml`
+          };
 
         # nixpkgs packages as the overlays leave them
         legacyPackages = {
