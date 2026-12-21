@@ -565,8 +565,8 @@ in {
   systemd.services = {
     # wait for tailnet addresses before binding coredns
     coredns = {
-      after = ["tailscaled-autoconnect.service"];
-      wants = ["tailscaled-autoconnect.service"];
+      after = ["tailscale-online.target"];
+      wants = ["tailscale-online.target"];
     };
 
     headscale = {
