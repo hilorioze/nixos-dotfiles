@@ -1,6 +1,5 @@
 import asyncio
 import base64
-import datetime
 import hashlib
 import hmac
 import html
@@ -37,8 +36,6 @@ PORT: int = int(os.environ["CLAUDE_CODE_GATEWAY_PORT"])
 GATEWAY_URL: str = os.environ["CLAUDE_CODE_GATEWAY_URL"]
 
 COMPACTION: dict[str, dict[str, str]] = json.loads(os.environ["CLAUDE_CODE_GATEWAY_COMPACTION"])
-
-FAST_UNTIL: dict[str, float] = {model: datetime.datetime.fromisoformat(until).timestamp() for model, until in json.loads(os.environ["CLAUDE_CODE_GATEWAY_FAST_UNTIL"]).items()}
 
 OIDC_ISSUER: str = os.environ["CLAUDE_CODE_GATEWAY_OIDC_ISSUER"]
 OIDC_CLIENT_ID: str = os.environ["CLAUDE_CODE_GATEWAY_OIDC_CLIENT_ID"]
@@ -809,26 +806,21 @@ async def relay(request: web.Request) -> web.StreamResponse:
 
     requested: str = normalize_model(payload.get("model", ""))
 
-    original: dict[str, Any] = payload
-
     # claude desktop's one-shot prompts carry no session and keep their model
     session: str | None = request.headers.get("X-Claude-Code-Session-Id")
     if payload and session:
         # subagents share the session id but may use another provider
         agent: str | None = request.headers.get("X-Claude-Code-Agent-Id")
 
+        original: dict[str, Any] = payload
         compact: dict[str, Any] | None = route_compaction(headers=request.headers, payload=payload)
         if compact is not None:
             payload = compact
         elif model := route_request(f"{session}/{agent}" if agent else session, payload):
             payload = {**payload, "model": model}
 
-    # cliproxyapi asks codex for its priority tier on claude's `speed`
-    if payload and time.time() < FAST_UNTIL.get(normalize_model(payload["model"]), 0):
-        payload = {**payload, "speed": "fast"}
-
-    if payload is not original:
-        body = json.dumps(payload).encode()
+        if payload is not original:
+            body = json.dumps(payload).encode()
 
     # cliproxyapi passes the check only to claude's api; for the other providers the gateway answers it
     reviewer: str | None = REVIEW_MODEL if "safeguards" in payload and split_model(payload["model"])[0] != "claude" else None
