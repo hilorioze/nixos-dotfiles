@@ -41,6 +41,7 @@
           type filter hook forward priority filter; policy accept;
 
           iifname "agentbox" ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } drop
+          iifname "agentbox" ip6 daddr { fc00::/7, fe80::/10 } drop
 
           iifname "agentbox" oifname != "${config.networking.nat.externalInterface}" ct state != { established, related } drop
         }
