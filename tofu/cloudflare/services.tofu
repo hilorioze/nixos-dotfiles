@@ -26,10 +26,12 @@ resource "cloudflare_dns_record" "service" {
     # keep-sorted start
     archisteamfarm               = { host = "se0" }
     carcass                      = { host = "se0" }
+    cex                          = { host = "se0" }
     claude-code-gateway          = { host = "se0" }
     cliproxyapi                  = { host = "se0" }
     codex-radar                  = { host = "se0", proxied = true }
     dashboard                    = { host = "se0", proxied = true }
+    fakesynology                 = { host = "se0" }
     grafana                      = { host = "se0" }
     idm                          = { host = "se0" }
     lampac                       = { host = "se0" }
