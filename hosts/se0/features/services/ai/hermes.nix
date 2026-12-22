@@ -165,6 +165,20 @@
               web = {
                 search_backend = "openai-native"; # send the built-in `web_search`; cliproxyapi runs each provider's own search
 
+                openai_native =
+                  cliproxyapi
+                  // {
+                    # openrouter bills every search of its models
+                    native_models = [
+                      # keep-sorted start
+                      "claude-"
+                      "codex/"
+                      # keep-sorted end
+                    ];
+
+                    model = "codex/gpt-6-luna"; # searches for the other models
+                  };
+
                 keyless_rescue = false; # a failed search reaches the agent as an error instead of quietly coming from the keyless search engines
               };
 
