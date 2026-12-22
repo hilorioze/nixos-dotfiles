@@ -16,9 +16,9 @@ while true; do
 
     IFS=. read -r _ _ id _ <<<${watch##*/}
 
-    # the mac address the camera's address ends with, which only the camera's details have
+    # the web api leaves out the path of the camera's address, which is its mac address
     if [[ -z ${macs[$id]:-} ]]; then
-      macs[$id]=$(/usr/syno/bin/synowebapi --exec api=SYNO.SurveillanceStation.Camera method=GetInfo version=8 cameraIds=\"$id\" 2>/dev/null | jq --raw-output .data.cameras[0].camPath | base64 --decode | xargs basename)
+      macs[$id]=$(sqlite3 -cmd '.timeout 10000' /var/packages/SurveillanceStation/target/system.db "select substr(path, 2) from camera where id = $id")
     fi
 
     marker=/volume1/surveillance-import/.live/${macs[$id]}
