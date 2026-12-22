@@ -22,7 +22,7 @@ runs:
 
           fallback = true # build from source when a substituter fails mid-download instead of failing the job
 
-        diagnostic-endpoint: "" # keep installer diagnostics from being sent to determinate systems
+        diagnostic-endpoint: "" # keep telemetry off
 
     # `nixConfig` applies only to flake commands; pass it to `--expr` and `--file` calls too
     - shell: bash
