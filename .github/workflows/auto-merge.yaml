@@ -10,9 +10,15 @@ on:
     types:
       - completed
 
+  pull_request:
+    branches:
+      - main
+
   schedule:
     # run daily at 00:30 utc
     - cron: '30 0 * * *'
+
+  workflow_dispatch:
 
   workflow_call:
 
@@ -69,15 +75,165 @@ jobs:
             --delete-branch \
             --match-head-commit ${{ github.event.workflow_run.head_sha }}
 
-  # merge pull requests with a `/schedule <date>` line once the date passes
-  merge-scheduled:
-    if: github.event_name == 'schedule'
+  # pull requests with a `When:` line in a commit message; they merge once its command succeeds
+  collect-conditional:
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (startsWith(github.head_ref, 'automation/') || startsWith(github.head_ref, 'renovate/'))
+
+    permissions:
+      contents: read
+      pull-requests: read
+
+    outputs:
+      pull-requests: ${{ steps.collect-conditional.outputs.pull-requests }}
 
     runs-on: ubuntu-latest
 
     steps:
-      - uses: gr2m/merge-schedule-action@a9b6ddcf1282dfd66907bda8e7941dff59f03bad # v2.7.0
-        with:
-          merge_method: squash
+      - id: collect-conditional
         env:
-          GITHUB_TOKEN: ${{ secrets.AUTO_MERGE_PAT }} # merges through `github.token` trigger no builds on main
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the command runs in ci, so forks don't count, and neither do pull request bodies, which quote release notes of dependencies
+          pull_requests=$(gh api graphql \
+            --raw-field owner=$GITHUB_REPOSITORY_OWNER \
+            --raw-field name=${GITHUB_REPOSITORY#*/} \
+            --raw-field query='
+              query($owner: String!, $name: String!) {
+                repository(owner: $owner, name: $name) {
+                  pullRequests(states: OPEN, baseRefName: "main", first: 100) {
+                    nodes {
+                      number
+                      headRefOid
+
+                      isCrossRepository
+
+                      commits(first: 100) {
+                        nodes {
+                          commit { message }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ' \
+            --jq '[
+              .data.repository.pullRequests.nodes[] |
+              select(.isCrossRepository | not) |
+              {
+                number,
+                sha: .headRefOid,
+                condition: last(.commits.nodes[].commit.message | split("\n")[] | capture("^When: `(?<command>.*)`$").command)
+              }
+            ]')
+
+          printf 'pull-requests=%s\n' "$pull_requests" >> $GITHUB_OUTPUT
+
+  # evaluates the code of dependency updates, so it gets no secrets
+  evaluate-conditions:
+    needs: collect-conditional
+
+    if: needs.collect-conditional.outputs.pull-requests != '[]'
+
+    permissions:
+      contents: read
+
+    outputs:
+      due: ${{ steps.evaluate-conditions.outputs.due }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      # not `./`: callers check out their own repo
+      - uses: hilorioze/nixos-dotfiles/.github/actions/setup-nix@main
+
+      - id: evaluate-conditions
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+          PULL_REQUESTS: ${{ needs.collect-conditional.outputs.pull-requests }}
+        run: |
+          due=$(
+            jq --compact-output '.[]' <<<$PULL_REQUESTS |
+              while read -r pull_request; do
+                if bash -c "$(jq --raw-output .condition <<<$pull_request)" </dev/null >&2; then
+                  jq .number <<<$pull_request
+                fi
+              done |
+              jq --compact-output --slurp .
+          )
+
+          printf 'due=%s\n' $due >> $GITHUB_OUTPUT
+
+  merge-conditional:
+    needs:
+      # keep-sorted start
+      - collect-conditional
+      - evaluate-conditions
+      # keep-sorted end
+
+    if: needs.evaluate-conditions.outputs.due != '[]'
+
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.collect-conditional.outputs.pull-requests) }}
+
+      fail-fast: false # don't cancel the matrix if one job fails
+
+      max-parallel: 1 # they push to the same branch
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - if: contains(fromJSON(needs.evaluate-conditions.outputs.due), matrix.number)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.AUTO_MERGE_PAT }} # pushes and merges through `github.token` trigger no builds
+
+          ref: ${{ github.head_ref }}
+
+          fetch-depth: 0
+
+      - if: >-
+          github.event_name != 'pull_request' &&
+          contains(fromJSON(needs.evaluate-conditions.outputs.due), matrix.number)
+        env:
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT }}
+        run: |
+          # an update already brought the commit to main
+          if [[ $(git merge-tree --write-tree HEAD ${{ matrix.sha }}) == $(git rev-parse 'HEAD^{tree}') ]]; then
+            gh pr close ${{ matrix.number }} --delete-branch
+
+            exit 0
+          fi
+
+          gh pr checks \
+            ${{ matrix.number }} \
+            --watch \
+            --fail-fast
+
+          gh pr merge \
+            ${{ matrix.number }} \
+            --squash \
+            --delete-branch \
+            --match-head-commit ${{ matrix.sha }}
+
+      # the update may build only together with the commit
+      - if: >-
+          github.event_name == 'pull_request' &&
+          contains(fromJSON(needs.evaluate-conditions.outputs.due), matrix.number)
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git cherry-pick --empty=drop origin/main..${{ matrix.sha }}
+
+          git push
