@@ -37,9 +37,19 @@ in {
   };
 
   systemd.services.miniupnpd = {
-    # miniupnpd adds its rules to the module's table; a switch to nftables would otherwise start it before the table loads
-    after = ["nftables.service"];
-    requires = ["nftables.service"];
+    after = [
+      # keep-sorted start
+      "nftables.service" # miniupnpd adds its rules to the module's table; a switch to nftables would otherwise start it before the table loads
+      "systemd-networkd-wait-online@agentbox:no-carrier.service" # miniupnpd reads the bridge's address at start, which networkd sets up concurrently
+      # keep-sorted end
+    ];
+
+    requires = [
+      # keep-sorted start
+      "nftables.service"
+      "systemd-networkd-wait-online@agentbox:no-carrier.service"
+      # keep-sorted end
+    ];
 
     serviceConfig.StateDirectory = stateDirectory;
   };
