@@ -133,6 +133,9 @@ in {
         env = {
           CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1"; # disable the "How is Claude doing this session?" survey
 
+          CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK = "1"; # stop on a safeguards flag instead of asking or switching models
+          CLAUDE_CODE_DISABLE_REFUSAL_RETRY = "1"; # don't resend a flagged request on the same model
+
           DISABLE_ERROR_REPORTING = "1"; # not `DISABLE_TELEMETRY`: it also turns off the server-side feature flags remote control depends on
         };
 
