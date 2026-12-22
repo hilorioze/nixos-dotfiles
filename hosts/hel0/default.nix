@@ -1,14 +1,11 @@
 {
   # keep-sorted start
   config,
-  inputs,
   lib,
   # keep-sorted end
   ...
 }: {
   imports = [
-    inputs.disko.nixosModules.disko
-
     ../common
 
     # keep-sorted start
@@ -17,41 +14,20 @@
     # keep-sorted end
   ];
 
-  disko.devices.disk.main = {
-    device = "/dev/sda";
+  disko.devices.disk.main.content.partitions = {
+    boot = {
+      type = "EF02"; # for grub MBR
 
-    content = {
-      type = "gpt";
+      size = "1M";
+    };
 
-      partitions = {
-        boot = {
-          type = "EF02"; # for grub MBR
+    swap = {
+      size = "4G";
 
-          size = "1M";
-        };
+      content = {
+        type = "swap";
 
-        swap = {
-          size = "4G";
-
-          content = {
-            type = "swap";
-
-            discardPolicy = "both";
-          };
-        };
-
-        root = {
-          size = "100%";
-
-          content = {
-            type = "filesystem";
-
-            format = "ext4";
-
-            mountpoint = "/";
-            mountOptions = ["noatime"];
-          };
-        };
+        discardPolicy = "both";
       };
     };
   };

@@ -12,6 +12,7 @@
     cex-nixos = 2;
     de0 = 2;
     fakesynology-nixos = 2;
+    hel0 = 2;
     hilonix = 14;
     lelonix = 14;
     se0 = 2;
