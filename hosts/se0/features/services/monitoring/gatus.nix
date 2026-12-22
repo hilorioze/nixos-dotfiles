@@ -650,12 +650,12 @@
   systemd.services.gatus = {
     after = [
       # keep-sorted start
-      "postgresql.service"
+      "postgresql.target"
       "prometheus.service"
       # keep-sorted end
     ];
 
-    requires = ["postgresql.service"];
+    requires = ["postgresql.target"];
 
     # the probe sends a raw binary protocol payload
     # normal yaml strings cannot represent arbitrary bytes such as NUL directly
