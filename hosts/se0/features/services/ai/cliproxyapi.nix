@@ -22,6 +22,8 @@
 
       "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
 
+      "credentials/openrouter/api-key" = cliproxyapiSecret;
+
       # keep-sorted start
       "services/cliproxyapi/users/danil/inference-key" = cliproxyapiSecret;
       "services/cliproxyapi/users/hilorioze/inference-key" = cliproxyapiSecret;
@@ -76,6 +78,61 @@
           ]
           ++ lib.mapAttrsToList (name: _machine: {_secret = config.sops.secrets."services/cliproxyapi/users/hermes-${name}/inference-key".path;}) config.virtualisation.agentbox.machines;
 
+        api-keys.claude = [
+          {
+            name = "openrouter";
+            prefix = "openrouter";
+
+            base-url = "https://openrouter.ai/api";
+
+            models = map (model:
+              model
+              // {
+                is-compat = true; # keep reasoning in the history of openai-format requests; cliproxyapi drops it otherwise
+                thinking.levels = ["low" "medium" "high" "xhigh" "max"]; # cliproxyapi drops effort and thinking of a model without levels; openrouter fits every level to the model
+              }) [
+              # keep-sorted start block=yes newline_separated=yes
+              {
+                name = "deepseek/deepseek-v4.1-flash-1214";
+                alias = "deepseek-v4.1-flash";
+
+                display-name = "DeepSeek V4.1 Flash";
+              }
+
+              {
+                name = "nvidia/nemotron-3-ultra-550b-a55b:free";
+                alias = "nemotron-3-ultra";
+
+                display-name = "Nemotron 3 Ultra (free)";
+              }
+
+              {
+                name = "nvidia/nemotron-3.5-lightning:free";
+                alias = "nemotron-3.5-lightning";
+
+                display-name = "Nemotron 3.5 Lightning (free)";
+              }
+
+              {
+                name = "nvidia/nemotron-3.5-super-vl:free";
+                alias = "nemotron-3.5-super-vl";
+
+                display-name = "Nemotron 3.5 Super VL (free)";
+              }
+
+              {
+                name = "recursive/flint-v1.1:free";
+                alias = "flint-1.1";
+
+                display-name = "Flint 1.1 (free)";
+              }
+              # keep-sorted end
+            ];
+
+            keys = [{api-key._secret = config.sops.secrets."credentials/openrouter/api-key".path;}];
+          }
+        ];
+
         management = {
           secret-key._secret = config.sops.secrets."services/cliproxyapi/management-key".path;
 
@@ -87,6 +144,30 @@
 
           session-affinity = true; # prompt cache is per account; round-robin loses it on every switch
         };
+
+        # openrouter picks a host for each conversation; claude can't tell it which ones to take
+        requests.payload.override = [
+          {
+            models = [
+              {
+                name = "deepseek/*";
+                protocol = "claude";
+              }
+            ];
+
+            params.provider = {
+              zdr = true; # only hosts that don't store requests
+              ignore = ["pareto-inference"]; # doubles its price at peak hours
+              quantizations = ["fp8" "fp16" "bf16" "fp32"]; # some hosts serve a 4-bit model under the same name
+
+              # dollars per million tokens
+              max_price = {
+                prompt = 0.15;
+                completion = 0.6;
+              };
+            };
+          }
+        ];
 
         multimedia.disable-image-generation = "chat"; # cliproxyapi adds an image tool to codex requests; claude drops the images, the quota is spent anyway
       };

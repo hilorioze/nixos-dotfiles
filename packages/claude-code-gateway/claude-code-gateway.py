@@ -62,10 +62,7 @@ CONNECTION_CHECK: dict[str, Any] = {"max_tokens": 1, "messages": [{"role": "user
 
 AUTO_MODE_SAFEGUARD: str = "dangerous_tool_use"  # auto mode asks the api for a verdict on each tool call of an answer
 
-# what each agent checks its actions with: codex the auto-review model of its catalog
-REVIEWERS: dict[str, str] = {
-    "codex": "codex/codex-auto-review",
-}
+REVIEW_MODEL: str = "codex/codex-auto-review"  # checks the actions of every model but claude's, which claude's api checks itself
 
 CODEX_GUARDIAN_TEMPLATES: Path = Path(os.environ["CODEX_GUARDIAN_TEMPLATES"])
 
@@ -106,10 +103,7 @@ REVIEW_MAX_TOKENS: int = 8192
 
 REVIEW_PING_INTERVAL: float = 10  # the answer's last event waits for the verdicts; keep its stream alive meanwhile
 
-# what each provider runs auxiliary tasks (web fetch extraction, session naming) with
-HELPERS: dict[str, str] = {
-    "codex": "codex/gpt-6-luna",
-}
+HELPER_MODEL: str = "codex/gpt-6-luna"  # runs auxiliary tasks (web fetch extraction, session naming) of every session but claude's
 
 ACCESS_TOKEN_LIFETIME: int = 3600  # a deactivated authentik user loses access at the next refresh
 LOGIN_IDLE_LIMIT: int = 30 * 24 * 3600  # authentik's default refresh token validity
@@ -224,14 +218,18 @@ async def read_models(key: str) -> list[dict[str, Any]]:
 async def read_catalog(key: str) -> list[dict[str, Any]]:
     models: list[dict[str, Any]] = await read_models(key)
 
-    providers: list[str] = sorted({split_model(model["id"])[0] for model in models})
+    # an api key provider's prefix is no cliproxyapi channel: its models are defined in the config, which has no modalities
+    api_keys: list[dict[str, Any]] = (await call_management(method="GET", path="/claude-api-key"))["claude-api-key"]
+    configured: dict[tuple[str, str], dict[str, Any]] = {(api_key["prefix"], model["alias"]): {**model, "supportedOutputModalities": ["text"]} for api_key in api_keys for model in api_key["models"]}
+
+    providers: list[str] = sorted({split_model(model["id"])[0] for model in models} - {provider for provider, _ in configured})
 
     # cliproxyapi's model list omits thinking support, descriptions and tool use; read its full definitions
     definitions: list[dict[str, Any]] = await asyncio.gather(*(call_management(method="GET", path=f"/model-definitions/{provider}") for provider in providers))
 
     known: dict[tuple[str, str], dict[str, Any]] = {(provider, model["id"]): model for provider, definition in zip(providers, definitions, strict=True) for model in definition["models"]}
 
-    return [{**model, "definition": known[split_model(model["id"])]} for model in models]
+    return [{**model, "definition": (known | configured)[split_model(model["id"])]} for model in models]
 
 
 async def read_session_catalog(key: str) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
@@ -318,8 +316,8 @@ def build_login_settings(*, catalog: list[dict[str, Any]], quotas: dict[str, lis
 
 def resolve_helper(provider: str, model: str) -> str | None:
     model_provider, model_name = split_model(model)
-    if model_provider == "claude" and "haiku" in model_name:
-        return HELPERS.get(provider)
+    if provider != "claude" and model_provider == "claude" and "haiku" in model_name:
+        return HELPER_MODEL
 
     return None
 
@@ -833,7 +831,7 @@ async def relay(request: web.Request) -> web.StreamResponse:
         body = json.dumps(payload).encode()
 
     # cliproxyapi passes the check only to claude's api; for the other providers the gateway answers it
-    reviewer: str | None = REVIEWERS.get(split_model(payload["model"])[0]) if "safeguards" in payload else None
+    reviewer: str | None = REVIEW_MODEL if "safeguards" in payload and split_model(payload["model"])[0] != "claude" else None
 
     # claude hanging up cancels the handler, which closes the upstream connection
     with trace_message(request=request, payload=payload, requested=requested) as trace:

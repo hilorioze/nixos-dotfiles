@@ -2,6 +2,11 @@ import os
 import time
 from typing import Any
 
+# names of the providers whose prefix doesn't read as one when capitalized
+PROVIDER_NAMES: dict[str, str] = {
+    "openrouter": "OpenRouter",
+}
+
 CLOAK_PREFIX: str = "claude-fable-5-dd-"  # cliproxyapi's disguise for foreign ids: claude lists only claude-like ones
 
 
@@ -95,4 +100,4 @@ def split_provider(model_id: str) -> tuple[str, str]:
 
 
 def label_model(*, provider: str, display_name: str) -> str:
-    return display_name if provider == "claude" else f"{provider.capitalize()} · {display_name}"
+    return display_name if provider == "claude" else f"{PROVIDER_NAMES.get(provider, provider.capitalize())} · {display_name}"
