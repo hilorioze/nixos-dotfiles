@@ -3,30 +3,15 @@ on:
     branches: &branches
       - main
 
-    paths: &paths
-      - .github/workflows/build-devenv.yaml
-      - .github/actions/setup-niks3/action.yaml
-      - .github/actions/setup-nix/action.yaml
-
-      - devenv.nix
-      - devenv.lock
-      - shared.nix
-
-      # workflow reads `nixConfig` and uses `.#devenv`, so changes to them may affect the result
-      - flake.nix
-      - flake.lock
-
   pull_request:
     branches: *branches
-
-    paths: *paths
 
   workflow_dispatch:
 
   workflow_call:
 
 jobs:
-  build-devenv:
+  test-devenv:
     permissions:
       id-token: write # required so niks3 can authenticate via oidc
 
@@ -52,4 +37,4 @@ jobs:
 
       - uses: hilorioze/nixos-dotfiles/.github/actions/setup-niks3@main
 
-      - run: nix run $DEVENV -- build test
+      - run: nix run $DEVENV -- test

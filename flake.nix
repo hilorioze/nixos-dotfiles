@@ -202,7 +202,7 @@
           };
         in {
           # keep-sorted start
-          devenv = mkApp pkgs'.devenv; # expose the overlaid devenv package to `.github/workflows/{build-devenv,update-devenv-lock}.yaml`
+          devenv = mkApp pkgs'.devenv; # expose the overlaid devenv package to `.github/workflows/{test-devenv,update-devenv-lock}.yaml`
           nix-update = mkApp pkgs'.nix-update; # expose the locally patched nix-update package to `.github/workflows/update-packages.yaml`
           # keep-sorted end
         };

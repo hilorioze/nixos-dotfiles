@@ -2,9 +2,9 @@ on:
   workflow_run:
     workflows:
       # keep-sorted start
-      - .github/workflows/build-devenv.yaml
       - .github/workflows/build-nixos.yaml
       - .github/workflows/build-packages.yaml
+      - .github/workflows/test-devenv.yaml
       # keep-sorted end
 
     types:
