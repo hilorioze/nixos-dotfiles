@@ -15,7 +15,7 @@ on:
         required: false
         default: true
 
-  # merged pull requests deploy the nodes of their `/deploy <nodes>` line
+  # merged pull requests deploy the `target-nodes` of the `Deploy:` line in their commit message
   pull_request:
     branches:
       - main
@@ -28,7 +28,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.merged &&
-      contains(github.event.pull_request.body, '/deploy ')
+      github.event.pull_request.head.repo.full_name == github.repository
 
     outputs:
       target-nodes: ${{ steps.collect-targets.outputs['target-nodes'] }}
@@ -40,19 +40,21 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
 
-      - uses: ./.github/actions/setup-nix
-
-      - id: collect-targets
-        env:
-          TARGET_NODES: ${{ inputs['target-nodes'] }}
-
-          PULL_REQUEST_BODY: ${{ github.event.pull_request.body }}
+      - if: github.event_name == 'pull_request'
+        id: read-commit-message
         run: |
-          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-            # web-edited bodies end lines with `\r\n`
-            TARGET_NODES=$(tr --delete '\r' <<<$PULL_REQUEST_BODY | sed --quiet 's|^/deploy ||p')
-          fi
+          target_nodes=$(git show --no-patch --format=%B | sed --quiet 's/^Deploy: //p')
 
+          printf 'target-nodes=%s\n' "$target_nodes" >> $GITHUB_OUTPUT
+
+      - if: inputs['target-nodes'] || steps.read-commit-message.outputs['target-nodes']
+        uses: ./.github/actions/setup-nix
+
+      - if: inputs['target-nodes'] || steps.read-commit-message.outputs['target-nodes']
+        id: collect-targets
+        env:
+          TARGET_NODES: ${{ inputs['target-nodes'] || steps.read-commit-message.outputs['target-nodes'] }}
+        run: |
           include=$(nix eval --json --impure --expr '
             let
               flake = builtins.getFlake (toString ./.);
@@ -86,6 +88,8 @@ jobs:
 
   deploy-nodes:
     needs: collect-targets
+
+    if: needs.collect-targets.outputs['target-nodes']
 
     permissions:
       id-token: write # required so niks3 can authenticate via oidc
