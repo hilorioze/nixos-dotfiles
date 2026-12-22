@@ -130,6 +130,17 @@ groups:
           summary: "Unit {{ $labels.name }} keeps restarting on {{ $labels.instance }}"
       # keep-sorted end
 
+  - name: restic
+    rules:
+      - alert: backup_outdated
+
+        expr: time() - restic_newest_snapshot_timestamp_seconds > on (instance, repository) restic_max_snapshot_age_seconds
+
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} has no recent backup of {{ $labels.repository }}"
+
   - name: router
     rules:
       - alert: camera_offline

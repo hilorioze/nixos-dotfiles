@@ -38,7 +38,6 @@ resource "cloudflare_dns_record" "service" {
     loki                         = { host = "se0" }
     mud                          = { host = "se0" }
     niks3                        = { host = "se0" }
-    restic                       = { host = "cex-nixos" }
     status                       = { host = "se0", proxied = true }
     telegram-bot-api             = { host = "se0" }
     twitch-drops-miner-caligula  = { host = "se0" }

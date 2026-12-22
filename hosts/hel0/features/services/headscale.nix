@@ -419,6 +419,15 @@ in {
               ];
             }
 
+            # the hosts back up to the restic servers at home
+            {
+              action = "accept";
+
+              src = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.services.restic.backups != {}) outputs.nixosConfigurations);
+
+              dst = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}:443") (lib.filterAttrs (_: host: host.config.services.restic.server.enable) outputs.nixosConfigurations);
+            }
+
             # the sleep proxies tell each other which of them took a sleeping host's node
             (let
               proxyTags = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.networking.sleepProxy.priority != null) outputs.nixosConfigurations);

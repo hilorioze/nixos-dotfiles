@@ -6,6 +6,7 @@
   llama-cpp = import ./llama-cpp.nix;
   postgresql = import ./postgresql.nix;
   rabbitmq = import ./rabbitmq.nix;
+  restic = import ./restic.nix;
   sleep-proxy = import ./sleep-proxy.nix;
   tailnet = import ./tailnet.nix;
   upnp = import ./upnp.nix;

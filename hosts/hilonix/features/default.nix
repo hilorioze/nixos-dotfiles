@@ -45,6 +45,7 @@
     ../../common/features/services/monitoring/fluent-bit.nix
     ../../common/features/storage/kdiskmark.nix
     ../../common/features/storage/partition-manager.nix
+    ../../common/features/storage/restic/home.nix
     ../../common/features/storage/smartd.nix
     ../../common/features/storage/ventoy.nix
     ../../common/features/system/boot/memtest86.nix

@@ -115,6 +115,15 @@
             }
           ];
 
+          mkResticEndpoint = nixosConfig: {
+            name = "restic-${nixosConfig.networking.hostName}";
+            group = "platform";
+
+            url = "https://restic.${nixosConfig.networking.fqdn}";
+
+            conditions = ["[STATUS] == 401"]; # it has no page open without a login
+          };
+
           mkCookieBrowserEndpoint = nixosConfig: {
             name = "cookie-browser-${nixosConfig.networking.hostName}";
             group = "services";
@@ -524,14 +533,9 @@
               conditions = ["[STATUS] == 200"];
             }
 
-            {
-              name = "restic";
-              group = "platform";
+            (mkResticEndpoint cexNixosConfig)
 
-              url = "https://restic.${config.networking.domain}";
-
-              conditions = ["[STATUS] == 401"]; # it has no page open without a login
-            }
+            (mkResticEndpoint fakesynologyNixosConfig)
 
             (mkSnmpExporterEndpoint "cex")
 

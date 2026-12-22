@@ -22,6 +22,8 @@
   };
 
   services = {
+    restic.snapshot.exclude = [config.services.loki.dataDir];
+
     traefik.dynamicConfigOptions.http = {
       middlewares.loki-basic-auth.basicAuth.usersFile = config.sops.templates."services/traefik/loki.htpasswd".path;
 
