@@ -8,16 +8,7 @@
     # keep-sorted end
   ];
 
-  boot = {
-    # required for OCI cloud shell serial console output
-    kernelParams = ["console=ttyS0,9600"];
-
-    loader = {
-      efi.efiSysMountPoint = "/efi";
-
-      systemd-boot.configurationLimit = 2; # one fallback is enough, older generations only fill up the 1 GiB ESP
-    };
-  };
+  boot.kernelParams = ["console=ttyS0,9600"]; # required for OCI cloud shell serial console output
 
   zramSwap.enable = true; # a nix evaluation of a system, such as an agentbox's install or deploy, takes over 2 GiB on top of the services, and its heap compresses well
 

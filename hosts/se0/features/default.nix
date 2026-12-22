@@ -19,6 +19,7 @@
     ../../common/features/services/web/traefik/traefik.nix
     ../../common/features/services/web/whoami.nix
     ../../common/features/storage/btrfs.nix
+    ../../common/features/storage/esp.nix
     ../../common/features/storage/restic/restic.nix
     ../../common/features/system/boot/systemd-boot.nix
     ../../common/features/virtualisation/podman-auto-prune.nix
