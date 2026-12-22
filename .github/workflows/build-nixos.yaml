@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       target-configurations:
-        description: 'Build `all` configurations or pass a JSON array like `["de0","hel0"]`'
+        description: 'Build `all` configurations or only the listed ones, like `de0, hel0`'
 
         type: string
         required: false
@@ -66,7 +66,7 @@ jobs:
           ')
 
           if [[ $TARGET_CONFIGURATIONS != all ]]; then
-            include=$(jq --compact-output --argjson target_configurations "$TARGET_CONFIGURATIONS" 'map(select(.configuration | IN($target_configurations[])))' <<<$include)
+            include=$(jq --compact-output --arg target_configurations "$TARGET_CONFIGURATIONS" 'map(select(.configuration | IN($target_configurations | splits(", *"))))' <<<$include)
           fi
 
           printf 'target-configurations={"include": %s}\n' "$include" >> $GITHUB_OUTPUT

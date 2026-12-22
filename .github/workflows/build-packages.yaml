@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       target-packages:
-        description: 'Build `all` packages or pass a JSON array like `["a2s","yaas"]`'
+        description: 'Build `all` packages or only the listed ones, like `a2s, yaas`'
 
         type: string
         required: false
@@ -71,7 +71,7 @@ jobs:
           ')
 
           if [[ $TARGET_PACKAGES != all ]]; then
-            include=$(jq --compact-output --argjson target_packages "$TARGET_PACKAGES" 'map(select(.package | IN($target_packages[])))' <<<$include)
+            include=$(jq --compact-output --arg target_packages "$TARGET_PACKAGES" 'map(select(.package | IN($target_packages | splits(", *"))))' <<<$include)
           fi
 
           printf 'target-packages={"include": %s}\n' "$include" >> $GITHUB_OUTPUT

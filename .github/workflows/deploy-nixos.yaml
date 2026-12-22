@@ -2,7 +2,7 @@ on:
   workflow_dispatch:
     inputs:
       target-nodes:
-        description: 'Deploy `all` nodes or pass a JSON array like `["de0","hel0"]`'
+        description: 'Deploy `all` nodes or only the listed ones, like `de0, hel0`'
 
         type: string
         required: false
@@ -79,7 +79,7 @@ jobs:
           ')
 
           if [[ $TARGET_NODES != all ]]; then
-            include=$(jq --compact-output --argjson target_nodes "$TARGET_NODES" 'map(select(.node | IN($target_nodes[])))' <<<$include)
+            include=$(jq --compact-output --arg target_nodes "$TARGET_NODES" 'map(select(.node | IN($target_nodes | splits(", *"))))' <<<$include)
           fi
 
           printf 'target-nodes={"include": %s}\n' "$include" >> $GITHUB_OUTPUT
