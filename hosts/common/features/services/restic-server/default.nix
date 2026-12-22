@@ -10,6 +10,7 @@
   maxSnapshotAges = removeAttrs {
     # keep-sorted start
     cex-nixos = 2;
+    fakesynology-nixos = 2;
     hilonix = 14;
     lelonix = 14;
     se0 = 2;
