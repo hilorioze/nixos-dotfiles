@@ -25,6 +25,7 @@
       "credentials/openrouter/api-key" = cliproxyapiSecret;
 
       # keep-sorted start
+      "services/cliproxyapi/users/alex/inference-key" = cliproxyapiSecret;
       "services/cliproxyapi/users/danil/inference-key" = cliproxyapiSecret;
       "services/cliproxyapi/users/hilorioze/inference-key" = cliproxyapiSecret;
       # keep-sorted end
@@ -72,6 +73,7 @@
         access.api-keys =
           [
             # keep-sorted start
+            {_secret = config.sops.secrets."services/cliproxyapi/users/alex/inference-key".path;}
             {_secret = config.sops.secrets."services/cliproxyapi/users/danil/inference-key".path;}
             {_secret = config.sops.secrets."services/cliproxyapi/users/hilorioze/inference-key".path;}
             # keep-sorted end

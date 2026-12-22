@@ -20,6 +20,7 @@ in {
     templates."services/claude-code-gateway/users.json" = {
       content = builtins.toJSON {
         # keep-sorted start
+        alex = config.sops.placeholder."services/cliproxyapi/users/alex/inference-key";
         danil = config.sops.placeholder."services/cliproxyapi/users/danil/inference-key";
         hilorioze = config.sops.placeholder."services/cliproxyapi/users/hilorioze/inference-key";
         # keep-sorted end

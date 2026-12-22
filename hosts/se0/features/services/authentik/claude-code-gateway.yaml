@@ -66,13 +66,20 @@ entries:
     - model: authentik_policies.policybinding
       identifiers:
         target: !Find [authentik_core.application, [slug, claude-code-gateway]]
-        user: !Find [authentik_core.user, [username, danil]]
+        user: !Find [authentik_core.user, [username, alex]]
       attrs:
         order: 0
 
     - model: authentik_policies.policybinding
       identifiers:
         target: !Find [authentik_core.application, [slug, claude-code-gateway]]
-        user: !Find [authentik_core.user, [username, hilorioze]]
+        user: !Find [authentik_core.user, [username, danil]]
       attrs:
         order: 1
+
+    - model: authentik_policies.policybinding
+      identifiers:
+        target: !Find [authentik_core.application, [slug, claude-code-gateway]]
+        user: !Find [authentik_core.user, [username, hilorioze]]
+      attrs:
+        order: 2
