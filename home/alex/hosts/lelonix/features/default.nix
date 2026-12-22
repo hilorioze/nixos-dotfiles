@@ -29,6 +29,7 @@
 
     # keep-sorted start
     ../../../features/ai/claude-code.nix
+    ../../../features/ai/claude-desktop.nix
     ../../../features/ai/opencode-desktop.nix
     ../../../features/browsers/google-chrome.nix
     ../../../features/communication/telegram-desktop.nix
