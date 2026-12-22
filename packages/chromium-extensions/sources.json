@@ -1,9 +1,9 @@
 {
   "chromium-extension-keepassxc-browser": {
     "id": "oboonakemofpalcgghocfoadofidjkkk",
-    "version": "1.10.5",
-    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MM8cHArfetZDdMx04zfn7RcUE1x05JqYfcez9BAebLDwQ7ZDo5GVNt5un-7XLIJ6oKMqdneFzqwdRMaC5VXrzTZrUC46A-c1idx75NuPP_XjWOKK1zG4xmrWMYPFpAAxlKa5TvcaffQBM7jAJ7ElPzEDdUrsy7J/OBOONAKEMOFPALCGGHOCFOADOFIDJKKK_1_10_5_0.crx",
-    "hash": "sha256-QeGkbYJceSONDfwWzBrHMQJlSpeJIRgM0p5iu+7wbsQ="
+    "version": "1.10.5.1",
+    "url": "https://clients2.googleusercontent.com/crx/blobs/AVFY1MO4v9XSM4OxEcgI_DzHATm7KDzLkhfZFqmh1J4mPtgY1tGD-ljQ21Ch2y64Nsv_0Q1_KSOzRjFMlV2s4l7jE_xeM1sy8K8TLXZtLC1ScK1y9dTiCNvmslR2ZaC7fVEAxlKa5dhZG2XR4iXHKChshrRtifsiwhPA/OBOONAKEMOFPALCGGHOCFOADOFIDJKKK_1_10_5_1.crx",
+    "hash": "sha256-2W9ff0FSI2nDbDluHN1PXx7k6Tql9DT9Hzzl1kkIpRA="
   },
   "chromium-extension-playwright": {
     "id": "mmlmfjhmonkocbjadbfplnigmagldckm",
