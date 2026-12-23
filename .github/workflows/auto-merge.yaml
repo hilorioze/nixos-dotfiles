@@ -75,6 +75,60 @@ jobs:
             --delete-branch \
             --match-head-commit ${{ github.event.workflow_run.head_sha }}
 
+  # show on a pull request with a `When:` line that it waits for its condition
+  mark-conditional:
+    # updates carry the line only in commits picked from other pull requests
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'automation/') &&
+      !startsWith(github.head_ref, 'renovate/') &&
+      !startsWith(github.head_ref, 'dependabot/')
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT }} # callers grant `github.token` only reads
+
+          GH_REPO: ${{ github.repository }}
+
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          messages=$(gh api --paginate repos/$GH_REPO/pulls/$PR_NUMBER/commits --jq '.[].commit.message')
+
+          condition=$(sed --quiet 's/^When: \(`.*`\)$/\1/p' <<<$messages | tail --lines=1)
+
+          if [[ ! $condition ]]; then
+            exit 0
+          fi
+
+          target_nodes=$(sed --quiet 's/^Deploy: //p' <<<$messages | tail --lines=1)
+
+          footer="⏳ Scheduled to be auto-merged${target_nodes:+ and deployed to \`$target_nodes\`} on $condition"
+
+          # drop the footer of the previous push; bodies edited on the website have crlf line ends
+          body=$(gh api repos/$GH_REPO/pulls/$PR_NUMBER --jq '.body // ""' | tr --delete '\r')
+          body=${body%%⏳ Scheduled to be auto-merged*}
+          body=${body%$'\n\n---\n\n'}
+
+          gh api \
+            --method PATCH \
+            repos/$GH_REPO/pulls/$PR_NUMBER \
+            --raw-field body="${body:+$body$'\n\n---\n\n'}$footer" \
+            --silent
+
+          gh label create conditional \
+            --color f66a0a \
+            --description 'Merges itself once the `When:` command of its commit succeeds' \
+            --force
+
+          gh api \
+            --method POST \
+            repos/$GH_REPO/issues/$PR_NUMBER/labels \
+            --raw-field 'labels[]=conditional' \
+            --silent
+
   # pull requests with a `When:` line in a commit message; they merge once its command succeeds
   collect-conditional:
     if: >-
