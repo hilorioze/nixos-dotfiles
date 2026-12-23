@@ -37,6 +37,12 @@
       snapshotPath = "/.restic-snapshot-${serverName}";
 
       btrfs = lib.getExe' pkgs.btrfs-progs "btrfs";
+
+      deleteSnapshot = ''
+        if [[ -e ${snapshotPath} ]]; then
+          ${btrfs} subvolume delete ${snapshotPath}
+        fi
+      '';
     in {
       repository = "rest:https://restic.${serverName}.${config.networking.domain}/${config.networking.hostName}/";
       initialize = true;
@@ -53,21 +59,29 @@
       # a snapshot freezes running databases at one moment, and they recover from it as after a power cut
       backupPrepareCommand = ''
         # left behind when the host goes down during a backup
-        if [[ -e ${snapshotPath} ]]; then
-          ${btrfs} subvolume delete ${snapshotPath}
-        fi
-
+        ${deleteSnapshot}
         ${btrfs} subvolume snapshot -r / ${snapshotPath}
       '';
 
-      backupCleanupCommand = "${btrfs} subvolume delete ${snapshotPath}";
+      backupCleanupCommand = deleteSnapshot; # also runs after a skipped backup, which has no snapshot
 
       inhibitsSleep = true;
 
       timerConfig = {
-        OnCalendar = "12,18:00"; # no `Persistent`: it runs a missed backup right after boot, even at night
+        OnCalendar = "12,18:00";
         RandomizedDelaySec = "1h";
       };
     });
   };
+
+  systemd.services =
+    lib.mapAttrs' (backupName: _:
+      lib.nameValuePair "restic-backups-${backupName}" {
+        # a run missed in sleep starts right after wake-up; skip it at night
+        serviceConfig.ExecCondition = pkgs.writeShellScript "restic-daytime" ''
+          hour=$(date +%-H)
+          ((hour >= 9 && hour < 22))
+        '';
+      })
+    config.services.restic.backups;
 }
