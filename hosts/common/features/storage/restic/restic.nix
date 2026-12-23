@@ -65,8 +65,6 @@
 
       backupCleanupCommand = deleteSnapshot; # also runs after a skipped backup, which has no snapshot
 
-      inhibitsSleep = true;
-
       timerConfig = {
         OnCalendar = "12,18:00";
         RandomizedDelaySec = "1h";
@@ -74,14 +72,23 @@
     });
   };
 
-  systemd.services =
-    lib.mapAttrs' (backupName: _:
-      lib.nameValuePair "restic-backups-${backupName}" {
-        # a run missed in sleep starts right after wake-up; skip it at night
-        serviceConfig.ExecCondition = pkgs.writeShellScript "restic-daytime" ''
-          hour=$(date +%-H)
-          ((hour >= 9 && hour < 22))
-        '';
-      })
-    config.services.restic.backups;
+  systemd = {
+    # a top-level slice; a cpu weight only counts against siblings, and applications run in `user.slice`
+    slices.restic.sliceConfig.CPUWeight = "idle";
+
+    services =
+      lib.mapAttrs' (backupName: _:
+        lib.nameValuePair "restic-backups-${backupName}" {
+          serviceConfig = {
+            Slice = "restic.slice";
+
+            # a run missed in sleep starts right after wake-up; skip it at night
+            ExecCondition = pkgs.writeShellScript "restic-daytime" ''
+              hour=$(date +%-H)
+              ((hour >= 9 && hour < 22))
+            '';
+          };
+        })
+      config.services.restic.backups;
+  };
 }
