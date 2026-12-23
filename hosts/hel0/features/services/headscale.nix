@@ -323,22 +323,6 @@ in {
               ];
             }
 
-            # se0 (traefik) publishes dsm
-            {
-              action = "accept";
-
-              src = ["tag:se0"];
-
-              dst = [
-                # keep-sorted start numeric=yes
-                "tag:cex:80"
-                "tag:cex:5001"
-                "tag:fakesynology:80"
-                "tag:fakesynology:5001"
-                # keep-sorted end
-              ];
-            }
-
             # se0 (gatus) checks the services at home
             {
               action = "accept";
