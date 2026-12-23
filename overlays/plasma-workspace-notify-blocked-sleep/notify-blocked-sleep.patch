@@ -1,0 +1,85 @@
+diff --git a/libkworkspace/sessionmanagementbackend.cpp b/libkworkspace/sessionmanagementbackend.cpp
+index d0742bf..6a19db7 100644
+--- a/libkworkspace/sessionmanagementbackend.cpp
++++ b/libkworkspace/sessionmanagementbackend.cpp
+@@ -12,9 +12,12 @@
+ 
+ #include <QDBusConnection>
+ #include <QDBusConnectionInterface>
++#include <QDBusMessage>
++#include <QDBusMetaType>
+ #include <QDBusPendingCallWatcher>
+ 
+ #include <KConfigGroup>
++#include <KLocalizedString>
+ #include <iostream>
+ 
+ #include "login1_manager_interface.h"
+@@ -185,26 +188,63 @@ void LogindSessionBackend::reboot()
+     m_login1->Reboot(true).waitForFinished();
+ }
+ 
++// logind refuses to sleep while an application holds a block inhibitor, tell the user which one it is
++static void notifySleepFailure(OrgFreedesktopLogin1ManagerInterface *login1, QDBusPendingCall call)
++{
++    call.waitForFinished();
++    if (!call.isError()) {
++        return;
++    }
++    qWarning() << "Failed to sleep" << call.error().name() << call.error().message();
++
++    QStringList reasons;
++    if (call.error().name() == QLatin1String("org.freedesktop.login1.BlockedByInhibitorLock")) {
++        qDBusRegisterMetaType<Inhibitor>();
++        qDBusRegisterMetaType<InhibitorList>();
++
++        QDBusPendingReply<InhibitorList> reply = login1->ListInhibitors();
++        reply.waitForFinished();
++        const InhibitorList inhibitors = reply.value();
++        for (const Inhibitor &inhibitor : inhibitors) {
++            if (inhibitor.mode == QLatin1String("block") && inhibitor.what.split(QLatin1Char(':')).contains(QLatin1String("sleep"))) {
++                reasons << i18nc("application blocking sleep: reason", "%1: %2", inhibitor.who, inhibitor.why).toHtmlEscaped();
++            }
++        }
++    }
++    if (reasons.isEmpty()) {
++        reasons << call.error().message().toHtmlEscaped();
++    }
++
++    // not a blocking call, plasmashell is the notification server itself
++    QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Notifications"),
++                                                          QStringLiteral("/org/freedesktop/Notifications"),
++                                                          QStringLiteral("org.freedesktop.Notifications"),
++                                                          QStringLiteral("Notify"));
++    message << i18n("Power Management") << 0u << QStringLiteral("system-suspend-inhibited") << i18n("Unable to sleep") << reasons.join(QLatin1Char('\n'))
++            << QStringList() << QVariantMap() << -1;
++    QDBusConnection::sessionBus().send(message);
++}
++
+ void LogindSessionBackend::suspend()
+ {
+     // these need to be synchronous as well - ksmserver-logout-greeter specifically calls these
+     // and will quit immediately after
+-    m_login1->Suspend(true).waitForFinished();
++    notifySleepFailure(m_login1, m_login1->Suspend(true));
+ }
+ 
+ void LogindSessionBackend::hybridSuspend()
+ {
+-    m_login1->HybridSleep(true).waitForFinished();
++    notifySleepFailure(m_login1, m_login1->HybridSleep(true));
+ }
+ 
+ void LogindSessionBackend::hibernate()
+ {
+-    m_login1->Hibernate(true).waitForFinished();
++    notifySleepFailure(m_login1, m_login1->Hibernate(true));
+ }
+ 
+ void LogindSessionBackend::suspendThenHibernate()
+ {
+-    m_login1->SuspendThenHibernate(true).waitForFinished();
++    notifySleepFailure(m_login1, m_login1->SuspendThenHibernate(true));
+ }
+ 
+ bool LogindSessionBackend::canShutdown() const
