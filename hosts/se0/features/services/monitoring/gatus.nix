@@ -124,6 +124,16 @@
             conditions = ["[STATUS] == 401"]; # it has no page open without a login
           };
 
+          mkNixCacheEndpoint = nixosConfig: {
+            name = "nix-cache-${nixosConfig.networking.hostName}";
+            group = "platform";
+
+            url = "https://${nixosConfig.networking.fqdn}/nix-cache-info";
+            headers.Host = "nix-cache.${nixosConfig.networking.domain}";
+
+            conditions = ["[STATUS] == 200"];
+          };
+
           mkCookieBrowserEndpoint = nixosConfig: {
             name = "cookie-browser-${nixosConfig.networking.hostName}";
             group = "services";
@@ -504,6 +514,11 @@
 
               conditions = ["[STATUS] == 200"];
             }
+
+            # cloudflare in front of `nix-cache` hides a host that is down
+            (mkNixCacheEndpoint de0Config)
+
+            (mkNixCacheEndpoint se0Config)
 
             (mkNodeExporterEndpoint cexNixosConfig)
 

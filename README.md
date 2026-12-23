@@ -16,7 +16,7 @@ NixOS and Home Manager configurations for my machines, users, and infrastructure
 - **Monitoring** driven by a stack of **Grafana**, **Prometheus**, **Loki**, **[Gatus](https://github.com/TwiN/gatus)** and **Alertmanager**
 - **[CI-driven deployments](/.github/workflows/deploy-nixos.yaml)** via **[deploy-rs](https://github.com/serokell/deploy-rs)**, powered by the **tailnet** and a self-hosted **[niks3](https://github.com/Mic92/niks3)** binary cache
 - Self-deploying **[agentboxes](/hosts/se0/features/virtualisation/agentbox.nix)** for **[Hermes](https://github.com/NousResearch/hermes-agent)** agents with dedicated **[Knot DNS](https://www.knot-dns.cz/)** zones and personal git repositories based on **[agentbox-nixos](https://github.com/hilorioze/agentbox-nixos)**
-- **Cloudflare** DNS records and workers declared by **OpenTofu** and auto-deployed by **[CI](/.github/workflows/deploy-tofu.yaml)**
+- **Cloudflare** DNS records declared by **OpenTofu** and auto-deployed by **[CI](/.github/workflows/deploy-tofu.yaml)**
 - **Secrets** via **[sops-nix](https://github.com/Mic92/sops-nix)**, encrypted with **age**
 - **VM** checks of every host and a **[testbed](#testbed)** of the desktops
 - **[Custom rescue ISO](/hosts/hisonix)**

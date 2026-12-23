@@ -306,18 +306,6 @@ class Handler(BaseHTTPRequestHandler):
 
             return
 
-        # the region of an s3 bucket, the default one
-        if host.endswith(".backblazeb2.com") and "location" in parse_qs(url.query, keep_blank_values=True):
-            self.send_body(b'<LocationConstraint xmlns="http://s3.amazonaws.com/doc/2006-03-01/"/>', content_type="application/xml")
-
-            return
-
-        # an s3 bucket that takes every upload and keeps none; niks3 checks its bucket at start by uploading `nix-cache-info`
-        if host.endswith(".backblazeb2.com") and self.command == "PUT":
-            self.send_body(b"", content_type="application/xml")
-
-            return
-
         if host == "api.github.com" and (github_response := answer_github(path=url.path)):
             self.send_body(github_response[0], content_type=github_response[1])
 

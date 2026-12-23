@@ -17,28 +17,53 @@
 
         restartUnits = ["niks3.service"];
       };
+
+      # garage-setup imports the key; niks3 requires it and restarts with it
+      s3Secret = {
+        owner = config.services.niks3.user;
+
+        restartUnits = ["garage-setup.service"];
+      };
     in {
       # keep-sorted start
       "services/niks3/auth/api-token" = niks3Secret;
       "services/niks3/cache/signing-keypair" = niks3Secret;
-      "services/niks3/storage/s3/access-key-id" = niks3Secret;
-      "services/niks3/storage/s3/secret-access-key" = niks3Secret;
       # keep-sorted end
+
+      # printf 'access-key-id: GK%s\nsecret-access-key: %s\n' $(, openssl rand -hex 12) $(, openssl rand -hex 32)
+      "services/niks3/storage/s3/access-key-id" = s3Secret;
+      "services/niks3/storage/s3/secret-access-key" = s3Secret;
     };
   };
 
   services = let
     apiHost = "niks3.${config.networking.domain}";
+
+    s3Host = "garage.${config.networking.fqdn}";
   in {
     traefik.dynamicConfigOptions.http = {
-      routers.niks3 = {
-        entryPoints = ["https"];
-        rule = "Host(`${apiHost}`)";
+      routers = {
+        niks3 = {
+          entryPoints = ["https"];
+          rule = "Host(`${apiHost}`)";
 
-        service = "niks3";
+          service = "niks3";
+        };
+
+        # clients upload straight to the bucket with the urls niks3 signs
+        garage = {
+          entryPoints = ["https"];
+          rule = "Host(`${s3Host}`)";
+
+          service = "garage";
+        };
       };
 
-      services.niks3.loadBalancer.servers = [{url = "http://${config.services.niks3.httpAddr}";}];
+      services = {
+        niks3.loadBalancer.servers = [{url = "http://${config.services.niks3.httpAddr}";}];
+
+        garage.loadBalancer.servers = [{url = "http://${config.services.garage.settings.s3_api.api_bind_addr}";}];
+      };
     };
 
     postgresql = {
@@ -133,9 +158,12 @@
       };
 
       s3 = {
-        endpoint = "s3.us-east-005.backblazeb2.com";
+        endpoint = config.services.garage.settings.s3_api.api_bind_addr;
+        useSSL = false;
+        publicUrl = "https://${s3Host}";
+        region = config.services.garage.settings.s3_api.s3_region;
 
-        bucket = "nix-cache-hilorioze";
+        bucket = "nix-cache";
 
         accessKeyFile = config.sops.secrets."services/niks3/storage/s3/access-key-id".path;
         secretKeyFile = config.sops.secrets."services/niks3/storage/s3/secret-access-key".path;
@@ -143,21 +171,40 @@
     };
   };
 
-  systemd.services.niks3 = {
-    after = [
-      # keep-sorted start
-      "postgresql.target"
-      "sops-nix.service"
-      # keep-sorted end
-    ];
+  systemd.services = {
+    garage-setup.script = lib.mkAfter ''
+      access_key_id=$(<${config.sops.secrets."services/niks3/storage/s3/access-key-id".path})
+      secret_access_key=$(<${config.sops.secrets."services/niks3/storage/s3/secret-access-key".path})
 
-    wants = ["sops-nix.service"];
-    requires = ["postgresql.target"];
+      garage bucket info nix-cache >/dev/null 2>&1 || garage bucket create nix-cache
+      garage key info $access_key_id >/dev/null 2>&1 || garage key import --yes -n niks3 $access_key_id $secret_access_key
+      garage bucket allow --read --write --owner nix-cache --key $access_key_id
 
-    # keep paths signed by the other substituters out of the cache, nix substitutes them from there; niks3 skips its own key
-    environment.NIKS3_UPSTREAM_CACHE_KEY_NAMES = toString (map (key: builtins.head (lib.splitString ":" key)) (
-      config.nix.settings.trusted-public-keys
-      ++ config.nix.settings.extra-trusted-public-keys
-    ));
+      garage bucket website --allow nix-cache # lets anyone read the bucket through `s3_web`
+    '';
+
+    niks3 = {
+      after = [
+        # keep-sorted start
+        "garage-setup.service"
+        "postgresql.target"
+        "sops-nix.service"
+        # keep-sorted end
+      ];
+
+      wants = ["sops-nix.service"];
+      requires = [
+        # keep-sorted start
+        "garage-setup.service"
+        "postgresql.target"
+        # keep-sorted end
+      ];
+
+      # keep paths signed by the other substituters out of the cache, nix substitutes them from there; niks3 skips its own key
+      environment.NIKS3_UPSTREAM_CACHE_KEY_NAMES = toString (map (key: builtins.head (lib.splitString ":" key)) (
+        config.nix.settings.trusted-public-keys
+        ++ config.nix.settings.extra-trusted-public-keys
+      ));
+    };
   };
 }
