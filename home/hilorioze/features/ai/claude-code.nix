@@ -19,7 +19,10 @@
   tmpDir = "${config.xdg.cacheHome}/claude/tmp"; # session scratchpads outlive a reboot here; `/tmp` is cleaned on boot
 in {
   sops.secrets = {
+    # keep-sorted start
+    "apps/claude-code-action-checker/cliproxyapi-inference-key" = {};
     "apps/claude-remote-control-proxy/claude-code-gateway-token" = {};
+    # keep-sorted end
 
     # keep-sorted start
     "apps/syncthing/folders/claude-memory/encryption-password" = {};
@@ -201,6 +204,23 @@ in {
 
             PostToolUse = [{hooks = map mkMemoryLintHook ["Edit" "Write"];}]; # reports lint problems back to claude
           })
+
+          # hold pushes, deploys, deletions, restarts and bulk copies until a second model finds a go for them in the conversation
+          {
+            PreToolUse = [
+              {
+                matcher = "Bash";
+
+                hooks = [
+                  {
+                    type = "command";
+
+                    command = "${lib.getExe pkgs.python3} -I -B ${config.services.syncthing.settings.folders.claude.path}/tools/action-checker/check.py ${config.sops.secrets."apps/claude-code-action-checker/cliproxyapi-inference-key".path}";
+                  }
+                ];
+              }
+            ];
+          }
 
           # wrap the turn up before the 5h or 7d quota runs out, with a compaction when the prompt cache expires before the reset
           (let
