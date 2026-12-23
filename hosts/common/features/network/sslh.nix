@@ -5,7 +5,9 @@
   # keep-sorted end
   ...
 }: let
-  httpsPort = lib.removePrefix ":" config.services.traefik.staticConfigOptions.entryPoints.https.address;
+  httpsEntryPoint = config.services.traefik.staticConfigOptions.entryPoints.https;
+
+  httpsPort = lib.removePrefix ":" httpsEntryPoint.address;
 in {
   networking = {
     firewall.extraInputRules = "tcp dport ${toString config.services.sslh.port} ct status dnat accept";
@@ -13,9 +15,15 @@ in {
     nftables.tables.sslh = {
       family = "inet";
 
-      content = ''
+      content = let
+        cloudflareRanges = lib.partition (lib.hasInfix ":") (lib.filter (range: range != "") httpsEntryPoint.forwardedHeaders.trustedIPs);
+      in ''
         chain prerouting {
           type nat hook prerouting priority dstnat; policy accept;
+
+          # cloudflare never brings ssh; keep its many connections off sslh, which copies every byte in a single thread
+          ip saddr { ${lib.concatStringsSep ", " cloudflareRanges.wrong} } accept
+          ip6 saddr { ${lib.concatStringsSep ", " cloudflareRanges.right} } accept
 
           # hand tcp connections to this host's https port to sslh; traefik keeps the port itself, so http/3 and local clients skip sslh
           # tailnet clients reach ssh on its own port, and tailscaled drops tailnet addresses that come back through `lo` from sslh's transparent connections
