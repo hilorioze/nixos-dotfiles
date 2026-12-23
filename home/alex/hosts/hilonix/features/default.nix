@@ -25,6 +25,7 @@
     ../../../../common/features/productivity/onlyoffice.nix
     ../../../../common/features/security/keepassxc.nix
     ../../../../common/features/terminal/konsole.nix
+    ../../../../common/features/virtualisation/virt-manager.nix
     # keep-sorted end
 
     # keep-sorted start
