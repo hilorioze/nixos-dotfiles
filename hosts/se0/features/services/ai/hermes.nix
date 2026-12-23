@@ -121,7 +121,7 @@
               key_env = "CLIPROXYAPI_API_KEY";
             };
 
-            telegramApiUrl = "https://telegram-bot-api.${config.networking.domain}"; # hel0's bot api server takes files up to 2 GB
+            telegramApiUrl = "https://telegram-bot-api.${config.networking.domain}"; # telegram's own server gives bots files of up to 20 MB, this one up to 2 GB
 
             settings = {
               # `/model` and `/reasoning` switch the model and its effort for the chat's session

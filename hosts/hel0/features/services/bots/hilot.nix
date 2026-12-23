@@ -434,9 +434,9 @@ in {
                   // {
                     inherit (lib.importTOML "${inputs.hilot}/hilot.toml") telegram; # the same app and device as `hilot-login`, which creates the session string from the repository
 
-                    # the bot of hilorioze's hermes through the bot api server here, which takes files of up to 2 GB, see `telegram-bot-api.nix`
+                    # the bot of hilorioze's hermes through se0's bot api server, which takes files of up to 2 GB, see `hosts/se0/features/services/bots/telegram-bot-api.nix`
                     inline_bot = {
-                      api_url = "http://127.0.0.1:8081"; # telegram-bot-api's default port
+                      api_url = "https://telegram-bot-api.${config.networking.domain}";
 
                       local_mode = true;
                     };
