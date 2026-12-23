@@ -72,6 +72,7 @@
             firebase-messaging
             httpx
             markdown-it-py
+            miniupnpc
             plyvel
             pytapo
             python-telegram-bot
