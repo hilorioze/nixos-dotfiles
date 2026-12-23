@@ -20,6 +20,8 @@
     ../../common/features/services/monitoring/fluent-bit.nix
     ../../common/features/services/monitoring/node-exporter.nix
     ../../common/features/services/restic-server
+    ../../common/features/services/storage/garage/cluster.nix
+    ../../common/features/services/storage/garage/garage.nix
     ../../common/features/services/web/traefik/novnc.nix
     ../../common/features/services/web/traefik/traefik.nix
     ../../common/features/storage/btrfs.nix

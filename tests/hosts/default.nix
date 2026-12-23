@@ -61,6 +61,10 @@
 
     "services/amneziawg/(private-key|users/.+/preshared-key)" = _: "openssl rand -base64 32";
 
+    "services/.+/s3[/-]access-key-id" = _: "printf GK%s $(openssl rand -hex 12)";
+
+    "services/garage/node-key" = _: "openssl genpkey -algorithm ed25519";
+
     "services/headscale/(control-plane|derp)/private-key" = _: "printf privkey:%s $(openssl rand -hex 32)";
     "services/headscale/preauth-keys/.+/bcrypt-hash" = _: ''htpasswd -bnBC 10 "" $(openssl rand -hex 32) | cut --delimiter=: --fields=2 | tr -d "\n"'';
 
@@ -338,6 +342,9 @@
               };
             })
 
+            (lib.mkIf configuration.config.services.garage.enable {garage.serviceConfig.ExecStart = lib.mkForce "${lib.getExe configuration.config.services.garage.package} server --single-node";})
+            (lib.mkIf (configuration.config.systemd.services ? garage-layout) {garage-layout.script = lib.mkForce "true";}) # `--single-node` already gave the node everything
+
             # start timeouts stretch with the guest's slowdown
             (lib.mkIf emulated (lib.mapAttrs (_service: service: {
                 serviceConfig = lib.mapAttrs (_setting: timeout:
@@ -358,6 +365,9 @@
             setupSecretsForUsers = lib.mkIf (lib.any (secret: secret.neededForUsers) (lib.attrValues configuration.config.sops.secrets)) {deps = ["host-vm-check-age-key"];};
             setupSecrets.deps = ["host-vm-check-age-key"];
           };
+
+          # a garage node of a cluster holds everything alone, as the vm can't reach the others
+          services.garage.settings.replication_factor = lib.mkIf configuration.config.services.garage.enable (lib.mkForce 1);
 
           sops = {
             validateSopsFiles = false; # the copies are built, so checking them would build them during evaluation

@@ -428,6 +428,17 @@ in {
               dst = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}:443") (lib.filterAttrs (_: host: host.config.services.restic.server.enable) outputs.nixosConfigurations);
             }
 
+            # the nodes of the garage cluster replicate to each other
+            (let
+              garageHosts = lib.filterAttrs (_: host: host.config.services.garage.enable && host.config.services.garage.settings.replication_factor > 1) outputs.nixosConfigurations;
+            in {
+              action = "accept";
+
+              src = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") garageHosts;
+
+              dst = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}:${lib.last (lib.splitString ":" host.config.services.garage.settings.rpc_bind_addr)}") garageHosts;
+            })
+
             # the sleep proxies tell each other which of them took a sleeping host's node
             (let
               proxyTags = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.networking.sleepProxy.priority != null) outputs.nixosConfigurations);
