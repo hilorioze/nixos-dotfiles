@@ -68,7 +68,7 @@ in {
     serviceConfig = {
       DynamicUser = lib.mkForce false;
 
-      LimitNOFILE = 4096; # `sslh-ev` hits `EMFILE` past the default 1024 file descriptors
+      LimitNOFILE = 524288; # every connection takes two file descriptors; `sslh-ev` hits `EMFILE` past the default 1024
     };
 
     # clear the routing an earlier failed stop left, as the module already does for its iptables rules; its `ip rule add` fails on a leftover
