@@ -333,6 +333,13 @@ class Handler(BaseHTTPRequestHandler):
 
             return
 
+        # fluent-bit sends refused logs again without end
+        if url.path == "/loki/api/v1/push":
+            self.send_response(204)
+            self.end_headers()
+
+            return
+
         # twitch is down: its client waits and tries again, while a page without a session cookie ends it
         if host.endswith("twitch.tv"):
             self.send_error(503)

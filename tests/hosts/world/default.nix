@@ -20,6 +20,9 @@
   networking = {
     firewall.enable = false;
 
+    # the peer reaches the relay of the control plane by its public name, which the outside dns points at the real one
+    hosts."127.0.0.1" = lib.mkIf (loginServer != null) [(lib.removePrefix "https://" loginServer)];
+
     # dnsmasq sends a udp answer through the interface its query arrived on, which for an address taken by the local route below is lo and reaches nothing; queries to any resolver go to its own address instead, and the reverse translation restores the one the host asked
     nftables = {
       enable = true;
@@ -55,6 +58,8 @@
       ];
     };
   };
+
+  security.pki.certificateFiles = ["${certificateAuthority}/ca.crt"];
 
   services = {
     dnsmasq = {
@@ -129,7 +134,11 @@
       exports = lib.concatMapStrings (share: "${share.path} *(rw,no_root_squash,no_subtree_check)\n") nfsShares;
     };
 
-    tailscale.enable = loginServer != null;
+    tailscale = {
+      enable = loginServer != null;
+
+      disableUpstreamLogging = true;
+    };
   };
 
   systemd = {
