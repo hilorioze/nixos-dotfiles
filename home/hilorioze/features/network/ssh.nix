@@ -29,36 +29,30 @@
     '';
   };
 
-  programs.ssh = {
-    enable = true;
+  programs.ssh.settings = let
+    mkSynologyHost = name: {"${name}.hilorioze.com".User = name;};
+  in
+    lib.mkMerge [
+      {
+        "*" = {
+          HostKeyAlgorithms = "ssh-ed25519";
 
-    enableDefaultConfig = false; # its default is already deprecated and home-manager recommends setting it to `false`
+          ServerAliveInterval = 25; # keep nat entries alive during inactivity
+        };
+      }
 
-    settings = let
-      mkSynologyHost = name: {"${name}.hilorioze.com".User = name;};
-    in
-      lib.mkMerge [
-        {
-          "*" = {
-            HostKeyAlgorithms = "ssh-ed25519";
+      {
+        # let vscode's sync push over its pull's connection, so the fido2 key asks for one touch; a minute also outlasts pull's rebase re-signing commits with a pin and touch each
+        "github.com" = {
+          ControlMaster = "auto";
+          ControlPersist = "1m";
+          ControlPath = "\${XDG_RUNTIME_DIR}/ssh-github-%C";
+        };
+      }
 
-            ServerAliveInterval = 25; # keep nat entries alive during inactivity
-          };
-        }
-
-        {
-          # let vscode's sync push over its pull's connection, so the fido2 key asks for one touch; a minute also outlasts pull's rebase re-signing commits with a pin and touch each
-          "github.com" = {
-            ControlMaster = "auto";
-            ControlPersist = "1m";
-            ControlPath = "\${XDG_RUNTIME_DIR}/ssh-github-%C";
-          };
-        }
-
-        # keep-sorted start
-        (mkSynologyHost "cex")
-        (mkSynologyHost "fakesynology")
-        # keep-sorted end
-      ];
-  };
+      # keep-sorted start
+      (mkSynologyHost "cex")
+      (mkSynologyHost "fakesynology")
+      # keep-sorted end
+    ];
 }

@@ -8,6 +8,7 @@
       # keep-sorted start
       "gamemode"
       "networkmanager"
+      "tss" # required by age-plugin-tpm
       "wheel"
       # keep-sorted end
     ];
