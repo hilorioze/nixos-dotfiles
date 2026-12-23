@@ -65,10 +65,8 @@
       inhibitsSleep = true;
 
       timerConfig = {
-        OnCalendar = "daily";
+        OnCalendar = "12,18:00"; # no `Persistent`: it runs a missed backup right after boot, even at night
         RandomizedDelaySec = "1h";
-
-        Persistent = true;
       };
     });
   };

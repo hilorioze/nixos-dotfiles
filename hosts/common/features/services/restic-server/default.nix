@@ -83,10 +83,8 @@ in {
             checkOpts = ["--read-data-subset=5%"];
 
             timerConfig = {
-              OnCalendar = "weekly";
+              OnCalendar = "Mon 15:00"; # between the backups, as pruning locks the repository
               RandomizedDelaySec = "1h";
-
-              Persistent = true;
             };
           })
         backedUpHosts);
