@@ -18,6 +18,7 @@
     ../../common/features/services/storage/garage/cluster.nix
     ../../common/features/services/storage/garage/garage.nix
     ../../common/features/services/storage/garage/nix-cache.nix
+    ../../common/features/services/web/traefik/novnc.nix
     ../../common/features/services/web/traefik/podman.nix
     ../../common/features/services/web/traefik/traefik.nix
     ../../common/features/services/web/whoami.nix

@@ -338,20 +338,11 @@ in {
               ];
             }
 
-            # se0 (prometheus) scrapes hilot on hel0
+            # hilot on se0 downloads through the proxies at home
             {
               action = "accept";
 
               src = ["tag:se0"];
-
-              dst = ["tag:hel0:9101-9106"];
-            }
-
-            # hilot on hel0 downloads through the proxies at home
-            {
-              action = "accept";
-
-              src = ["tag:hel0"];
 
               dst = [
                 # keep-sorted start
@@ -389,11 +380,11 @@ in {
               ];
             }
 
-            # agentboxes and hilot on hel0 take the cookies of the shared logins from the cookie browsers at home
+            # agentboxes and hilot on se0 take the cookies of the shared logins from the cookie browsers at home
             {
               action = "accept";
 
-              src = agentboxTags ++ ["tag:hel0"];
+              src = agentboxTags ++ ["tag:se0"];
 
               dst = [
                 # keep-sorted start

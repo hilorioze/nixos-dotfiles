@@ -1,6 +1,6 @@
 {config, ...}: {
   sops = {
-    secrets."services/3proxy/users/hilot/hashed-password" = {}; # the hash of `services/hilot/proxy-password` on hel0
+    secrets."services/3proxy/users/hilot/hashed-password" = {}; # the hash of `services/hilot/proxy-password` on se0
 
     templates."services/3proxy/users" = {
       content = "hilot:CR:${config.sops.placeholder."services/3proxy/users/hilot/hashed-password"}";

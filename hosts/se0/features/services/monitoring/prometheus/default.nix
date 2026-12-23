@@ -27,18 +27,16 @@
       {
         job_name = "hilot";
 
-        static_configs = let
-          hel0Host = outputs.nixosConfigurations.hel0.config.networking.fqdn;
-        in [
+        static_configs = [
           {
             targets = [
               # keep-sorted start
-              "${hel0Host}:9101"
-              "${hel0Host}:9102"
-              "${hel0Host}:9103"
-              "${hel0Host}:9104"
-              "${hel0Host}:9105"
-              "${hel0Host}:9106"
+              "localhost:9101"
+              "localhost:9102"
+              "localhost:9103"
+              "localhost:9104"
+              "localhost:9105"
+              "localhost:9106"
               # keep-sorted end
             ];
           }

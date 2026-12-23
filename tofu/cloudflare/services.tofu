@@ -33,6 +33,7 @@ resource "cloudflare_dns_record" "service" {
     dashboard                    = { host = "se0", proxied = true }
     fakesynology                 = { host = "home" }
     grafana                      = { host = "se0" }
+    hilot-browser                = { host = "se0" }
     idm                          = { host = "se0" }
     lampac                       = { host = "se0" }
     loki                         = { host = "se0" }

@@ -84,10 +84,10 @@ in {
           # , mkpasswd --method=bcrypt --rounds=10
           "services/nats/tokens/hilot/hashed-token" = {};
 
-          # the key of se0's hermes, from https://console.groq.com/keys
+          # the key of hermes, from https://console.groq.com/keys
           "credentials/groq/api-key".restartUnits = ["hilot-transcriber.service"];
 
-          # the bot of hilorioze's hermes on se0, from @BotFather
+          # the bot of hilorioze's hermes, from @BotFather
           "credentials/telegram/bots/hilorioze_agentbot/token".restartUnits = lib.mapAttrsToList (name: _: "hilot-bot-${name}.service") botPorts;
 
           # password=$(, openssl rand -hex 32); printf 'password: %s\nhashed-password: %s\n' $password $(, openssl passwd -1 $password)
@@ -191,7 +191,7 @@ in {
 
     traefik.dynamicConfigOptions.http = {
       routers = lib.mkMerge [
-        # gatus checks those, so only `/healthz` goes public; prometheus scrapes `/metrics` over the tailnet
+        # gatus checks those, so only `/healthz` goes public; prometheus scrapes `/metrics` on the host itself
         (lib.mapAttrs (name: _: {
             entryPoints = ["https"];
             rule = "Host(`${name}.${config.networking.fqdn}`) && Path(`/healthz`)";
@@ -204,7 +204,7 @@ in {
         {
           hilot-browser-http = {
             entryPoints = ["http"];
-            rule = "Host(`hilot-browser.${config.networking.fqdn}`)";
+            rule = "Host(`hilot-browser.${config.networking.domain}`)";
 
             middlewares = ["redirect-to-https"];
 
@@ -213,7 +213,7 @@ in {
 
           hilot-browser = {
             entryPoints = ["https"];
-            rule = "Host(`hilot-browser.${config.networking.fqdn}`)";
+            rule = "Host(`hilot-browser.${config.networking.domain}`)";
 
             # authentik first, so not even the redirect answers without a session
             middlewares = [
@@ -224,10 +224,10 @@ in {
             service = "hilot-browser";
           };
 
-          # se0's gatus checks that the viewer is served, without an authentik session
+          # gatus checks that the viewer is served, without an authentik session
           hilot-browser-health = {
             entryPoints = ["https"];
-            rule = "Host(`hilot-browser.${config.networking.fqdn}`) && Path(`/health`)";
+            rule = "Host(`hilot-browser.${config.networking.domain}`) && Path(`/health`)";
 
             middlewares = [
               # keep-sorted start
@@ -277,7 +277,7 @@ in {
       settingsFormat = pkgs.formats.toml {};
 
       mkHttp = port: {
-        host = "0.0.0.0";
+        host = "127.0.0.1";
         inherit port;
       };
 
@@ -434,7 +434,7 @@ in {
                   // {
                     inherit (lib.importTOML "${inputs.hilot}/hilot.toml") telegram; # the same app and device as `hilot-login`, which creates the session string from the repository
 
-                    # the bot of hilorioze's hermes through se0's bot api server, which takes files of up to 2 GB, see `hosts/se0/features/services/bots/telegram-bot-api.nix`
+                    # the bot of hilorioze's hermes through the bot api server of `telegram-bot-api.nix`, which takes files of up to 2 GB
                     inline_bot = {
                       api_url = "https://telegram-bot-api.${config.networking.domain}";
 
@@ -447,7 +447,7 @@ in {
 
                       max_message_age = "0:30:00";
 
-                      # the groups of hilorioze's and shared's hermes on se0
+                      # the groups of hilorioze's and shared's hermes
                       commands_only_chats = [
                         (-1003877047703)
                         (-1003983310201)

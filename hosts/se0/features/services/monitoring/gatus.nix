@@ -64,10 +64,7 @@
           se0Config = outputs.nixosConfigurations.se0.config;
           # keep-sorted end
 
-          # keep-sorted start
-          hel0Host = hel0Config.networking.fqdn;
           se0Host = se0Config.networking.fqdn;
-          # keep-sorted end
 
           prometheusBaseUrl = "http://${se0Host}:${toString se0Config.services.prometheus.port}";
 
@@ -160,7 +157,7 @@
             name = service;
             group = "services";
 
-            url = "https://${service}.${hel0Host}/healthz";
+            url = "https://${service}.${se0Host}/healthz";
 
             conditions = [
               "[STATUS] == 200"
@@ -380,7 +377,7 @@
               name = "hilot-browser";
               group = "services";
 
-              url = "https://hilot-browser.${hel0Host}/health"; # traefik serves novnc's viewer here without authentik
+              url = "https://hilot-browser.${config.networking.domain}/health"; # traefik serves novnc's viewer here without authentik
 
               conditions = [
                 "[STATUS] == 200"

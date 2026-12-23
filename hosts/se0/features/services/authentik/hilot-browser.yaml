@@ -22,7 +22,7 @@ entries:
         invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
 
         mode: forward_single
-        external_host: https://hilot-browser.hel0.@domain@
+        external_host: https://hilot-browser.@domain@
 
     - model: authentik_core.application
       identifiers:
