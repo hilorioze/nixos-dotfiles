@@ -19,7 +19,10 @@
     ../../common/features/gaming/steam.nix
     ../../common/features/hardware/bluetooth.nix
     ../../common/features/hardware/display-watch
+    ../../common/features/hardware/dmidecode.nix
+    ../../common/features/hardware/pciutils.nix
     ../../common/features/hardware/uinput.nix
+    ../../common/features/hardware/usbutils.nix
     ../../common/features/media/gpu-screen-recorder.nix
     ../../common/features/network/avahi.nix
     ../../common/features/network/cloudflare-ddns.nix

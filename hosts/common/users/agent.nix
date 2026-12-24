@@ -1,10 +1,4 @@
-{
-  # keep-sorted start
-  config,
-  pkgs,
-  # keep-sorted end
-  ...
-}: {
+{config, ...}: {
   users.users.agent = {
     isNormalUser = true;
 
@@ -14,9 +8,6 @@
       "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNVKWA6NZtLuLHG6MW47MG6wnsgP4OMyKMJLxz86gshMnfGfRBNoLqdAV0jR0woMne+hwb3l1nhDvPUKX0oEYRg= agent@lelonix"
       # keep-sorted end
     ];
-
-    # inspection tools for ssh sessions
-    packages = [pkgs.dmidecode];
   };
 
   services.displayManager.hiddenUsers = [config.users.users.agent.name];
