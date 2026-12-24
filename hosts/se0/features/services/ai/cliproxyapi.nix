@@ -20,7 +20,10 @@
         # keep-sorted end
       ];
 
+      # keep-sorted start
+      "services/cliproxyapi/low-priority-accounts/claude/danil" = {};
       "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
+      # keep-sorted end
 
       "credentials/openrouter/api-key" = cliproxyapiSecret;
 
@@ -35,7 +38,10 @@
   sops.templates."services/cliproxyapi/low-priority-accounts.json" = {
     content = builtins.toJSON {
       # in spending order, from priority `0` down, below dynamically ranked accounts
-      claude = [config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/zikkk"];
+      claude = [
+        config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/zikkk"
+        config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/danil"
+      ];
 
       codex = [
         "norecha.ris@gmail.com plus"
