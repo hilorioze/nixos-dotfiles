@@ -572,7 +572,8 @@ in {
           Environment = [
             "CLAUDE_CODE_GATEWAY_TOKEN_PATH=${config.sops.secrets."apps/claude-remote-control-proxy/claude-code-gateway-token".path}"
             "CLAUDE_CODE_GATEWAY_URL=${gatewayUrl}"
-            "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}"
+
+            "PYTHONPATH=${pkgs.python3Packages.makePythonPath [pkgs.claude-account-profile]}"
           ];
 
           ExecStart = "${lib.getExe' pkgs.mitmproxy "mitmdump"} --quiet --listen-host 127.0.0.1 --listen-port ${toString remoteControlProxyPort} --set confdir=\${STATE_DIRECTORY} --allow-hosts '^api\\\\.anthropic\\\\.com:443$' --scripts ${./claude-remote-control-proxy.py}";
