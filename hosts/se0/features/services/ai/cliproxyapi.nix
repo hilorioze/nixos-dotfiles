@@ -171,6 +171,8 @@
           }
         ];
 
+        upstream.claude.header-defaults.native-entrypoints = ["headless"]; # label of `claude -p` in hilorioze's wrapper; cliproxyapi rewrites labels it doesn't know
+
         multimedia.disable-image-generation = "chat"; # cliproxyapi adds an image tool to codex requests; claude drops the images, the quota is spent anyway
       };
     };

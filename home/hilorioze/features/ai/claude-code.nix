@@ -64,6 +64,12 @@ in {
 
               unset CLAUDE_CONFIG_DIR # a claude started from a gateway session with `CLAUDE_CODE_GATEWAY=` still inherits it
             fi
+
+            for argument in "$@"; do
+              if [[ $argument == -p || $argument == --print ]]; then
+                export CLAUDE_CODE_ENTRYPOINT=headless # the default `sdk-cli` uses up the 5h limit about twice as fast as a chat
+              fi
+            done
           ''}
         '';
 
