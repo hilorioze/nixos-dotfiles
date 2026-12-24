@@ -3,6 +3,7 @@
     # keep-sorted start
     ./network/nftables.nix
     ./nix/gc.nix
+    ./security/polkit.nix
     ./security/sudo.nix
     ./shell/zsh.nix
     ./system/boot/tmp.nix
