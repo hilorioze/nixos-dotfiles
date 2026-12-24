@@ -100,7 +100,7 @@ in {
               "cloud-password:${config.sops.secrets."credentials/tapo/cloud-password".path}"
             ];
 
-            ExecStart = "${lib.getExe pkgs.tapo-recordings} ${importPath}";
+            ExecStart = "${lib.getExe pkgs.tapo-recordings} --import-path ${importPath}";
 
             Restart = "on-failure"; # a failed cloud request ends the process
             RestartSec = 60;

@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import base64
 import hashlib
@@ -16,6 +17,7 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
+from collections.abc import Callable, Collection
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -77,8 +79,6 @@ REGISTRATION_TOKEN: str = (CREDENTIALS_PATH / "registration-token").read_text()
 USERNAME: str = (CREDENTIALS_PATH / "cloud-username").read_text()
 PASSWORD: str = (CREDENTIALS_PATH / "cloud-password").read_text()
 
-IMPORT_PATH: Path = Path(sys.argv[1])  # a folder per camera named by its mac address, holding its alias and its recordings for surveillance station
-
 STATE_PATH: Path = Path(os.environ["STATE_DIRECTORY"])
 DETECTIONS_PATH: Path = STATE_PATH / "detections.json"  # the time of every recent detection by its message id
 LATEST_PATH: Path = STATE_PATH / "cameras.json"  # the alias and the time of the latest detection of every camera by its mac address
@@ -87,18 +87,6 @@ SAVED_PATH: Path = STATE_PATH / "saved"  # a folder per camera with a file per s
 RUNTIME_PATH: Path = Path(os.environ["RUNTIME_DIRECTORY"])
 CAMERAS_METRICS_PATH: Path = RUNTIME_PATH / "tapo-cameras.prom"  # every camera of the account, for the alerts to pick the cameras out of the router's hosts
 SAVING_METRICS_PATH: Path = RUNTIME_PATH / "tapo-saving.prom"  # whether the latest saving thread of every camera saved all its recordings
-
-seen: dict[str, int] = json.loads(DETECTIONS_PATH.read_text()) if DETECTIONS_PATH.exists() else {}
-cameras: dict[str, str] = {}  # the mac address of every camera by its device id
-token: str = ""  # the cloud's session of this terminal
-
-# by the camera's mac address
-latest: dict[str, dict[str, Any]] = json.loads(LATEST_PATH.read_text()) if LATEST_PATH.exists() else {}  # its alias and the time of its latest detection
-last_detected_at: dict[str, float] = {}  # when a new detection or a restart last asked its saving thread to keep going
-savers: dict[str, threading.Thread] = {}  # the thread saving its recordings
-savers_lock: threading.Lock = threading.Lock()  # a detection either reaches a running saver or starts a new one, never one that is quitting
-saving_failed: dict[str, bool] = {}  # whether its latest saving thread left a recording unsaved
-saving_failed_lock: threading.Lock = threading.Lock()  # savers of several cameras rewrite the same metrics file
 
 
 def post_cloud(*, path: str, parameters: dict[str, Any], query: dict[str, str]) -> dict[str, Any]:
@@ -121,130 +109,110 @@ def post_cloud(*, path: str, parameters: dict[str, Any], query: dict[str, str]) 
         return json.load(response)
 
 
-def log_in() -> None:
-    global token
+class TapoCloud:
+    def __init__(self) -> None:
+        self._token: str = ""  # the cloud's session of this terminal
 
-    reply: dict[str, Any] = post_cloud(
-        path="/api/v2/account/login",
-        parameters={
-            "appType": CLIENT_QUERY["appName"],
-            "appVersion": CLIENT_QUERY["appVer"],
-            "cloudUserName": USERNAME,
-            "cloudPassword": PASSWORD,
-            "platform": CLIENT_QUERY["ospf"],
-            "refreshTokenNeeded": False,
-            "terminalMeta": CLIENT_QUERY["termMeta"],
-            "terminalName": CLIENT_QUERY["termName"],
-            "terminalUUID": TERMINAL_UUID,
-        },
-        query={},
-    )
+    def log_in(self) -> None:
+        reply: dict[str, Any] = post_cloud(
+            path="/api/v2/account/login",
+            parameters={
+                "appType": CLIENT_QUERY["appName"],
+                "appVersion": CLIENT_QUERY["appVer"],
+                "cloudUserName": USERNAME,
+                "cloudPassword": PASSWORD,
+                "platform": CLIENT_QUERY["ospf"],
+                "refreshTokenNeeded": False,
+                "terminalMeta": CLIENT_QUERY["termMeta"],
+                "terminalName": CLIENT_QUERY["termName"],
+                "terminalUUID": TERMINAL_UUID,
+            },
+            query={},
+        )
 
-    # a refused login, such as one waiting for an mfa code, carries its reason in the result, next to the account's email
-    result: dict[str, Any] = reply.get("result", {})
-    if "token" not in result:
-        sys.exit(f"login: {reply['error_code']} {result.get('errorMsg', reply.get('msg'))}")
+        # a refused login, such as one waiting for an mfa code, carries its reason in the result, next to the account's email
+        result: dict[str, Any] = reply.get("result", {})
+        if "token" not in result:
+            sys.exit(f"login: {reply['error_code']} {result.get('errorMsg', reply.get('msg'))}")
 
-    token = result["token"]
+        self._token = result["token"]
 
+    def fetch_cameras(self) -> dict[str, str]:
+        devices: list[dict[str, Any]] = self._call(method="getDeviceList", parameters={"deviceType": "SMART.IPCAMERA"})["result"]["deviceList"]
 
-def request_cloud(*, method: str, parameters: dict[str, Any]) -> dict[str, Any]:
-    reply: dict[str, Any] = post_cloud(path=f"/api/v2/common/{method}", parameters=parameters, query={"token": token})
+        return {device["deviceId"]: device["deviceMac"] for device in devices}
 
-    if reply["error_code"] != EXPIRED_TOKEN_ERROR:
+    def register_push(self, device_ids: Collection[str]) -> None:
+        self._call(
+            method="postPushInfo",
+            parameters={
+                "mobileType": "ANDROID",
+                "versionCode": APP_VERSION_CODE,
+                "appPackageName": "com.tplink.iot",
+                "deviceToken": REGISTRATION_TOKEN,
+                "appType": CLIENT_QUERY["appName"],
+                "locale": "en_US",
+                "terminalUUID": TERMINAL_UUID,
+                "supportNotificationMsg": True,
+            },
+        )
+        # every event of every camera, whatever the app's notification settings say
+        self._call(method="subscribeMsg", parameters={"appType": CLIENT_QUERY["appName"], "deviceToken": REGISTRATION_TOKEN, "subscribeMsgType": [f"{device_id}:all" for device_id in device_ids]})
+
+        print(f"registered for the pushes of {len(device_ids)} cameras", flush=True)
+
+    def holds_push_registration(self) -> bool:
+        reply: dict[str, Any] = self._request(method="getSubscribeMsgType", parameters={"appType": CLIENT_QUERY["appName"], "deviceToken": REGISTRATION_TOKEN})
+
+        return reply["error_code"] != UNREGISTERED_TOKEN_ERROR
+
+    def fetch_detections(self, since: int) -> list[dict[str, Any]]:
+        detections: list[dict[str, Any]] = []
+        while True:
+            page: dict[str, Any] = self._call(
+                method="getAppNotificationByPage",
+                parameters={
+                    "appType": CLIENT_QUERY["appName"],
+                    "mobileType": "ANDROID",
+                    "terminalUUID": TERMINAL_UUID,
+                    "deviceToken": "",
+                    "locale": "en_US",
+                    "direction": "asc",
+                    "index": len(detections),
+                    "indexTime": since,
+                    "limit": 50,
+                    "contentVersion": 3,
+                    "msgTypes": DETECTION_TYPES,
+                },
+            )["result"]
+            detections += page["notifications"]
+
+            if not page["hasNextPage"]:
+                return detections
+
+    def _request(self, *, method: str, parameters: dict[str, Any]) -> dict[str, Any]:
+        reply: dict[str, Any] = post_cloud(path=f"/api/v2/common/{method}", parameters=parameters, query={"token": self._token})
+
+        if reply["error_code"] != EXPIRED_TOKEN_ERROR:
+            return reply
+
+        self.log_in()
+
+        return post_cloud(path=f"/api/v2/common/{method}", parameters=parameters, query={"token": self._token})
+
+    def _call(self, *, method: str, parameters: dict[str, Any]) -> dict[str, Any]:
+        reply: dict[str, Any] = self._request(method=method, parameters=parameters)
+
+        # the cloud answers errors such as an expired token with http 200
+        if reply["error_code"] != 0:
+            sys.exit(f"{method}: {reply}")
+
         return reply
-
-    log_in()
-
-    return post_cloud(path=f"/api/v2/common/{method}", parameters=parameters, query={"token": token})
-
-
-def call_cloud(*, method: str, parameters: dict[str, Any]) -> dict[str, Any]:
-    reply: dict[str, Any] = request_cloud(method=method, parameters=parameters)
-
-    # the cloud answers errors such as an expired token with http 200
-    if reply["error_code"] != 0:
-        sys.exit(f"{method}: {reply}")
-
-    return reply
-
-
-def fetch_cameras() -> dict[str, str]:
-    devices: list[dict[str, Any]] = call_cloud(method="getDeviceList", parameters={"deviceType": "SMART.IPCAMERA"})["result"]["deviceList"]
-
-    return {device["deviceId"]: device["deviceMac"] for device in devices}
 
 
 def format_mac(mac: str) -> str:
     # the notation of the router's hosts metrics, which the alerts join on
     return ":".join(mac[index : index + 2] for index in range(0, len(mac), 2)).lower()
-
-
-def export_cameras() -> None:
-    write_file(CAMERAS_METRICS_PATH, text="".join(f'tapo_camera{{mac="{format_mac(mac)}"}} 1\n' for mac in cameras.values()))
-
-
-def export_saving(mac: str, *, failed: bool) -> None:
-    with saving_failed_lock:
-        saving_failed[mac] = failed
-
-        write_file(SAVING_METRICS_PATH, text="".join(f'tapo_camera_saving_failed{{mac="{format_mac(camera)}",alias="{latest[camera]["alias"]}"}} {int(camera_failed)}\n' for camera, camera_failed in saving_failed.items()))
-
-
-def register_push() -> None:
-    call_cloud(
-        method="postPushInfo",
-        parameters={
-            "mobileType": "ANDROID",
-            "versionCode": APP_VERSION_CODE,
-            "appPackageName": "com.tplink.iot",
-            "deviceToken": REGISTRATION_TOKEN,
-            "appType": CLIENT_QUERY["appName"],
-            "locale": "en_US",
-            "terminalUUID": TERMINAL_UUID,
-            "supportNotificationMsg": True,
-        },
-    )
-    # every event of every camera, whatever the app's notification settings say
-    call_cloud(method="subscribeMsg", parameters={"appType": CLIENT_QUERY["appName"], "deviceToken": REGISTRATION_TOKEN, "subscribeMsgType": [f"{device_id}:all" for device_id in cameras]})
-
-    print(f"registered for the pushes of {len(cameras)} cameras", flush=True)
-
-
-def hold_push_registration() -> bool:
-    reply: dict[str, Any] = request_cloud(method="getSubscribeMsgType", parameters={"appType": CLIENT_QUERY["appName"], "deviceToken": REGISTRATION_TOKEN})
-
-    if reply["error_code"] != UNREGISTERED_TOKEN_ERROR:
-        return False
-
-    register_push()
-
-    return True
-
-
-def fetch_detections(since: int) -> list[dict[str, Any]]:
-    detections: list[dict[str, Any]] = []
-    while True:
-        page: dict[str, Any] = call_cloud(
-            method="getAppNotificationByPage",
-            parameters={
-                "appType": CLIENT_QUERY["appName"],
-                "mobileType": "ANDROID",
-                "terminalUUID": TERMINAL_UUID,
-                "deviceToken": "",
-                "locale": "en_US",
-                "direction": "asc",
-                "index": len(detections),
-                "indexTime": since,
-                "limit": 50,
-                "contentVersion": 3,
-                "msgTypes": DETECTION_TYPES,
-            },
-        )["result"]
-        detections += page["notifications"]
-
-        if not page["hasNextPage"]:
-            return detections
 
 
 def read_gateway() -> str:
@@ -318,184 +286,231 @@ def import_clip(clip_path: Path, *, recording: dict[str, Any], camera_path: Path
             path.rename(destination_path)
 
 
-def save_recordings(mac: str) -> bool:
-    camera_path: Path = IMPORT_PATH / mac
-    saved_path: Path = SAVED_PATH / mac
+class RecordingSaver:
+    def __init__(self, *, import_path: Path) -> None:
+        self._import_path: Path = import_path  # a folder per camera named by its mac address, holding its alias and its recordings for surveillance station
 
-    camera_path.mkdir(exist_ok=True)
-    saved_path.mkdir(parents=True, exist_ok=True)
+        # by the camera's mac address
+        self._latest: dict[str, dict[str, Any]] = json.loads(LATEST_PATH.read_text()) if LATEST_PATH.exists() else {}  # its alias and the time of its latest detection
+        self._last_detected_at: dict[str, float] = {}  # when a new detection or a restart last asked its thread to keep going
+        self._threads: dict[str, threading.Thread] = {}  # the thread saving its recordings
+        self._failed: dict[str, bool] = {}  # whether its latest thread left a recording unsaved
 
-    write_file(camera_path / ".alias", text=latest[mac]["alias"])  # names the camera surveillance station adds for the folder
+        self._threads_lock: threading.Lock = threading.Lock()  # a detection either reaches a running thread or starts a new one, never one that is quitting
+        self._failed_lock: threading.Lock = threading.Lock()  # threads of several cameras rewrite the same metrics file
 
-    tapo: Tapo = Tapo(find_camera_host(mac), "admin", PASSWORD, PASSWORD)  # the camera's local admin takes the cloud account's password
-    tapo.getUserID()  # the downloader reads it inside its event loop, where pytapo can't request it; cache it first
+    def save_detection(self, mac: str, *, alias: str, detected_at: int) -> None:
+        self._latest[mac] = {"alias": alias, "detectedAt": detected_at}
+        write_file(LATEST_PATH, text=json.dumps(self._latest))
 
-    idle_since: float = time.time()
-    while True:
-        listed_at: float = time.time()
-        detected_at: int = latest[mac]["detectedAt"] // 1000  # the recordings' times are in seconds
-        recorded: bool = False  # the camera lists a recording of the latest detection
-        failed: bool = False
-        fresh_until: float = 0  # when the downloader takes the newest unsaved recording
+        self._start(mac)
 
-        # the camera downloads only from the day it listed last, so save each day's recordings right after listing them
-        for day in [date.today() - timedelta(days=1), date.today()]:
-            recordings: list[dict[str, Any]] = list_recordings(tapo, day)
-            recorded |= any(recording["endTime"] >= detected_at for recording in recordings)
+    # a restart cuts off saving the recordings of the latest detections
+    def resume(self) -> None:
+        for mac, detection in self._latest.items():
+            if time.time() * 1000 - detection["detectedAt"] < RESUME_MS:
+                self._start(mac)
 
-            pending: list[dict[str, Any]] = [recording for recording in recordings if not (saved_path / str(recording["startTime"])).exists()]
-            for recording in pending:
-                # the downloader refuses a recording changed within its fresh time, which the camera may still be writing
-                recording_fresh_until: float = recording["endTime"] + tapo.getTimeCorrection() + Downloader.FRESH_RECORDING_TIME_SECONDS
-                if recording_fresh_until > time.time():
-                    fresh_until = max(fresh_until, recording_fresh_until)
+    # save the camera's recordings from its sd card once it detects something, without waking a battery camera up otherwise; an unreachable camera fails only its thread, and its next detection starts another
+    def _start(self, mac: str) -> None:
+        with self._threads_lock:
+            self._last_detected_at[mac] = time.time()
 
-                    continue
+            if mac not in self._threads or not self._threads[mac].is_alive():
+                self._threads[mac] = threading.Thread(target=self._run, args=(mac,), daemon=True)  # a daemon, so that a failed cloud request still ends the process
+                self._threads[mac].start()
 
-                with tempfile.TemporaryDirectory() as temporary:
-                    clip_path: Path = Path(temporary) / "recording.mp4"
-                    action: str
-                    downloaded_seconds: float
-                    action, downloaded_seconds = download_recording(tapo, recording=recording, clip_path=clip_path)
+    def _run(self, mac: str) -> None:
+        saved: bool = False
 
-                    # the sd card can hold less video than the camera lists for a recording, and the downloader drops a clip that falls short; save the part the camera sends
-                    if action == "Giving up" and downloaded_seconds > 0:
-                        recording = {**recording, "endTime": recording["startTime"] + int(downloaded_seconds) - 1}
-                        action, downloaded_seconds = download_recording(tapo, recording=recording, clip_path=clip_path)
+        try:
+            saved = self._save_recordings(mac)
+        finally:
+            self._export_failed(mac, failed=not saved)  # an unreachable camera or a missing sd card ends the thread with an exception
 
-                    # the downloader leaves no file when it gives up or finds the camera busy
-                    if not clip_path.exists():
-                        print(f"no clip for the {latest[mac]['alias']} recording at {datetime.fromtimestamp(recording['startTime'])} ({action}), retrying on the next poll", flush=True)  # journald gets a pipe, which python buffers until the run ends
+    def _save_recordings(self, mac: str) -> bool:
+        camera_path: Path = self._import_path / mac
+        saved_path: Path = SAVED_PATH / mac
+
+        camera_path.mkdir(exist_ok=True)
+        saved_path.mkdir(parents=True, exist_ok=True)
+
+        write_file(camera_path / ".alias", text=self._latest[mac]["alias"])  # names the camera surveillance station adds for the folder
+
+        tapo: Tapo = Tapo(find_camera_host(mac), "admin", PASSWORD, PASSWORD)  # the camera's local admin takes the cloud account's password
+        tapo.getUserID()  # the downloader reads it inside its event loop, where pytapo can't request it; cache it first
+
+        idle_since: float = time.time()
+        while True:
+            listed_at: float = time.time()
+            detected_at: int = self._latest[mac]["detectedAt"] // 1000  # the recordings' times are in seconds
+            recorded: bool = False  # the camera lists a recording of the latest detection
+            failed: bool = False
+            fresh_until: float = 0  # when the downloader takes the newest unsaved recording
+
+            # the camera downloads only from the day it listed last, so save each day's recordings right after listing them
+            for day in [date.today() - timedelta(days=1), date.today()]:
+                recordings: list[dict[str, Any]] = list_recordings(tapo, day)
+                recorded |= any(recording["endTime"] >= detected_at for recording in recordings)
+
+                pending: list[dict[str, Any]] = [recording for recording in recordings if not (saved_path / str(recording["startTime"])).exists()]
+                for recording in pending:
+                    # the downloader refuses a recording changed within its fresh time, which the camera may still be writing
+                    recording_fresh_until: float = recording["endTime"] + tapo.getTimeCorrection() + Downloader.FRESH_RECORDING_TIME_SECONDS
+                    if recording_fresh_until > time.time():
+                        fresh_until = max(fresh_until, recording_fresh_until)
+                    elif self._save_recording(tapo, mac=mac, recording=recording):
+                        idle_since = time.time()
+                    else:
                         failed = True
 
-                        continue
+            # a battery camera stays awake while anything talks to it; come back once the recordings are done instead of polling it
+            if fresh_until:
+                time.sleep(max(fresh_until - time.time(), 0))
 
-                    import_clip(clip_path, recording=recording, camera_path=camera_path)
+                continue
 
-                (saved_path / str(recording["startTime"])).touch()
-                print(f"saved the {latest[mac]['alias']} recording at {datetime.fromtimestamp(recording['startTime'])}", flush=True)
+            if (failed or not recorded) and time.time() - max(idle_since, self._last_detected_at[mac]) < IDLE_SECONDS:
+                time.sleep(POLL_SECONDS)
 
-                idle_since = time.time()
+                continue
 
-        # a battery camera stays awake while anything talks to it; come back once the recordings are done instead of polling it
-        if fresh_until:
-            time.sleep(max(fresh_until - time.time(), 0))
+            # a detection during the listing may have a recording the listing missed
+            with self._threads_lock:
+                if self._last_detected_at[mac] < listed_at:
+                    del self._threads[mac]
 
-            continue
+                    return not failed
 
-        if (failed or not recorded) and time.time() - max(idle_since, last_detected_at[mac]) < IDLE_SECONDS:
-            time.sleep(POLL_SECONDS)
+    def _save_recording(self, tapo: Tapo, *, mac: str, recording: dict[str, Any]) -> bool:
+        alias: str = self._latest[mac]["alias"]
+        started_at: datetime = datetime.fromtimestamp(recording["startTime"])
 
-            continue
+        with tempfile.TemporaryDirectory() as temporary:
+            clip_path: Path = Path(temporary) / "recording.mp4"
+            action: str
+            downloaded_seconds: float
+            action, downloaded_seconds = download_recording(tapo, recording=recording, clip_path=clip_path)
 
-        # a detection during the listing may have a recording the listing missed
-        with savers_lock:
-            if last_detected_at[mac] < listed_at:
-                del savers[mac]
+            # the sd card can hold less video than the camera lists for a recording, and the downloader drops a clip that falls short; save the part the camera sends
+            if action == "Giving up" and downloaded_seconds > 0:
+                recording = {**recording, "endTime": recording["startTime"] + int(downloaded_seconds) - 1}
+                action, downloaded_seconds = download_recording(tapo, recording=recording, clip_path=clip_path)
 
-                return not failed
+            # the downloader leaves no file when it gives up or finds the camera busy
+            if not clip_path.exists():
+                print(f"no clip for the {alias} recording at {started_at} ({action}), retrying on the next poll", flush=True)  # journald gets a pipe, which python buffers until the run ends
 
+                return False
 
-def run_saver(mac: str) -> None:
-    saved: bool = False
+            import_clip(clip_path, recording=recording, camera_path=self._import_path / mac)
 
-    try:
-        saved = save_recordings(mac)
-    finally:
-        export_saving(mac, failed=not saved)  # an unreachable camera or a missing sd card ends the thread with an exception
+        (SAVED_PATH / mac / str(recording["startTime"])).touch()
+        print(f"saved the {alias} recording at {started_at}", flush=True)
 
+        return True
 
-def start_saving(mac: str) -> None:
-    # save the camera's recordings from its sd card once it detects something, without waking a battery camera up otherwise; an unreachable camera fails only its thread, and its next detection starts another
-    with savers_lock:
-        last_detected_at[mac] = time.time()
+    def _export_failed(self, mac: str, *, failed: bool) -> None:
+        with self._failed_lock:
+            self._failed[mac] = failed
 
-        if mac not in savers or not savers[mac].is_alive():
-            savers[mac] = threading.Thread(target=run_saver, args=(mac,), daemon=True)  # a daemon, so that a failed cloud request still ends the process
-            savers[mac].start()
-
-
-def format_detection(*, camera: dict[str, Any], title: str) -> str:
-    detected_at: datetime = datetime.fromtimestamp(int(camera["msgTime"]) / 1000)
-
-    return f"{camera['alias']} ({camera['deviceModel']}): {title} at {detected_at:%Y-%m-%d %H:%M:%S}"
-
-
-def report_detection(*, message_id: str, camera: dict[str, Any], title: str) -> None:
-    # the history keeps the detections of a camera removed from the account
-    if message_id in seen or camera["deviceId"] not in cameras:
-        return
-
-    seen[message_id] = int(camera["msgTime"])
-    print(format_detection(camera=camera, title=title), flush=True)
-
-    mac: str = cameras[camera["deviceId"]]
-    latest[mac] = {"alias": camera["alias"], "detectedAt": int(camera["msgTime"])}
-    write_file(LATEST_PATH, text=json.dumps(latest))
-    start_saving(mac)
-
-    write_file(DETECTIONS_PATH, text=json.dumps(seen))
+            write_file(SAVING_METRICS_PATH, text="".join(f'tapo_camera_saving_failed{{mac="{format_mac(camera)}",alias="{self._latest[camera]["alias"]}"}} {int(camera_failed)}\n' for camera, camera_failed in self._failed.items()))
 
 
 # the tapo app's pushes are plain data messages, while the library handles only encrypted web pushes
 class DetectionPushClient(FcmPushClient):
+    def __init__(self, report_detection: Callable[..., None]) -> None:
+        super().__init__(lambda *_: None, PUSH_CONFIG, {"gcm": {"android_id": ANDROID_ID, "security_token": SECURITY_TOKEN, "app_id": "com.tplink.iot"}})
+
+        self._report_detection: Callable[..., None] = report_detection
+
     def _handle_data_message(self, msg: DataMessageStanza) -> None:
         push: dict[str, str] = {entry.key: entry.value for entry in msg.app_data}
 
         if push.get("msgType") in DETECTION_TYPES:
-            report_detection(message_id=push["msgId"], camera=push, title=push["title"])
+            self._report_detection(message_id=push["msgId"], camera=push, title=push["title"])
 
 
-async def read_history() -> None:
-    since: int = max(max(seen.values(), default=0) - OVERLAP_MS, int(time.time() * 1000) - HISTORY_MS)
-    detections: list[dict[str, Any]] = await asyncio.to_thread(fetch_detections, since)
+class DetectionWatcher:
+    def __init__(self, *, cloud: TapoCloud, saver: RecordingSaver) -> None:
+        self._cloud: TapoCloud = cloud
+        self._saver: RecordingSaver = saver
 
-    for detection in detections:
-        report_detection(message_id=detection["msgId"], camera=detection["attachments"], title=detection["title"])
+        self._cameras: dict[str, str] = {}  # the mac address of every camera by its device id
+        self._seen: dict[str, int] = json.loads(DETECTIONS_PATH.read_text()) if DETECTIONS_PATH.exists() else {}
 
-    newest: int = max(seen.values(), default=0)
-    for message_id, detected_at in list(seen.items()):
-        if detected_at < newest - OVERLAP_MS:
-            del seen[message_id]
+    async def watch(self) -> None:
+        await asyncio.to_thread(self._cloud.log_in)
+        await self._register_cameras(await asyncio.to_thread(self._cloud.fetch_cameras))
 
-    write_file(DETECTIONS_PATH, text=json.dumps(seen))
+        client: DetectionPushClient = DetectionPushClient(self._report_detection)
+        await client.start()
+
+        self._saver.resume()
+
+        history_read_at: float = 0
+        while True:
+            # the history catches the detections whose pushes went to a phone while it held the registration
+            registered: bool = await asyncio.to_thread(self._cloud.holds_push_registration)
+            if not registered:
+                await asyncio.to_thread(self._cloud.register_push, self._cameras)
+
+            if not registered or time.monotonic() - history_read_at >= HISTORY_SECONDS:
+                # a camera added in the app gets no pushes until it is subscribed
+                cameras: dict[str, str] = await asyncio.to_thread(self._cloud.fetch_cameras)
+                if cameras != self._cameras:
+                    await self._register_cameras(cameras)
+
+                await self._read_history()
+                history_read_at = time.monotonic()
+
+            await asyncio.sleep(REGISTRATION_SECONDS)
+
+    async def _register_cameras(self, cameras: dict[str, str]) -> None:
+        self._cameras = cameras
+        write_file(CAMERAS_METRICS_PATH, text="".join(f'tapo_camera{{mac="{format_mac(mac)}"}} 1\n' for mac in cameras.values()))
+
+        await asyncio.to_thread(self._cloud.register_push, cameras)
+
+    async def _read_history(self) -> None:
+        since: int = max(max(self._seen.values(), default=0) - OVERLAP_MS, int(time.time() * 1000) - HISTORY_MS)
+        detections: list[dict[str, Any]] = await asyncio.to_thread(self._cloud.fetch_detections, since)
+
+        for detection in detections:
+            self._report_detection(message_id=detection["msgId"], camera=detection["attachments"], title=detection["title"])
+
+        newest: int = max(self._seen.values(), default=0)
+        self._seen = {message_id: detected_at for message_id, detected_at in self._seen.items() if detected_at >= newest - OVERLAP_MS}
+
+        write_file(DETECTIONS_PATH, text=json.dumps(self._seen))
+
+    def _report_detection(self, *, message_id: str, camera: dict[str, Any], title: str) -> None:
+        # the history keeps the detections of a camera removed from the account
+        if message_id in self._seen or camera["deviceId"] not in self._cameras:
+            return
+
+        detected_at: int = int(camera["msgTime"])
+
+        self._seen[message_id] = detected_at
+        print(f"{camera['alias']} ({camera['deviceModel']}): {title} at {datetime.fromtimestamp(detected_at / 1000):%Y-%m-%d %H:%M:%S}", flush=True)
+
+        self._saver.save_detection(self._cameras[camera["deviceId"]], alias=camera["alias"], detected_at=detected_at)
+
+        write_file(DETECTIONS_PATH, text=json.dumps(self._seen))
 
 
-async def watch_detections() -> None:
-    await asyncio.to_thread(log_in)
-    cameras.update(await asyncio.to_thread(fetch_cameras))
-    export_cameras()
-    await asyncio.to_thread(register_push)
+def parse_arguments() -> argparse.Namespace:
+    parser: argparse.ArgumentParser = argparse.ArgumentParser()
+    parser.add_argument("--import-path", type=Path, required=True)
 
-    client: DetectionPushClient = DetectionPushClient(lambda *_: None, PUSH_CONFIG, {"gcm": {"android_id": ANDROID_ID, "security_token": SECURITY_TOKEN, "app_id": "com.tplink.iot"}})
-    await client.start()
-
-    # a restart cuts off saving the recordings of the latest detections
-    for mac, detection in latest.items():
-        if time.time() * 1000 - detection["detectedAt"] < RESUME_MS:
-            start_saving(mac)
-
-    history_read_at: float = 0
-    while True:
-        # the history catches the detections whose pushes went to a phone while it held the registration
-        taken_back: bool = await asyncio.to_thread(hold_push_registration)
-        if taken_back or time.monotonic() - history_read_at >= HISTORY_SECONDS:
-            # a camera added in the app gets no pushes until it is subscribed
-            fetched: dict[str, str] = await asyncio.to_thread(fetch_cameras)
-            if fetched != cameras:
-                cameras.clear()
-                cameras.update(fetched)
-                export_cameras()
-                await asyncio.to_thread(register_push)
-
-            await read_history()
-            history_read_at = time.monotonic()
-
-        await asyncio.sleep(REGISTRATION_SECONDS)
+    return parser.parse_args()
 
 
 def main() -> None:
-    asyncio.run(watch_detections())
+    arguments: argparse.Namespace = parse_arguments()
+
+    watcher: DetectionWatcher = DetectionWatcher(cloud=TapoCloud(), saver=RecordingSaver(import_path=arguments.import_path))
+    asyncio.run(watcher.watch())
 
 
 if __name__ == "__main__":
