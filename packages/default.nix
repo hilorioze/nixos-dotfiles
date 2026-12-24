@@ -9,6 +9,7 @@ in
     bluetooth-volume-snap = pkgs.callPackage ./bluetooth-volume-snap {};
     blutter = pkgs.callPackage ./blutter {};
     bspguy = pkgs.callPackage ./bspguy {};
+    claude-account-profile = pkgs.python3Packages.callPackage ./claude-account-profile {};
     claude-code-checkout-claims = pkgs.callPackage ./claude-code-checkout-claims {};
     claude-code-gateway = pkgs.callPackage ./claude-code-gateway {};
     claude-code-quota-wrap-up = pkgs.callPackage ./claude-code-quota-wrap-up {};

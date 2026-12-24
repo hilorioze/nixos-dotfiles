@@ -3,16 +3,14 @@ import json
 import os
 import sys
 import time
-import urllib.request
 from pathlib import Path
 from typing import Any
 
 from atomic_file import write_file
+from claude_account_profile import fetch_profile
 from claude_code_rate_limits import save_rate_limits
 from claude_code_status import compose_status_line, get
 from cliproxyapi_format import format_claude_plan
-
-PROFILE_URL: str = "https://api.anthropic.com/api/oauth/profile"
 
 
 # the token claude signs its requests with
@@ -32,13 +30,7 @@ def read_profile(token: str) -> dict[str, Any]:
     if path.exists():
         return json.loads(path.read_text())
 
-    request: urllib.request.Request = urllib.request.Request(PROFILE_URL, headers={"Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20"})
-
-    # only claude trusts the certificate of the remote control proxy
-    opener: urllib.request.OpenerDirector = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-
-    with opener.open(request, timeout=5) as response:
-        profile: dict[str, Any] = json.load(response)
+    profile: dict[str, Any] = fetch_profile(f"Bearer {token}")
 
     path.parent.mkdir(parents=True, exist_ok=True)
     write_file(path, text=json.dumps(profile))

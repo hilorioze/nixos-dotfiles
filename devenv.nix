@@ -55,6 +55,7 @@
             # libraries of the scripts in `packages`
             # keep-sorted start
             atomic-file = final.callPackage ./packages/atomic-file {};
+            claude-account-profile = final.callPackage ./packages/claude-account-profile {};
             claude-code-rate-limits = final.callPackage ./packages/claude-code-rate-limits {};
             claude-code-status = final.callPackage ./packages/claude-code-status {};
             cliproxyapi-accounts = final.callPackage ./packages/cliproxyapi-accounts {};
@@ -86,6 +87,7 @@
             # imported by the scripts in `packages`
             # keep-sorted start
             atomic-file
+            claude-account-profile
             claude-code-rate-limits
             claude-code-status
             cliproxyapi-accounts

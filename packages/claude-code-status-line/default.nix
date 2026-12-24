@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   atomic-file,
+  claude-account-profile,
   claude-code-rate-limits,
   claude-code-status,
   cliproxyapi-format,
@@ -11,6 +12,7 @@
   libraries = [
     # keep-sorted start
     atomic-file
+    claude-account-profile
     claude-code-rate-limits
     claude-code-status
     cliproxyapi-format
