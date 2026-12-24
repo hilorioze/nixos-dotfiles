@@ -50,6 +50,7 @@
     ../../../features/desktop/wl-clipboard.nix
     ../../../features/desktop/xdg-mime-apps.nix
     ../../../features/development/a2s.nix
+    ../../../features/development/binutils.nix
     ../../../features/development/bruno.nix
     ../../../features/development/devenv.nix
     ../../../features/development/direnv.nix
@@ -64,6 +65,7 @@
     ../../../features/development/hilot.nix
     ../../../features/development/host-vm-check.nix
     ../../../features/development/pahole.nix
+    ../../../features/development/uv.nix
     ../../../features/development/wakatime.nix
     ../../../features/files/ark.nix
     ../../../features/files/dolphin.nix
@@ -103,6 +105,7 @@
     ../../../features/productivity/super-productivity.nix
     ../../../features/reversing/binaryninja.nix
     ../../../features/reversing/blutter.nix
+    ../../../features/reversing/detect-it-easy.nix
     ../../../features/reversing/ghidra.nix
     ../../../features/security/gpg/agent.nix
     ../../../features/security/gpg/gpg.nix
