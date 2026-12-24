@@ -52,7 +52,12 @@
           forward _outbound. ${config.services.resolved.settings.Resolve.DNSStubListenerExtra} # avoid self-resolution to irrelevant addresses
           forward local. ${config.services.resolved.settings.Resolve.DNSStubListenerExtra}
 
-          # no ipv6 on the lan; resolved answers SERVFAIL after a 4s mdns timeout
+          # resolved answers with a link-local address, which clients can't reach without knowing the interface
+          template IN AAAA _outbound. {
+            rcode NOERROR
+          }
+
+          # resolved answers SERVFAIL after a 4s mdns timeout for hosts without ipv6
           template IN AAAA local. {
             rcode NOERROR
           }
