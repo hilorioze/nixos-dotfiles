@@ -301,7 +301,9 @@ class RecordingSaver:
         self._failed_lock: threading.Lock = threading.Lock()  # threads of several cameras rewrite the same metrics file
 
     def save_detection(self, mac: str, *, alias: str, detected_at: int) -> None:
-        self._latest[mac] = {"alias": alias, "detectedAt": detected_at}
+        # the history can bring a detection older than one already pushed
+        latest_detected_at: int = self._latest.get(mac, {}).get("detectedAt", 0)
+        self._latest[mac] = {"alias": alias, "detectedAt": max(detected_at, latest_detected_at)}
         write_file(LATEST_PATH, text=json.dumps(self._latest))
 
         self._start(mac)
