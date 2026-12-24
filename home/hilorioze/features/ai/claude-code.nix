@@ -194,7 +194,7 @@ in {
             };
           in {
             PreToolUse = [
-              {hooks = map mkMemoryLintHook ["Edit" "Write"];} # refuses a new feedback file; saves the facts a card edit drops into its history
+              {hooks = map mkMemoryLintHook ["Edit" "Write"];} # refuses a new feedback file
 
               # holds a call until the cards it needs are read since the last compaction, and a push, deploy or change on github until it quotes the user's go
               {
@@ -492,6 +492,50 @@ in {
         Type = "oneshot";
 
         ExecStart = "${lib.getExe pkgs.claude-code-worktree-cleanup} ${config.home.homeDirectory}/projects";
+      };
+
+      # commit every change of the memory and its tools, whoever makes it, and trade the histories between hosts as git bundles; syncthing would corrupt a shared repository
+      claude-memory-history = {
+        Install.WantedBy = ["default.target"];
+
+        Unit.Description = "Claude memory history";
+
+        Service = let
+          syncedPath = config.services.syncthing.settings.folders.claude.path;
+        in {
+          StateDirectory = "claude-memory-history"; # the repository
+
+          Environment = [
+            "GIT_DIR=%S/claude-memory-history"
+            "GIT_WORK_TREE=${syncedPath}"
+
+            "GIT_CONFIG_GLOBAL=/dev/null" # skip commit signing and the hooks
+
+            "GIT_AUTHOR_NAME=%l"
+            "GIT_COMMITTER_NAME=%l"
+            "EMAIL=%u@%l"
+          ];
+
+          ExecStart = let
+            memoryHistory = pkgs.writers.writePython3 "claude-memory-history" {
+              makeWrapperArgs = [
+                "--prefix PATH : ${lib.makeBinPath (with pkgs; [
+                  # keep-sorted start
+                  git
+                  inotify-tools
+                  # keep-sorted end
+                ])}"
+              ];
+
+              doCheck = false; # treefmt already lints the script with ruff
+            } (builtins.readFile ./claude-memory-history.py);
+          in "${memoryHistory} ${syncedPath} ${syncedPath}/memory-history %t/claude-memory-history";
+
+          KillMode = "mixed"; # let it finish the running git command and export the last changes
+
+          Restart = "always";
+          RestartSec = 2;
+        };
       };
 
       # swap the claude.ai login of remote control requests for the remote control account's
