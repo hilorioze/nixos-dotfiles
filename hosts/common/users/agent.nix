@@ -16,19 +16,7 @@
     ];
 
     # inspection tools for ssh sessions
-    packages = with pkgs; [
-      # keep-sorted start
-      dmidecode
-      dnsutils
-      file
-      jq
-      openssl
-      python3
-      ripgrep
-      sqlite
-      xxd
-      # keep-sorted end
-    ];
+    packages = [pkgs.dmidecode];
   };
 
   services.displayManager.hiddenUsers = [config.users.users.agent.name];
