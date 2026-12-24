@@ -76,6 +76,8 @@
   };
 
   systemd.services.cloudflare-ddns = {
+    wantedBy = lib.mkIf config.networking.networkmanager.enable (lib.mkForce []); # leave the start to the hook above, which runs at boot too; `multi-user.target` also starts it on every switch, and one that restarts `wpa_supplicant` fails on it while wifi is down
+
     after = ["nss-lookup.target"];
 
     startLimitIntervalSec = 0; # the hooks above start it for every interface that comes up, all within a second when networkmanager itself restarts; don't fail on systemd's start limit
