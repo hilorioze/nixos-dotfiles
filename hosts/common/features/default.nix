@@ -26,6 +26,8 @@
     ./system/dbus-activation.nix
     ./system/htop.nix
     ./system/journald.nix
+    ./system/lsof.nix
+    ./system/psmisc.nix
     # keep-sorted end
   ];
 }
