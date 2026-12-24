@@ -287,8 +287,9 @@ def import_clip(clip_path: Path, *, recording: dict[str, Any], camera_path: Path
 
 
 class RecordingSaver:
-    def __init__(self, *, import_path: Path) -> None:
+    def __init__(self, *, import_path: Path, skipped_cameras: Collection[str]) -> None:
         self._import_path: Path = import_path  # a folder per camera named by its mac address, holding its alias and its recordings for surveillance station
+        self._skipped_cameras: Collection[str] = skipped_cameras  # the mac addresses of the cameras whose recordings stay on their sd cards
 
         # by the camera's mac address
         self._latest: dict[str, dict[str, Any]] = json.loads(LATEST_PATH.read_text()) if LATEST_PATH.exists() else {}  # its alias and the time of its latest detection
@@ -313,6 +314,9 @@ class RecordingSaver:
 
     # save the camera's recordings from its sd card once it detects something, without waking a battery camera up otherwise; an unreachable camera fails only its thread, and its next detection starts another
     def _start(self, mac: str) -> None:
+        if mac in self._skipped_cameras:
+            return
+
         with self._threads_lock:
             self._last_detected_at[mac] = time.time()
 
@@ -502,6 +506,7 @@ class DetectionWatcher:
 def parse_arguments() -> argparse.Namespace:
     parser: argparse.ArgumentParser = argparse.ArgumentParser()
     parser.add_argument("--import-path", type=Path, required=True)
+    parser.add_argument("--skip-camera", metavar="MAC", action="append", default=[])
 
     return parser.parse_args()
 
@@ -509,7 +514,9 @@ def parse_arguments() -> argparse.Namespace:
 def main() -> None:
     arguments: argparse.Namespace = parse_arguments()
 
-    watcher: DetectionWatcher = DetectionWatcher(cloud=TapoCloud(), saver=RecordingSaver(import_path=arguments.import_path))
+    saver: RecordingSaver = RecordingSaver(import_path=arguments.import_path, skipped_cameras=arguments.skip_camera)
+    watcher: DetectionWatcher = DetectionWatcher(cloud=TapoCloud(), saver=saver)
+
     asyncio.run(watcher.watch())
 
 

@@ -100,7 +100,7 @@ in {
               "cloud-password:${config.sops.secrets."credentials/tapo/cloud-password".path}"
             ];
 
-            ExecStart = "${lib.getExe pkgs.tapo-recordings} --import-path ${importPath}";
+            ExecStart = "${lib.getExe pkgs.tapo-recordings} --import-path ${importPath} --skip-camera 3C789501F0B9"; # the TC82 runs on a battery; downloading its recordings keeps it awake
 
             Restart = "on-failure"; # a failed cloud request ends the process
             RestartSec = 60;
