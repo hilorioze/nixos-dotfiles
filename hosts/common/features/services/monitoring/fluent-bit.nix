@@ -60,6 +60,8 @@
 
     LoadCredential = ["loki-password:${config.sops.secrets."credentials/loki/password".path}"];
 
+    LimitNOFILE = 65536; # a full buffer is thousands of chunk files; at the default 1024 it spins on opening the rest
+
     LogRateLimitBurst = 20; # every failed retry is logged; a loki outage would push everything else out of the journal
     LogRateLimitIntervalSec = "10min";
   };
