@@ -55,6 +55,7 @@
     ../../common/features/system/boot/secure-boot.nix
     ../../common/features/system/boot/systemd-boot.nix
     ../../common/features/system/boot/ublue-kernel.nix
+    ../../common/features/system/hardlockup-panic.nix
     ../../common/features/system/locale/i18n.nix
     ../../common/features/system/locale/time.nix
     ../../common/features/system/nix-ld.nix # the service of easy anti-cheat is an unpatched binary that updates itself
