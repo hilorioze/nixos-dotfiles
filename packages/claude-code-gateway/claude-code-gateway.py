@@ -1113,7 +1113,7 @@ async def serve_bootstrap(request: web.Request) -> web.Response:
 
 
 async def serve_remote_control_token(request: web.Request) -> web.Response:
-    # the token opens the whole claude.ai account, chats included; only the owner's proxy gets it
+    # the token spends the account's limits and reaches its claude code sessions; only the owner's proxy gets it
     if not hmac.compare_digest(hash_token(request.headers.get("Authorization", "").removeprefix("Bearer ")), read_key("claude-remote-control-proxy-hashed-token")):
         raise web.HTTPUnauthorized
 
