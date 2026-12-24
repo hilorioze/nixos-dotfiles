@@ -22,7 +22,7 @@
       environment = {
         DOMAINS = "home.${config.networking.domain}";
 
-        IP6_PROVIDER = "none"; # the home internet has no ipv6
+        IP6_PROVIDER = "none"; # ipv6 has no nat; the record would point at this host alone
 
         CLOUDFLARE_API_TOKEN_FILE = "%d/api-token"; # systemd turns `%d` into the folder with the unit's credentials
       };
