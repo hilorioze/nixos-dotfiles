@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib,
   pkgs,
   # keep-sorted end
   ...
@@ -101,5 +102,11 @@ in {
       };
     };
     # keep-sorted end
+  };
+
+  # the private key comes from sops-nix, which decrypts it a few seconds into the session; started earlier, kdeconnect runs on a throwaway key and drops trusted devices
+  systemd.user.services.kdeconnect.Unit = {
+    After = lib.mkForce ["sops-nix.service"]; # the shared list is forced, a plain one would be dropped
+    Wants = ["sops-nix.service"];
   };
 }
