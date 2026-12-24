@@ -96,6 +96,7 @@
     ../../../features/media/mousai.nix
     ../../../features/media/pear-desktop.nix
     ../../../features/media/yt-dlp.nix
+    ../../../features/network/curl-impersonate.nix
     ../../../features/network/kdeconnect.nix
     ../../../features/network/krdc.nix
     ../../../features/nix/attic.nix
