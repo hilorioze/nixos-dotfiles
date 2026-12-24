@@ -59,5 +59,8 @@
     StateDirectory = "fluent-bit";
 
     LoadCredential = ["loki-password:${config.sops.secrets."credentials/loki/password".path}"];
+
+    LogRateLimitBurst = 20; # every failed retry is logged; a loki outage would push everything else out of the journal
+    LogRateLimitIntervalSec = "10min";
   };
 }
