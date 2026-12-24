@@ -113,24 +113,35 @@
 
     secrets = lib.attrValues configuration.config.sops.secrets;
 
-    printValue = secret: let
+    # a derivation per random value, so a switch to a configuration with other secrets keeps it, as on the real host
+    valueOf = secret: let
       form = lib.findFirst (form: builtins.match form.name secret.key != null) null (lib.attrsToList (secretForms configuration));
     in
       if form == null
-      then "printf %s ${standIn secret.key}"
-      else form.value (builtins.match form.name secret.key);
+      then builtins.toFile "host-vm-check-secret" (standIn secret.key)
+      else
+        hostPkgs.runCommand "host-vm-check-secret-${lib.strings.sanitizeDerivationName secret.key}" {
+          nativeBuildInputs = with hostPkgs; [
+            # keep-sorted start
+            apacheHttpd
+            mkpasswd
+            nix
+            openssh
+            openssl
+            # keep-sorted end
+          ];
+        } ''
+          {
+            ${form.value (builtins.match form.name secret.key)}
+          } >$out
+        '';
   in {
     path =
       hostPkgs.runCommand "host-vm-check-sops-${configuration.config.networking.hostName}" {
         nativeBuildInputs = with hostPkgs; [
           # keep-sorted start
           age
-          apacheHttpd
           jq
-          mkpasswd
-          nix
-          openssh
-          openssl
           sops
           # keep-sorted end
         ];
@@ -143,7 +154,7 @@
 
         ${lib.concatMapStringsSep "\n" (secret: ''
             # not `$(…)`: it drops the trailing newline a key file ends with
-            jq --argjson path ${lib.escapeShellArg (builtins.toJSON (lib.splitString "/" secret.key))} --rawfile value <(${printValue secret}) 'setpath($path; $value)' ${fileOf secret}.json >next.json
+            jq --argjson path ${lib.escapeShellArg (builtins.toJSON (lib.splitString "/" secret.key))} --rawfile value ${valueOf secret} 'setpath($path; $value)' ${fileOf secret}.json >next.json
             mv next.json ${fileOf secret}.json
           '')
           secrets}
