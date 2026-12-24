@@ -28,6 +28,7 @@
     ./system/journald.nix
     ./system/lsof.nix
     ./system/psmisc.nix
+    ./system/reboot-on-panic.nix
     # keep-sorted end
   ];
 }
