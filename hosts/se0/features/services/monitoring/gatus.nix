@@ -339,6 +339,15 @@
             }
 
             {
+              name = "garage";
+              group = "platform";
+
+              url = "https://s3.${config.networking.domain}";
+
+              conditions = ["[STATUS] == 403"]; # it refuses requests without a key
+            }
+
+            {
               name = "gatus";
               group = "platform";
 
@@ -548,15 +557,6 @@
             (mkResticEndpoint cexNixosConfig)
 
             (mkResticEndpoint fakesynologyNixosConfig)
-
-            {
-              name = "s3";
-              group = "platform";
-
-              url = "https://s3.${config.networking.domain}";
-
-              conditions = ["[STATUS] == 403"]; # garage refuses requests without a key
-            }
 
             (mkSnmpExporterEndpoint "cex")
 
