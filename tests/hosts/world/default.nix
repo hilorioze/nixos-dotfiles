@@ -3,10 +3,12 @@
   # keep-sorted start
   certificateAuthority,
   githubRepositories,
+  kurigram,
   loginServer,
   nfsShares,
   tailnetKey,
   takenAddresses,
+  telegramAuthKeys,
   # keep-sorted end
 }: {
   # keep-sorted start
@@ -251,6 +253,31 @@
             tlsPort = 443;
           };
         })} -dnsserver 127.0.0.1:5353";
+      };
+
+      # the servers telegram's own clients speak to, for the accounts the host is signed in to
+      telegram = lib.mkIf (telegramAuthKeys != []) {
+        wantedBy = ["multi-user.target"];
+
+        environment.TELEGRAM_AUTH_KEYS = builtins.toJSON telegramAuthKeys;
+
+        serviceConfig.ExecStart = "${lib.getExe (pkgs.python3.withPackages (ps: [
+          (ps.buildPythonPackage {
+            pname = "kurigram";
+            inherit (kurigram) version;
+
+            format = "wheel";
+
+            src = pkgs.fetchurl {inherit (lib.head kurigram.wheels) url hash;};
+
+            dependencies = with ps; [
+              # keep-sorted start
+              pyaes
+              python-socks
+              # keep-sorted end
+            ];
+          })
+        ]))} ${./telegram.py}";
       };
 
       world = {

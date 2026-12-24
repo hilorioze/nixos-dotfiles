@@ -45,6 +45,9 @@
   # a value per secret key that passes for a token, the same on every build, so a hash in another secret or the stand-in for the internet can match it
   standIn = key: builtins.hashString "sha256" key;
 
+  # the 256 bytes telegram knows a signed-in account by; the stand-in for the internet holds the same ones
+  telegramAuthKey = key: lib.strings.replicate 4 (standIn key);
+
   # the host's entry in the tailnet's device list, which the control plane's configuration holds
   tailnetDevice = configuration: let
     controlPlane = lib.findFirst (host: host.config.services.headscale.enable) null (lib.attrValues configuration._module.specialArgs.inputs.self.nixosConfigurations);
@@ -71,8 +74,10 @@
     "services/headscale/(control-plane|derp)/private-key" = _: "printf privkey:%s $(openssl rand -hex 32)";
     "services/headscale/preauth-keys/.+/bcrypt-hash" = _: ''htpasswd -bnBC 10 "" $(openssl rand -hex 32) | cut --delimiter=: --fields=2 | tr -d "\n"'';
 
-    # kurigram's session string: dc 2, api id 1, production, an auth key and a user id
-    "services/hilot/accounts/.+/session-string" = _: ''{ printf '\002\000\000\000\001\000'; openssl rand 256; printf '\000\000\000\000'; openssl rand 4; printf '\000'; } | basenc --base64url | tr -d "=\n"'';
+    # kurigram's session string: dc 2, api id 1, production, an auth key and a user id, for which the stand-in for the internet takes the key's first bytes too
+    "(services/hilot/accounts/.+/session-string)" = groups: let
+      authKey = telegramAuthKey (builtins.head groups);
+    in ''printf '\002\000\000\000\001\000%s\000\000\000\000%s\000' ${authKey} ${lib.substring 0 4 authKey} | basenc --base64url | tr -d "=\n"'';
 
     "services/hilot/encryption-keys" = _: ''printf '["%s"]' $(openssl rand 32 | basenc --base64url)'';
 
@@ -440,6 +445,11 @@ in
 
         secret = standIn "credentials/tailscale/auth-key";
       };
+
+      telegramAuthKeys = map (secret: telegramAuthKey secret.key) (lib.filter (secret: builtins.match "services/hilot/accounts/.+/session-string" secret.key != null) (lib.attrValues configuration.config.sops.secrets));
+
+      # hilot's own version of the library, so both sides speak the same version of telegram's schema
+      kurigram = lib.findFirst (package: package.name == "kurigram") null (lib.importTOML "${configuration._module.specialArgs.inputs.hilot}/uv.lock").package;
 
       # how many addresses are below the one the host has on the real tailnet; only the dns of the control plane listens on its own address
       takenAddresses =

@@ -37,6 +37,9 @@ ADDRESS_IPV6: str = os.environ["ADDRESS_IPV6"]
 # name -> address of a program that serves the name over plain tcp after the tls is taken off
 TLS_TUNNELS: dict[str, tuple[str, int]] = {name: (address.rsplit(":", 1)[0], int(address.rsplit(":", 1)[1])) for name, address in json.loads(os.environ["TLS_TUNNELS"]).items()}
 
+# address of `telegram.py`
+TELEGRAM_ADDRESS: tuple[str, int] = ("127.0.0.1", 8443)
+
 # name -> https origin and path renames of a program the requests to the name are passed on to
 PROXY_ORIGINS: dict[str, dict[str, object]] = json.loads(os.environ["PROXY_ORIGINS"])
 
@@ -147,12 +150,20 @@ class DualStackServer(ThreadingHTTPServer):
     def server_bind(self) -> None:
         self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
 
+        self.socket.setsockopt(socket.SOL_IP, socket.IP_TRANSPARENT, 1)  # without it the kernel drops ipv4 connections to addresses that aren't the machine's own
+
         super().server_bind()
 
 
 class SecureServer(DualStackServer):
-    def get_request(self) -> tuple[socket.socket, tuple[str, int, int, int]]:
-        request, client_address = super().get_request()
+    # runs in the connection's thread
+    def finish_request(self, request: socket.socket, client_address: tuple[str, int, int, int]) -> None:
+        # telegram's clients speak mtproto on the port of https; its abridged transport starts with this byte, a tls handshake with 0x16
+        if request.recv(1, socket.MSG_PEEK) == b"\xef":
+            with socket.create_connection(TELEGRAM_ADDRESS) as backend:
+                tunnel(client=request, backend=backend)
+
+            return
 
         address: ipaddress.IPv6Address = ipaddress.IPv6Address(request.getsockname()[0])
         local_address: str = str(address.ipv4_mapped or address)
@@ -161,16 +172,17 @@ class SecureServer(DualStackServer):
         context.sslsocket_class = NamedSSLSocket
         context.sni_callback = functools.partial(pick_certificate, local_address=local_address)
 
-        return context.wrap_socket(request, server_side=True, do_handshake_on_connect=False), client_address  # the handshake runs in the connection's thread
+        with context.wrap_socket(request, server_side=True) as secure_request:
+            super().finish_request(secure_request, client_address)
 
 
 # passes bytes both ways until either side closes
-def tunnel(*, client: ssl.SSLSocket, backend: socket.socket) -> None:
+def tunnel(*, client: socket.socket, backend: socket.socket) -> None:
     peers: dict[socket.socket, socket.socket] = {client: backend, backend: client}
 
     while True:
         # bytes the tls layer already decrypted don't make the socket readable
-        readable: list[socket.socket] = [client] if client.pending() else select.select(list(peers), [], [])[0]
+        readable: list[socket.socket] = [client] if isinstance(client, ssl.SSLSocket) and client.pending() else select.select(list(peers), [], [])[0]
 
         for source in readable:
             if not (data := source.recv(65536)):
@@ -266,14 +278,11 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def handle(self) -> None:
-        if isinstance(self.request, NamedSSLSocket):
-            self.request.do_handshake()
+        if isinstance(self.request, NamedSSLSocket) and (address := TLS_TUNNELS.get(self.request.requested_name or "")):
+            with socket.create_connection(address) as backend:
+                tunnel(client=self.request, backend=backend)
 
-            if address := TLS_TUNNELS.get(self.request.requested_name or ""):
-                with socket.create_connection(address) as backend:
-                    tunnel(client=self.request, backend=backend)
-
-                return
+            return
 
         super().handle()
 
