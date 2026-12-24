@@ -23,6 +23,7 @@
       # keep-sorted start
       "services/cliproxyapi/low-priority-accounts/claude/danil" = {};
       "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
+      "services/cliproxyapi/unwarmed-accounts/claude/danil" = {};
       # keep-sorted end
 
       "credentials/openrouter/api-key" = cliproxyapiSecret;
@@ -35,21 +36,31 @@
     }
     // lib.mapAttrs' (name: _machine: lib.nameValuePair "services/cliproxyapi/users/hermes-${name}/inference-key" cliproxyapiSecret) config.virtualisation.agentbox.machines;
 
-  sops.templates."services/cliproxyapi/low-priority-accounts.json" = {
-    content = builtins.toJSON {
-      # in spending order, from priority `0` down, below dynamically ranked accounts
-      claude = [
-        config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/zikkk"
-        config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/danil"
-      ];
+  sops.templates = {
+    "services/cliproxyapi/low-priority-accounts.json" = {
+      content = builtins.toJSON {
+        # in spending order, from priority `0` down, below dynamically ranked accounts
+        claude = [
+          config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/zikkk"
+          config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/danil"
+        ];
 
-      codex = [
-        "norecha.ris@gmail.com plus"
-        "norecha.ris@gmail.com"
-      ];
+        codex = [
+          "norecha.ris@gmail.com plus"
+          "norecha.ris@gmail.com"
+        ];
+      };
+
+      restartUnits = ["cliproxyapi-warmup.service"];
     };
 
-    restartUnits = ["cliproxyapi-warmup.service"];
+    "services/cliproxyapi/unwarmed-accounts.json" = {
+      content = builtins.toJSON {
+        claude = [config.sops.placeholder."services/cliproxyapi/unwarmed-accounts/claude/danil"];
+      };
+
+      restartUnits = ["cliproxyapi-warmup.service"];
+    };
   };
 
   services = {
@@ -253,7 +264,12 @@
         serviceConfig = {
           StateDirectory = "cliproxyapi-warmup";
 
-          LoadCredential = ["low-priority-accounts.json:${config.sops.templates."services/cliproxyapi/low-priority-accounts.json".path}"];
+          LoadCredential = [
+            # keep-sorted start
+            "low-priority-accounts.json:${config.sops.templates."services/cliproxyapi/low-priority-accounts.json".path}"
+            "unwarmed-accounts.json:${config.sops.templates."services/cliproxyapi/unwarmed-accounts.json".path}"
+            # keep-sorted end
+          ];
 
           ExecStart = lib.getExe pkgs.cliproxyapi-warmup;
         };

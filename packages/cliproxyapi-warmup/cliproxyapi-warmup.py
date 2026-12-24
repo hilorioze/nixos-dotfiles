@@ -26,6 +26,7 @@ from cliproxyapi_accounts import (
 )
 
 LOW_PRIORITY_ACCOUNTS: dict[str, list[str]] = json.loads(read_key("low-priority-accounts.json"))
+UNWARMED_ACCOUNTS: dict[str, list[str]] = json.loads(read_key("unwarmed-accounts.json"))  # their windows start only by being spent
 
 POLL_INTERVAL: float = 300  # banked and early resets come unannounced
 
@@ -453,8 +454,9 @@ def simulate_serving(*, simulation: Simulation, plans: tuple[tuple[float, ...], 
 def plan_warmups(*, members: list[dict[str, Any]], demands: dict[str, list[float]], budgets: dict[str, dict[str, list[float]]], now: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     members = sorted(members, key=lambda entry: (entry["account"]["auth_index"], entry["pool"]["name"] or ""))
     simulation: Simulation = prepare_simulation(members=members, budgets=budgets, now=now)
-    idle: list[int] = [index for index, state in enumerate(simulation.initial) if state.resets[0] is None]
-    candidates: list[dict[float | None, tuple[float, ...]]] = [plan_pool(pool=simulation.pools[index], initial=simulation.initial[index], demand=demands[find_group(member)], now=now) if idle else {None: ()} for index, member in enumerate(members)]
+    planned: list[int] = [index for index, member in enumerate(members) if not is_unwarmed(member["account"])]
+    idle: list[int] = [index for index in planned if simulation.initial[index].resets[0] is None]
+    candidates: list[dict[float | None, tuple[float, ...]]] = [plan_pool(pool=simulation.pools[index], initial=simulation.initial[index], demand=demands[find_group(member)], now=now) if idle and index in planned else {None: ()} for index, member in enumerate(members)]
     scores: dict[tuple[tuple[float, ...], ...], float] = {}
 
     def rank(plans: tuple[tuple[float, ...], ...]) -> tuple[float, tuple[tuple[float, ...], ...]]:
@@ -473,7 +475,7 @@ def plan_warmups(*, members: list[dict[str, Any]], demands: dict[str, list[float
             previous: tuple[tuple[float, ...], ...] = best
 
             # plan against the demand left by earlier accounts; accept changes only by their joint score
-            for index in range(len(members)):
+            for index in planned:
                 offered: list[list[float]] = [[0] * (PLAN_HORIZON // SLOT_LENGTH) for _ in members]
                 simulate_serving(simulation=simulation, plans=best, demands=demands, now=now, offered=offered)
                 alternatives: dict[float | None, tuple[float, ...]] = plan_pool(pool=simulation.pools[index], initial=simulation.initial[index], demand=offered[index], now=now)
@@ -538,8 +540,16 @@ def is_free(account: dict[str, Any]) -> bool:
 
 
 # an entry names an account by its email, or by email and plan when one email has several codex logins
+def find_account_names(account: dict[str, Any]) -> set[str]:
+    return {account["email"], f"{account['email']} {account['id_token']['plan_type']}"} if account["provider"] == "codex" else {account["email"]}
+
+
+def is_unwarmed(account: dict[str, Any]) -> bool:
+    return not find_account_names(account).isdisjoint(UNWARMED_ACCOUNTS.get(account["provider"], []))
+
+
 def find_low_priority(account: dict[str, Any]) -> int | None:
-    names: set[str] = {account["email"], f"{account['email']} {account['id_token']['plan_type']}"} if account["provider"] == "codex" else {account["email"]}
+    names: set[str] = find_account_names(account)
 
     positions: list[int] = [position for position, entry in enumerate(LOW_PRIORITY_ACCOUNTS.get(account["provider"], [])) if entry in names]
 
@@ -671,7 +681,7 @@ async def warm_quotas() -> None:
 
         # the windows longer than 5h start as soon as they can: an hour of them idle is an hour lost
         for entry in entries:
-            if has_idle_longer_window(entry) and is_warmable(entry):
+            if not is_unwarmed(entry["account"]) and has_idle_longer_window(entry) and is_warmable(entry):
                 await warm_pool(entry)
 
         await route_spending(entries=entries, priorities=priorities)
