@@ -16,7 +16,7 @@
     ../../common/features/services/monitoring/node-exporter.nix
     ../../common/features/services/storage/garage/cluster.nix
     ../../common/features/services/storage/garage/garage.nix
-    ../../common/features/services/storage/garage/nix-cache.nix
+    ../../common/features/services/storage/garage/traefik.nix
     ../../common/features/services/web/traefik/traefik.nix
     ../../common/features/services/web/whoami.nix
     ../../common/features/storage/btrfs.nix

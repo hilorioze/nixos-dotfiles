@@ -38,32 +38,16 @@
 
   services = let
     apiHost = "niks3.${config.networking.domain}";
-
-    s3Host = "garage.${config.networking.fqdn}";
   in {
     traefik.dynamicConfigOptions.http = {
-      routers = {
-        niks3 = {
-          entryPoints = ["https"];
-          rule = "Host(`${apiHost}`)";
+      routers.niks3 = {
+        entryPoints = ["https"];
+        rule = "Host(`${apiHost}`)";
 
-          service = "niks3";
-        };
-
-        # clients upload straight to the bucket with the urls niks3 signs
-        garage = {
-          entryPoints = ["https"];
-          rule = "Host(`${s3Host}`)";
-
-          service = "garage";
-        };
+        service = "niks3";
       };
 
-      services = {
-        niks3.loadBalancer.servers = [{url = "http://${config.services.niks3.httpAddr}";}];
-
-        garage.loadBalancer.servers = [{url = "http://${config.services.garage.settings.s3_api.api_bind_addr}";}];
-      };
+      services.niks3.loadBalancer.servers = [{url = "http://${config.services.niks3.httpAddr}";}];
     };
 
     postgresql = {
@@ -160,7 +144,7 @@
       s3 = {
         endpoint = config.services.garage.settings.s3_api.api_bind_addr;
         useSSL = false;
-        publicUrl = "https://${s3Host}";
+        publicUrl = "https://s3.${config.networking.domain}"; # clients upload straight to the bucket with the urls niks3 signs
         region = config.services.garage.settings.s3_api.s3_region;
 
         bucket = "nix-cache";
