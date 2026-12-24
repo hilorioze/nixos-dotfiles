@@ -108,7 +108,7 @@ in {
       };
 
       settings = {
-        autoCompactWindow = 330000; # actually triggers at 297k (reserves 20k output + 13k buffer); below 200000 claude stops preparing the summary in the background
+        autoCompactWindow = 500000; # actually triggers at 467k (reserves 20k output + 13k buffer)
         idleCompaction = false; # disable the extra summary request before an idle chat's prompt cache expires
 
         autoMemoryDirectory = config.services.syncthing.settings.folders.claude-memory.path; # global memory; shared between hosts
@@ -389,7 +389,21 @@ in {
 
         # `/login` signs in to the gateway only; its status line comes with the gateway's managed settings
         gatewaySettings = pkgs.runCommand "claude-code-gateway-settings.json" {} ''
-          ${lib.getExe pkgs.jq} --arg url ${gatewayUrl} 'del(.statusLine) + {forceLoginMethod: "gateway", forceLoginGatewayUrl: $url}' ${config.home.file.${settingsPath}.source} >$out
+          ${lib.getExe pkgs.jq} --arg url ${gatewayUrl} '
+            del(.statusLine)
+            + {
+              forceLoginMethod: "gateway",
+              forceLoginGatewayUrl: $url,
+
+              # rereading the context weighs more in the codex quota
+              modelSettings: {
+                # keep-sorted start
+                "codex/gpt-6.1-sol": {autoCompactWindow: 272000},
+                "codex/gpt-6.3-astra": {autoCompactWindow: 272000}
+                # keep-sorted end
+              }
+            }
+          ' ${config.home.file.${settingsPath}.source} >$out
         '';
       in
         # the gateway's config dir keeps a settings file of its own: `/model` saves the pick as the default for new sessions, and native sessions can't run a gateway model
