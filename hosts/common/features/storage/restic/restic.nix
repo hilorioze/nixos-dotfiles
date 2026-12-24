@@ -2,6 +2,7 @@
   # keep-sorted start
   config,
   lib,
+  outputs,
   pkgs,
   # keep-sorted end
   ...
@@ -32,8 +33,8 @@
       # keep-sorted end
     ];
 
-    # each server at home gets a copy of its own, so damage to one doesn't reach the other
-    backups = lib.genAttrs (lib.remove config.networking.hostName ["cex-nixos" "fakesynology-nixos"]) (serverName: let
+    # each server gets a copy of its own, so damage to one doesn't reach the others
+    backups = lib.mapAttrs (serverName: _: let
       snapshotPath = "/.restic-snapshot-${serverName}";
 
       btrfs = lib.getExe' pkgs.btrfs-progs "btrfs";
@@ -69,7 +70,7 @@
         OnCalendar = "12,18:00";
         RandomizedDelaySec = "1h";
       };
-    });
+    }) (lib.filterAttrs (_: host: host.config.services.restic.server.enable) (removeAttrs outputs.nixosConfigurations [config.networking.hostName]));
   };
 
   systemd = {
