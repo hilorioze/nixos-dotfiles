@@ -220,7 +220,7 @@
           virtualisation = {
             host.pkgs = hostPkgs;
 
-            memorySize = lib.mkDefault 4096;
+            memorySize = 8192; # a host running most of the services fills 4 GiB and the swap
             cores = 4;
             diskSize = 8192;
 
@@ -462,8 +462,6 @@ in
 
               options = ["-vga none -device virtio-vga,xres=1920,yres=1080"]; # open at full hd
             };
-
-            memorySize = 8192; # a desktop session on top of the host's services
           };
 
           services = {
