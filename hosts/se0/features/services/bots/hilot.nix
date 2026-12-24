@@ -631,6 +631,7 @@ in {
                   "--user-data-dir=%C/hilot-browser"
                   "--no-first-run"
                   "--no-default-browser-check"
+                  "--disable-crashpad-for-testing" # the crash handler can hold on to a dead gpu process, which hangs the whole browser
                 ])
               ];
 
