@@ -3,7 +3,6 @@
   config,
   lib',
   lib,
-  outputs,
   pkgs,
   # keep-sorted end
   ...
@@ -31,7 +30,7 @@ in {
   };
 
   services.traefik.dynamicConfigOptions.http = {
-    middlewares.tailnet-only.ipAllowList.sourceRange = with outputs.nixosConfigurations.hel0.config.services.headscale.settings.prefixes; [v4 v6];
+    middlewares.tailnet-only.ipAllowList.sourceRange = with config.services.headscale.settings.prefixes; [v4 v6];
 
     routers = {
       # claude signs in only to a gateway on a private address; keep strangers off the status line, which answers without a login, and from starting a sign-in to send its link to a user

@@ -68,7 +68,7 @@
 
           prometheusBaseUrl = "http://${se0Host}:${toString se0Config.services.prometheus.port}";
 
-          headscaleBaseUrl = hel0Config.services.headscale.settings.server_url;
+          headscaleBaseUrl = se0Config.services.headscale.settings.server_url;
 
           lampacBaseUrl = "https://lampac.${config.networking.domain}";
 
@@ -576,7 +576,7 @@
             }
 
             {
-              name = "tailnet-derp-hel0";
+              name = "tailnet-derp-se0";
               group = "platform";
 
               url = "${headscaleBaseUrl}/derp/probe";

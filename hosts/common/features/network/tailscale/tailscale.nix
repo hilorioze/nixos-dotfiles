@@ -17,7 +17,7 @@
     authKeyFile = config.sops.secrets."credentials/tailscale/auth-key".path;
 
     extraUpFlags = [
-      "--login-server=${inputs.self.nixosConfigurations.hel0.config.services.headscale.settings.server_url}"
+      "--login-server=${inputs.self.nixosConfigurations.se0.config.services.headscale.settings.server_url}"
 
       # reset imperatively changed preferences on reauthentication because `tailscale up` requires every non-default value to be set explicitly
       "--reset"

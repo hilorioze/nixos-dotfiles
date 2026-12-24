@@ -9,15 +9,15 @@
 }: let
   cfg = config.services.headscale;
 
-  agentboxes = outputs.nixosConfigurations.se0.config.virtualisation.agentbox;
+  agentboxes = config.virtualisation.agentbox;
 
   agentboxTags = lib.mapAttrsToList (name: _machine: "tag:agentbox-${name}") agentboxes.machines;
 
   headscaleFqdn = lib.removePrefix "https://" cfg.settings.server_url;
 
   tailnetDnsAddresses = [
-    "100.64.0.1"
-    "fd7a:115c:a1e0::1"
+    "100.64.0.21"
+    "fd7a:115c:a1e0::15"
   ];
 in {
   sops.secrets = let
@@ -241,6 +241,8 @@ in {
     headscale = {
       enable = true;
 
+      port = 8085; # 8080 is the default port of gatus
+
       settings = {
         server_url = "https://hs.${config.networking.domain}";
 
@@ -261,13 +263,13 @@ in {
             # the trusted computers of the home
             homeTags = lib.mapAttrsToList (name: _device: "tag:${name}") (lib.filterAttrs (_: device: device.user == "home" && device.tagged) config.networking.tailnet.devices);
           in [
-            # all clients can reach hel0 on port 53 for split dns
+            # all clients can reach se0 on port 53 for split dns
             {
               action = "accept";
 
               src = ["*"];
 
-              dst = ["tag:hel0:53"];
+              dst = ["tag:se0:53"];
             }
 
             # everyone can reach everyone on port 4444
@@ -529,8 +531,8 @@ in {
             enabled = true;
 
             region_id = 999;
-            region_code = "hs-hel0";
-            region_name = "Headscale Helsinki";
+            region_code = "hs-se0";
+            region_name = "Headscale Stockholm";
 
             stun_listen_addr = "0.0.0.0:3478";
 

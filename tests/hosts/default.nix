@@ -46,7 +46,10 @@
   standIn = key: builtins.hashString "sha256" key;
 
   # the host's entry in the tailnet's device list, which the control plane's configuration holds
-  tailnetDevice = configuration: configuration._module.specialArgs.inputs.self.nixosConfigurations.hel0.config.networking.tailnet.devices.${configuration.config.networking.hostName};
+  tailnetDevice = configuration: let
+    controlPlane = lib.findFirst (host: host.config.services.headscale.enable) null (lib.attrValues configuration._module.specialArgs.inputs.self.nixosConfigurations);
+  in
+    controlPlane.config.networking.tailnet.devices.${configuration.config.networking.hostName};
 
   # pattern of a secret key -> command printing a value in the form its program checks; every other secret gets its stand-in
   secretForms = configuration: {
@@ -437,6 +440,12 @@ in
 
         secret = standIn "credentials/tailscale/auth-key";
       };
+
+      # how many addresses are below the one the host has on the real tailnet; only the dns of the control plane listens on its own address
+      takenAddresses =
+        if configuration.config.services.headscale.enable
+        then lib.toInt (lib.last (lib.splitString "." (lib.head configuration.config.services.headscale.settings.dns.nameservers.split.${configuration.config.networking.domain}))) - 1
+        else 0;
     };
 
     driverConfiguration.vms =

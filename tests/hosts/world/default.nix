@@ -6,6 +6,7 @@
   loginServer,
   nfsShares,
   tailnetKey,
+  takenAddresses,
   # keep-sorted end
 }: {
   # keep-sorted start
@@ -218,9 +219,12 @@
 
           tailscale up --reset --force-reauth --login-server=http://127.0.0.1:8080 --auth-key=hskey-auth-${tailnetKey.preauthKeyPrefix}-${tailnetKey.secret} --hostname=world
 
-          # the control plane hands out the lowest free address after a start; the peer moves to the end of the range, so the host takes the address it has on the real tailnet
+          # the control plane hands out the lowest free address after a start; the peer moves to the end of the range and signed-out devices hold the lower ones, so the host takes the address it has on the real tailnet
           systemctl stop headscale.service
           runuser --user=${config.services.headscale.user} -- sqlite3 /var/lib/headscale/db.sqlite "UPDATE nodes SET ipv4 = '100.127.255.254', ipv6 = 'fd7a:115c:a1e0:ffff:ffff:ffff:ffff:fffe'"
+          for number in $(seq ${toString takenAddresses}); do
+            runuser --user=${config.services.headscale.user} -- sqlite3 /var/lib/headscale/db.sqlite "INSERT INTO nodes (machine_key, node_key, disco_key, ipv4, ipv6, hostname, given_name, user_id, register_method, tags, created_at) VALUES ('mkey:' || lower(hex(randomblob(32))), 'nodekey:' || lower(hex(randomblob(32))), 'discokey:' || lower(hex(randomblob(32))), '100.64.0.$number', 'fd7a:115c:a1e0::$(printf %x $number)', 'device-$number', 'device-$number', $user_id, 'authkey', '[]', datetime('now'))"
+          done
           systemctl start headscale.service
         '';
       };

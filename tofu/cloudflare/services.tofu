@@ -58,14 +58,14 @@ resource "cloudflare_dns_record" "service" {
   proxied = lookup(each.value, "proxied", false)
 }
 
-# headscale; a cname would hand resolvers hel0's name, which tailnet dns answers with hel0's tailnet address, and tailscaled dials control outside the tunnel
+# headscale; a cname would hand resolvers se0's name, which tailnet dns answers with se0's tailnet address, and tailscaled dials control outside the tunnel
 resource "cloudflare_dns_record" "control_ipv4" {
   zone_id = local.zone_id
 
   name = "hs.hilorioze.com"
   type = "A"
 
-  content = local.servers.hel0.ipv4
+  content = local.servers.se0.ipv4
 
   ttl = local.automatic_ttl
 }
@@ -81,7 +81,7 @@ resource "cloudflare_dns_record" "control_ipv6" {
   name = "hs.hilorioze.com"
   type = "AAAA"
 
-  content = local.servers.hel0.ipv6
+  content = local.servers.se0.ipv6
 
   ttl = local.automatic_ttl
 
