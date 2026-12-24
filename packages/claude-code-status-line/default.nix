@@ -1,5 +1,6 @@
 {
   # keep-sorted start
+  atomic-file,
   claude-code-rate-limits,
   claude-code-status,
   cliproxyapi-format,
@@ -9,6 +10,7 @@
 (writers.writePython3Bin "claude-code-status-line" {
   libraries = [
     # keep-sorted start
+    atomic-file
     claude-code-rate-limits
     claude-code-status
     cliproxyapi-format
