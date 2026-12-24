@@ -31,7 +31,10 @@ in {
   };
 
   programs = {
-    git.ignores = [".claude/worktrees/"]; # worktrees are nested repositories, which `git add --all` would stage as gitlinks
+    git.ignores = [
+      ".claude/worktrees/" # worktrees are nested repositories, which `git add --all` would stage as gitlinks
+      "CLAUDE.local.md" # private project instructions
+    ];
 
     claude-code = {
       enable = true;
@@ -351,12 +354,16 @@ in {
     packages = [pkgs.claude-history]; # `/resume` shows only what came after the last compaction
 
     file = let
-      syncedPath = config.services.syncthing.settings.folders.claude.path;
+      inherit (config.services.syncthing.settings) folders;
+
+      syncedPath = folders.claude.path;
     in
       {
         ${settingsPath}.enable = false; # keep the generated settings source without linking an immutable user config
 
         "${config.programs.claude-code.configDir}/projects".source = config.lib.file.mkOutOfStoreSymlink "${syncedPath}/projects";
+
+        "${config.home.homeDirectory}/projects/nixos-dotfiles/CLAUDE.local.md".source = config.lib.file.mkOutOfStoreSymlink "${folders.claude-memory.path}/projects/nixos-dotfiles/nixos-dotfiles.md";
 
         "${syncedPath}/.stignore".text = lib.concatLines [
           "/memory" # synced as a folder of its own
