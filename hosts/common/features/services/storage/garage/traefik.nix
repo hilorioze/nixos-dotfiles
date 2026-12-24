@@ -25,12 +25,17 @@
         }
 
         # buckets anyone can read
-        (lib.genAttrs ["nix-cache"] (bucket: {
-          entryPoints = ["https"];
-          rule = "Host(`${bucket}.${config.networking.domain}`)";
+        (lib.genAttrs [
+            # keep-sorted start
+            "hisonix"
+            "nix-cache"
+            # keep-sorted end
+          ] (bucket: {
+            entryPoints = ["https"];
+            rule = "Host(`${bucket}.${config.networking.domain}`)";
 
-          service = "garage-web";
-        }))
+            service = "garage-web";
+          }))
       ];
 
       services = {

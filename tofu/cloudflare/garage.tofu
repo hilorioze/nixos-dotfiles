@@ -4,6 +4,7 @@ locals {
     for pair in setproduct(
       [
         # keep-sorted start
+        { name = "hisonix", proxied = true },
         { name = "nix-cache", proxied = true },
         { name = "s3", proxied = false }, # cloudflare limits the size of an upload
         # keep-sorted end

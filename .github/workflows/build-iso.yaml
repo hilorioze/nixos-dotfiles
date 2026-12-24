@@ -5,7 +5,6 @@ on:
 
     paths: &paths
       - .github/workflows/build-iso.yaml
-      - .github/actions/setup-niks3/action.yaml
       - .github/actions/setup-nix/action.yaml
 
       - "**/*.nix"
@@ -26,7 +25,6 @@ on:
 jobs:
   build-iso:
     permissions:
-      id-token: write # required so niks3 can authenticate via oidc
       contents: write # required for publishing releases
 
     concurrency:
@@ -42,9 +40,6 @@ jobs:
 
       - uses: ./.github/actions/setup-nix
 
-      - id: setup-niks3
-        uses: ./.github/actions/setup-niks3
-
       - id: build
         run: |
           result=$(nix build --no-link --print-out-paths --print-build-logs .#nixosConfigurations.hisonix.config.system.build.isoImage)
@@ -57,8 +52,14 @@ jobs:
             fi
           } >> $GITHUB_OUTPUT
 
-      - if: steps.setup-niks3.outputs.push
-        run: ${{ steps.setup-niks3.outputs.push }} ${{ steps.build.outputs.result }}
+      - if: github.event_name != 'pull_request'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.HISONIX_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.HISONIX_S3_SECRET_ACCESS_KEY }}
+
+          AWS_ENDPOINT_URL: https://s3.hilorioze.com
+          AWS_REGION: garage
+        run: aws s3 cp --no-progress ${{ steps.build.outputs.result }}/iso/hisonix.iso s3://hisonix/hisonix.iso
 
       - if: github.event_name != 'pull_request'
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
@@ -67,7 +68,9 @@ jobs:
           commit: ${{ github.sha }} # pin release to the build commit
 
           body: |
-            Fetch the ISO from the binary cache:
+            [Latest ISO](https://hisonix.hilorioze.com/hisonix.iso)
+
+            Build the ISO of this release:
 
             ```sh
             nix build \
