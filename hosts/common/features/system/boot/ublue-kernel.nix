@@ -18,6 +18,8 @@
     };
 
     kernelPackages = pkgs.linuxPackagesFor pkgs.ublue-kernel;
+
+    kernelParams = ["efi_pstore.pstore_disable=0"]; # the kernel is built with it off, and a panic log is lost on reboot
   };
 
   hardware.nvidia.package = let
