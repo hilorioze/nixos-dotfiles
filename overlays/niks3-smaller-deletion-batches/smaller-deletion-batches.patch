@@ -1,0 +1,15 @@
+diff --git a/server/objects_model.go b/server/objects_model.go
+index d41427b..c2ac7aa 100644
+--- a/server/objects_model.go
++++ b/server/objects_model.go
+@@ -11,7 +11,9 @@ import (
+ )
+ 
+ const (
+-	DeletionBatchSize = 1000
++	// DeletionBatchSize keeps a DeleteObjects request within the S3 client's one
++	// minute response timeout on backends that delete the objects one by one.
++	DeletionBatchSize = 100
+ )
+ 
+ // ObjectCleanupStats contains statistics about object cleanup operations.

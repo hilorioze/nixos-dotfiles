@@ -47,6 +47,7 @@
   (import ./kwin-wake-screens-after-sleep)
   (import ./memtest86-efi)
   (import ./miniupnpd-delete-range-ownership)
+  (import ./niks3-smaller-deletion-batches)
   (import ./niks3-upstream-cache-filter)
   (import ./nix-update-read-write-mode)
   (import ./nix-update-skip-package-environment)
