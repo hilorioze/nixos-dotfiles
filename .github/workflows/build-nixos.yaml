@@ -8,12 +8,17 @@ on:
       - .github/actions/setup-niks3/action.yaml
       - .github/actions/setup-nix/action.yaml
 
-      - "**/*.nix"
-      - "!devenv.nix"
-      - "**/secrets.yaml"
-      - "**/*.patch"
-      - "**/*.diff"
-      - "**/*.pub"
+      - home/**
+      - hosts/**
+      - "!hosts/*/README.md"
+      - lib/**
+      - modules/**
+      - overlays/**
+      - packages/**
+
+      - shared.nix
+
+      - flake.nix
       - flake.lock
 
   pull_request:
