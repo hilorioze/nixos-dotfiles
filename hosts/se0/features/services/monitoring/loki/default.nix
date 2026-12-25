@@ -88,6 +88,8 @@
           }
         ];
 
+        limits_config.shard_streams.time_sharding_enabled = true; # after an outage hosts send their buffers out of order; a stream drops everything over an hour older than its newest line
+
         ruler = {
           alertmanager_url = "http://localhost:${toString config.services.prometheus.alertmanager.port}"; # loki and alertmanager share this host; once they don't, use alertmanager's fqdn and open its port in the headscale acl
 
