@@ -34,6 +34,8 @@
 
           middlewares = ["loki-basic-auth"];
 
+          observability.accessLogs = false; # hosts ship the access log here too, so every push would log the next one
+
           service = "loki";
         };
 
