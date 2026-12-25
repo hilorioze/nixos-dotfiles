@@ -74,6 +74,8 @@
 
           mailserverHost = hel0Config.mailserver.fqdn;
 
+          selectHostConfigs = predicate: lib.filter predicate (lib.mapAttrsToList (_: host: host.config) outputs.nixosConfigurations);
+
           mkAgentboxZoneEndpoints = name: zone: [
             {
               name = "${name}-dns";
@@ -526,16 +528,6 @@
 
             (mkNixCacheEndpoint se0Config)
 
-            (mkNodeExporterEndpoint cexNixosConfig)
-
-            (mkNodeExporterEndpoint de0Config)
-
-            (mkNodeExporterEndpoint fakesynologyNixosConfig)
-
-            (mkNodeExporterEndpoint hel0Config)
-
-            (mkNodeExporterEndpoint se0Config)
-
             {
               name = "podman-exporter-se0";
               group = "telemetry";
@@ -553,10 +545,6 @@
 
               conditions = ["[STATUS] == 200"];
             }
-
-            (mkResticEndpoint cexNixosConfig)
-
-            (mkResticEndpoint fakesynologyNixosConfig)
 
             (mkSnmpExporterEndpoint "cex")
 
@@ -620,18 +608,11 @@
                 "[BODY] == pat(*<h1>404 Not Found</h1>*)"
               ];
             }
-
-            (mkTraefikDashboardEndpoint cexNixosConfig)
-
-            (mkTraefikDashboardEndpoint de0Config)
-
-            (mkTraefikDashboardEndpoint fakesynologyNixosConfig)
-
-            (mkTraefikDashboardEndpoint hel0Config)
-
-            (mkTraefikDashboardEndpoint se0Config)
             # keep-sorted end
           ]
+          ++ map mkNodeExporterEndpoint (selectHostConfigs (hostConfig: hostConfig.services.prometheus.exporters.node.enable))
+          ++ map mkResticEndpoint (selectHostConfigs (hostConfig: hostConfig.services.restic.server.enable))
+          ++ map mkTraefikDashboardEndpoint (selectHostConfigs (hostConfig: hostConfig.services.traefik.enable))
           ++ map (name: {
             inherit name;
             group = "services";

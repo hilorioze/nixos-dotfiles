@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib,
   outputs,
   # keep-sorted end
   ...
@@ -25,40 +26,11 @@
       }
 
       {
-        job_name = "hilot";
+        job_name = "node-exporter";
 
         static_configs = [
           {
-            targets = [
-              # keep-sorted start
-              "localhost:9101"
-              "localhost:9102"
-              "localhost:9103"
-              "localhost:9104"
-              "localhost:9105"
-              "localhost:9106"
-              # keep-sorted end
-            ];
-          }
-        ];
-      }
-
-      {
-        job_name = "node-exporter";
-
-        static_configs = let
-          mkNodeTarget = nixosConfiguration: "${nixosConfiguration.config.networking.fqdn}:${toString nixosConfiguration.config.services.prometheus.exporters.node.port}";
-        in [
-          {
-            targets = with outputs.nixosConfigurations; [
-              # keep-sorted start
-              (mkNodeTarget cex-nixos)
-              (mkNodeTarget de0)
-              (mkNodeTarget fakesynology-nixos)
-              (mkNodeTarget hel0)
-              (mkNodeTarget se0)
-              # keep-sorted end
-            ];
+            targets = lib.mapAttrsToList (_: host: "${host.config.networking.fqdn}:${toString host.config.services.prometheus.exporters.node.port}") (lib.filterAttrs (_: host: host.config.services.prometheus.exporters.node.enable) outputs.nixosConfigurations);
           }
         ];
       }
@@ -68,7 +40,7 @@
 
         static_configs = [
           {
-            targets = ["${outputs.nixosConfigurations.se0.config.networking.fqdn}:${toString outputs.nixosConfigurations.se0.config.services.prometheus.exporters.podman.port}"];
+            targets = lib.mapAttrsToList (_: host: "${host.config.networking.fqdn}:${toString host.config.services.prometheus.exporters.podman.port}") (lib.filterAttrs (_: host: host.config.services.prometheus.exporters.podman.enable) outputs.nixosConfigurations);
           }
         ];
       }

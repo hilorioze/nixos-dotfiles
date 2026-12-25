@@ -187,6 +187,18 @@ in {
       ];
     };
 
+    prometheus.scrapeConfigs = [
+      {
+        job_name = "hilot";
+
+        static_configs = [
+          {
+            targets = lib.mapAttrsToList (_: port: "localhost:${toString port}") httpPorts;
+          }
+        ];
+      }
+    ];
+
     nats.settings.authorization.token = config.sops.placeholder."services/nats/tokens/hilot/hashed-token";
 
     traefik.dynamicConfigOptions.http = {
