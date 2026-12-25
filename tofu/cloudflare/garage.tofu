@@ -46,23 +46,3 @@ resource "cloudflare_dns_record" "garage_ipv6" {
   ttl     = local.automatic_ttl
   proxied = each.value.proxied
 }
-
-moved {
-  from = cloudflare_dns_record.nix_cache_ipv4["de0"]
-  to   = cloudflare_dns_record.garage_ipv4["nix-cache/de0"]
-}
-
-moved {
-  from = cloudflare_dns_record.nix_cache_ipv4["se0"]
-  to   = cloudflare_dns_record.garage_ipv4["nix-cache/se0"]
-}
-
-moved {
-  from = cloudflare_dns_record.nix_cache_ipv6["de0"]
-  to   = cloudflare_dns_record.garage_ipv6["nix-cache/de0"]
-}
-
-moved {
-  from = cloudflare_dns_record.nix_cache_ipv6["se0"]
-  to   = cloudflare_dns_record.garage_ipv6["nix-cache/se0"]
-}
