@@ -7,13 +7,11 @@
   # keep-sorted end
   ...
 }: let
-  cfg = config.services.headscale;
-
   agentboxes = config.virtualisation.agentbox;
 
   agentboxTags = lib.mapAttrsToList (name: _machine: "tag:agentbox-${name}") agentboxes.machines;
 
-  headscaleFqdn = lib.removePrefix "https://" cfg.settings.server_url;
+  headscaleFqdn = lib.removePrefix "https://" config.services.headscale.settings.server_url;
 
   tailnetDnsAddresses = [
     "100.64.0.21"
@@ -187,9 +185,9 @@ in {
 
   services = {
     coredns.config = let
-      domain = config.networking.domain;
+      inherit (config.networking) domain;
 
-      tailnetDomain = cfg.settings.dns.base_domain;
+      tailnetDomain = config.services.headscale.settings.dns.base_domain;
 
       tailnetServerNodeNames = lib.attrNames (lib.filterAttrs (_: device: device.published) config.networking.tailnet.devices);
     in
@@ -260,6 +258,11 @@ in {
           tagOwners = lib.genAttrs (lib.mapAttrsToList (name: _device: "tag:${name}") (lib.filterAttrs (_: device: device.tagged) config.networking.tailnet.devices) ++ agentboxTags) (_: []);
 
           acls = let
+            mkHostTag = hostConfig: "tag:${hostConfig.networking.hostName}";
+
+            selectHostConfigs = predicate: lib.filter predicate (lib.mapAttrsToList (_: host: host.config) outputs.nixosConfigurations);
+            selectOtherHostConfigs = predicate: selectHostConfigs (hostConfig: hostConfig.networking.hostName != config.networking.hostName && predicate hostConfig);
+
             # the trusted computers of the home
             homeTags = lib.mapAttrsToList (name: _device: "tag:${name}") (lib.filterAttrs (_: device: device.user == "home" && device.tagged) config.networking.tailnet.devices);
           in [
@@ -287,14 +290,7 @@ in {
 
               src = ["tag:se0"];
 
-              dst = [
-                # keep-sorted start
-                "tag:cex-nixos:9100"
-                "tag:de0:9100"
-                "tag:fakesynology-nixos:9100"
-                "tag:hel0:9100"
-                # keep-sorted end
-              ];
+              dst = map (hostConfig: "${mkHostTag hostConfig}:${toString hostConfig.services.prometheus.exporters.node.port}") (selectOtherHostConfigs (hostConfig: hostConfig.services.prometheus.exporters.node.enable));
             }
 
             # se0 (gatus) checks the lan dns servers
@@ -303,12 +299,7 @@ in {
 
               src = ["tag:se0"];
 
-              dst = [
-                # keep-sorted start
-                "tag:cex-nixos:53"
-                "tag:fakesynology-nixos:53"
-                # keep-sorted end
-              ];
+              dst = map (hostConfig: "${mkHostTag hostConfig}:53") (selectOtherHostConfigs (hostConfig: hostConfig.services.coredns.enable));
             }
 
             # se0 (prometheus) scrapes snmp-exporter on fakesynology and cex
@@ -346,12 +337,7 @@ in {
 
               src = ["tag:se0"];
 
-              dst = [
-                # keep-sorted start
-                "tag:cex-nixos:3128"
-                "tag:fakesynology-nixos:3128"
-                # keep-sorted end
-              ];
+              dst = map (hostConfig: "${mkHostTag hostConfig}:${toString hostConfig.services._3proxy.namedServices.hilot.bindPort}") (selectOtherHostConfigs (hostConfig: hostConfig.services._3proxy.namedServices ? hilot));
             }
 
             # agentbox browsers go out through the socks proxies at home
@@ -360,12 +346,7 @@ in {
 
               src = agentboxTags;
 
-              dst = [
-                # keep-sorted start
-                "tag:cex-nixos:1080"
-                "tag:fakesynology-nixos:1080"
-                # keep-sorted end
-              ];
+              dst = map (hostConfig: "${mkHostTag hostConfig}:${toString hostConfig.services._3proxy.namedServices.agentboxes.bindPort}") (selectOtherHostConfigs (hostConfig: hostConfig.services._3proxy.namedServices ? agentboxes));
             }
 
             # hilorioze's agentbox receives the claude code memory straight from the desktops while they are on
@@ -374,12 +355,7 @@ in {
 
               src = ["tag:agentbox-hilorioze"];
 
-              dst = [
-                # keep-sorted start
-                "tag:hilonix:22000"
-                "tag:lelonix:22000"
-                # keep-sorted end
-              ];
+              dst = map (tag: "${tag}:22000") homeTags;
             }
 
             # agentboxes and hilot on se0 take the cookies of the shared logins from the cookie browsers at home
@@ -388,37 +364,32 @@ in {
 
               src = agentboxTags ++ ["tag:se0"];
 
-              dst = [
-                # keep-sorted start
-                "tag:cex-nixos:443"
-                "tag:fakesynology-nixos:443"
-                # keep-sorted end
-              ];
+              dst = map (hostConfig: "${mkHostTag hostConfig}:443") (selectHostConfigs (hostConfig: hostConfig.users.users ? cookie-browser));
             }
 
             # the hosts back up to the restic servers at home
             {
               action = "accept";
 
-              src = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.services.restic.backups != {}) outputs.nixosConfigurations);
+              src = map mkHostTag (selectHostConfigs (hostConfig: hostConfig.services.restic.backups != {}));
 
-              dst = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}:443") (lib.filterAttrs (_: host: host.config.services.restic.server.enable) outputs.nixosConfigurations);
+              dst = map (hostConfig: "${mkHostTag hostConfig}:443") (selectHostConfigs (hostConfig: hostConfig.services.restic.server.enable));
             }
 
             # the nodes of the garage cluster replicate to each other
             (let
-              garageHosts = lib.filterAttrs (_: host: host.config.services.garage.enable && host.config.services.garage.settings.replication_factor > 1) outputs.nixosConfigurations;
+              garageHostConfigs = selectHostConfigs (hostConfig: hostConfig.services.garage.enable && hostConfig.services.garage.settings.replication_factor > 1);
             in {
               action = "accept";
 
-              src = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") garageHosts;
+              src = map mkHostTag garageHostConfigs;
 
-              dst = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}:${lib.last (lib.splitString ":" host.config.services.garage.settings.rpc_bind_addr)}") garageHosts;
+              dst = map (hostConfig: "${mkHostTag hostConfig}:${lib.last (lib.splitString ":" hostConfig.services.garage.settings.rpc_bind_addr)}") garageHostConfigs;
             })
 
             # the sleep proxies tell each other which of them took a sleeping host's node
             (let
-              proxyTags = lib.mapAttrsToList (_: host: "tag:${host.config.networking.hostName}") (lib.filterAttrs (_: host: host.config.networking.sleepProxy.priority != null) outputs.nixosConfigurations);
+              proxyTags = map mkHostTag (selectHostConfigs (hostConfig: hostConfig.networking.sleepProxy.priority != null));
             in {
               action = "accept";
 
@@ -566,12 +537,12 @@ in {
     traefik.dynamicConfigOptions.http = {
       routers.headscale = {
         entryPoints = ["https"];
-        rule = "Host(`hs.${config.networking.domain}`)";
+        rule = "Host(`${headscaleFqdn}`)";
 
         service = "headscale";
       };
 
-      services.headscale.loadBalancer.servers = [{url = "http://127.0.0.1:${toString cfg.port}";}];
+      services.headscale.loadBalancer.servers = [{url = "http://127.0.0.1:${toString config.services.headscale.port}";}];
     };
   };
 
@@ -607,10 +578,10 @@ in {
       };
 
       script = ''
-        headscale_cmd="${lib.getExe cfg.package} --config ${cfg.configFile}"
+        headscale_cmd="${lib.getExe config.services.headscale.package} --config ${config.services.headscale.configFile}"
 
         sqlite_cmd() {
-          ${lib.getExe pkgs.sqlite} -cmd '.timeout 10000' ${cfg.settings.database.sqlite.path} \
+          ${lib.getExe pkgs.sqlite} -cmd '.timeout 10000' ${config.services.headscale.settings.database.sqlite.path} \
             "$@"
         }
 
