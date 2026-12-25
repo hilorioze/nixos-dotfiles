@@ -29,6 +29,7 @@
       };
 
       mice = [
+        # keep-sorted start block=yes newline_separated=yes
         {
           enable = true;
 
@@ -39,6 +40,7 @@
 
           accelerationProfile = "none";
         }
+
         {
           enable = true;
 
@@ -49,6 +51,7 @@
 
           accelerationProfile = "none";
         }
+
         {
           enable = true;
 
@@ -59,6 +62,7 @@
 
           accelerationProfile = "none";
         }
+        # keep-sorted end
       ];
     };
 

@@ -188,7 +188,7 @@ in
     dontWrapGApps = true; # wrapped below, together with the electron flags
 
     preFixup = ''
-      makeShellWrapper $out/lib/claude-desktop/claude-desktop $out/bin/claude-desktop \
+      makeShellWrapper $out/lib/claude-desktop/claude-desktop $out/bin/${finalAttrs.meta.mainProgram} \
         "''${gappsWrapperArgs[@]}" \
         --suffix PATH : ${lib.makeBinPath [xdg-utils]} \
         --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}"

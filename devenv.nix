@@ -161,7 +161,12 @@
       pass_filenames = false;
 
       # eclint does not support `.editorconfig`'s `unset` value
-      excludes = ["\\.diff$" "\\.patch$"];
+      excludes = [
+        # keep-sorted start
+        "\\.diff$"
+        "\\.patch$"
+        # keep-sorted end
+      ];
 
       args = ["-exclude" "**.{diff,patch}"];
 

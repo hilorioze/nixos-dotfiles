@@ -3,11 +3,7 @@
     (pkgs.symlinkJoin {
       name = "ghidra-with-mcp";
 
-      paths = [
-        (pkgs.ghidra.withExtensions (_: [
-          pkgs.ghidra-mcp-plugin
-        ]))
-      ];
+      paths = with pkgs; [(ghidra.withExtensions (_: [ghidra-mcp-plugin]))];
 
       nativeBuildInputs = [pkgs.makeWrapper];
 

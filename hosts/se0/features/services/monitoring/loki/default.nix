@@ -8,7 +8,7 @@
   ...
 }: {
   sops = let
-    hostNames = lib.mapAttrsToList (_: nixosConfig: nixosConfig.config.networking.hostName) (lib.filterAttrs (_: nixosConfig: nixosConfig.config.services.fluent-bit.enable) outputs.nixosConfigurations);
+    hostNames = lib.attrNames (lib.filterAttrs (_: nixosConfig: nixosConfig.config.services.fluent-bit.enable) outputs.nixosConfigurations);
   in {
     secrets = lib.genAttrs (map (hostName: "services/loki/users/${hostName}/hashed-password") hostNames) (_: {}); # traefik hashes every push: bcrypt at the lowest cost (`htpasswd -nBC 4`), enough for random passwords
 

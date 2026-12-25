@@ -7,29 +7,6 @@
   # keep-sorted end
   ...
 }: let
-  domain = outputs.nixosConfigurations.se0.config.networking.domain;
-  providerURL = "https://idm.${domain}";
-
-  thunderbirdOAuthProvider = pkgs.callPackage ../../../../../packages/thunderbird-oauth-provider {
-    oauthProvider = {
-      issuer = lib.removePrefix "https://" providerURL;
-
-      clientId = "thunderbird";
-
-      authorizationEndpoint = "${providerURL}/application/o/authorize/";
-      tokenEndpoint = "${providerURL}/application/o/token/";
-
-      hostnames = ["imap.${domain}" "smtp.${domain}"];
-
-      scopes = "openid email offline_access mail";
-
-      useExternalBrowser = true;
-      redirectionEndpoint = "http://127.0.0.1";
-
-      usePKCE = true;
-    };
-  };
-
   thunderbirdUserJs = ".thunderbird/${config.programs.thunderbird.profiles.default.name}/user.js";
 in {
   # render `user.js` through sops to fill in the accounts' secret addresses
@@ -57,7 +34,36 @@ in {
           # home-manager already automatically appends "Local Folders", which thunderbird assigns `account1`
         ];
 
-        extensions = [thunderbirdOAuthProvider];
+        extensions = let
+          inherit (outputs.nixosConfigurations.se0.config.networking) domain;
+
+          providerURL = "https://idm.${domain}";
+        in [
+          (pkgs.callPackage ../../../../../packages/thunderbird-oauth-provider {
+            oauthProvider = {
+              issuer = lib.removePrefix "https://" providerURL;
+
+              clientId = "thunderbird";
+
+              authorizationEndpoint = "${providerURL}/application/o/authorize/";
+              tokenEndpoint = "${providerURL}/application/o/token/";
+
+              hostnames = [
+                # keep-sorted start
+                "imap.${domain}"
+                "smtp.${domain}"
+                # keep-sorted end
+              ];
+
+              scopes = "openid email offline_access mail";
+
+              useExternalBrowser = true;
+              redirectionEndpoint = "http://127.0.0.1";
+
+              usePKCE = true;
+            };
+          })
+        ];
 
         settings = {
           # fixes extensions being disabled right after a fresh install
@@ -105,41 +111,38 @@ in {
       # mark own public key as verified in thunderbird's separate openpgp acceptance database because gpg ownertrust is not imported by gpgme
       # create the acceptance schema as well, so accepting this key works for both fresh and existing profiles
       # `personal` requires secret material in rnp; this profile keeps it in external gpg, so accept the exported public key as `verified`
-      acceptOwnGpgPublicKeyInThunderbird = let
-        thunderbirdOpenPgpDatabase = "${thunderbirdProfileDir}/openpgp.sqlite";
-      in
-        lib.hm.dag.entryAfter ["writeBoundary"] ''
-          run ${lib.getExe' pkgs.coreutils "mkdir"} --parents ${thunderbirdProfileDir}
+      acceptOwnGpgPublicKeyInThunderbird = lib.hm.dag.entryAfter ["writeBoundary"] ''
+        run ${lib.getExe' pkgs.coreutils "mkdir"} --parents ${thunderbirdProfileDir}
 
-          run ${lib.getExe pkgs.sqlite} -cmd '.timeout 5000' ${thunderbirdOpenPgpDatabase} \
-            "BEGIN;" \
-            "CREATE TABLE IF NOT EXISTS acceptance_email (fpr TEXT NOT NULL, email TEXT NOT NULL, UNIQUE(fpr, email));" \
-            "CREATE TABLE IF NOT EXISTS acceptance_decision (fpr TEXT NOT NULL, decision TEXT NOT NULL, UNIQUE(fpr));" \
-            "CREATE UNIQUE INDEX IF NOT EXISTS acceptance_email_i1 ON acceptance_email(fpr, email);" \
-            "CREATE UNIQUE INDEX IF NOT EXISTS acceptance__decision_i1 ON acceptance_decision(fpr);" \
-            "DELETE FROM acceptance_email WHERE fpr = '${gpgPrimaryKeyFingerprint}';" \
-            "INSERT OR REPLACE INTO acceptance_decision (fpr, decision) VALUES ('${gpgPrimaryKeyFingerprint}', 'verified');" \
-            "INSERT OR IGNORE INTO acceptance_email (fpr, email) VALUES ('${gpgPrimaryKeyFingerprint}', 'hilorioze@hilorioze.com');" \
-            "INSERT OR IGNORE INTO acceptance_email (fpr, email) VALUES ('${gpgPrimaryKeyFingerprint}', 'hilorioze@gmail.com');" \
-            "COMMIT;"
-        '';
+        run ${lib.getExe pkgs.sqlite} -cmd '.timeout 5000' ${thunderbirdProfileDir}/openpgp.sqlite \
+          "BEGIN;" \
+          "CREATE TABLE IF NOT EXISTS acceptance_email (fpr TEXT NOT NULL, email TEXT NOT NULL, UNIQUE(fpr, email));" \
+          "CREATE TABLE IF NOT EXISTS acceptance_decision (fpr TEXT NOT NULL, decision TEXT NOT NULL, UNIQUE(fpr));" \
+          "CREATE UNIQUE INDEX IF NOT EXISTS acceptance_email_i1 ON acceptance_email(fpr, email);" \
+          "CREATE UNIQUE INDEX IF NOT EXISTS acceptance__decision_i1 ON acceptance_decision(fpr);" \
+          "DELETE FROM acceptance_email WHERE fpr = '${gpgPrimaryKeyFingerprint}';" \
+          "INSERT OR REPLACE INTO acceptance_decision (fpr, decision) VALUES ('${gpgPrimaryKeyFingerprint}', 'verified');" \
+          "INSERT OR IGNORE INTO acceptance_email (fpr, email) VALUES ('${gpgPrimaryKeyFingerprint}', 'hilorioze@hilorioze.com');" \
+          "INSERT OR IGNORE INTO acceptance_email (fpr, email) VALUES ('${gpgPrimaryKeyFingerprint}', 'hilorioze@gmail.com');" \
+          "COMMIT;"
+      '';
     };
   };
 
-  xdg.mimeApps.defaultApplications = {
+  xdg.mimeApps.defaultApplications = lib.genAttrs [
     # keep-sorted start
-    "application/rss+xml" = "thunderbird.desktop";
-    "message/rfc822" = "thunderbird.desktop";
-    "text/calendar" = "thunderbird.desktop";
-    "x-scheme-handler/feed" = "thunderbird.desktop";
-    "x-scheme-handler/mailto" = "thunderbird.desktop";
-    "x-scheme-handler/mid" = "thunderbird.desktop";
-    "x-scheme-handler/net.thunderbird" = "thunderbird.desktop";
-    "x-scheme-handler/news" = "thunderbird.desktop";
-    "x-scheme-handler/nntp" = "thunderbird.desktop";
-    "x-scheme-handler/snews" = "thunderbird.desktop";
-    "x-scheme-handler/webcal" = "thunderbird.desktop";
-    "x-scheme-handler/webcals" = "thunderbird.desktop";
+    "application/rss+xml"
+    "message/rfc822"
+    "text/calendar"
+    "x-scheme-handler/feed"
+    "x-scheme-handler/mailto"
+    "x-scheme-handler/mid"
+    "x-scheme-handler/net.thunderbird"
+    "x-scheme-handler/news"
+    "x-scheme-handler/nntp"
+    "x-scheme-handler/snews"
+    "x-scheme-handler/webcal"
+    "x-scheme-handler/webcals"
     # keep-sorted end
-  };
+  ] (_: "thunderbird.desktop");
 }

@@ -10,30 +10,28 @@
   # nixpkgs packages niks3 without its nixos module
   imports = [inputs.niks3.nixosModules.niks3];
 
-  sops = {
-    secrets = let
-      niks3Secret = {
-        owner = config.services.niks3.user;
+  sops.secrets = let
+    niks3Secret = {
+      owner = config.services.niks3.user;
 
-        restartUnits = ["niks3.service"];
-      };
-
-      # garage-setup imports the key; niks3 requires it and restarts with it
-      s3Secret = {
-        owner = config.services.niks3.user;
-
-        restartUnits = ["garage-setup.service"];
-      };
-    in {
-      # keep-sorted start
-      "services/niks3/auth/api-token" = niks3Secret;
-      "services/niks3/cache/signing-keypair" = niks3Secret;
-      # keep-sorted end
-
-      # printf 'access-key-id: GK%s\nsecret-access-key: %s\n' $(, openssl rand -hex 12) $(, openssl rand -hex 32)
-      "services/niks3/storage/s3/access-key-id" = s3Secret;
-      "services/niks3/storage/s3/secret-access-key" = s3Secret;
+      restartUnits = ["niks3.service"];
     };
+
+    # garage-setup imports the key; niks3 requires it and restarts with it
+    s3Secret = {
+      owner = config.services.niks3.user;
+
+      restartUnits = ["garage-setup.service"];
+    };
+  in {
+    # keep-sorted start
+    "services/niks3/auth/api-token" = niks3Secret;
+    "services/niks3/cache/signing-keypair" = niks3Secret;
+    # keep-sorted end
+
+    # printf 'access-key-id: GK%s\nsecret-access-key: %s\n' $(, openssl rand -hex 12) $(, openssl rand -hex 32)
+    "services/niks3/storage/s3/access-key-id" = s3Secret;
+    "services/niks3/storage/s3/secret-access-key" = s3Secret;
   };
 
   services = let
@@ -88,7 +86,7 @@
       oidc.providers.github = {
         issuer = "https://token.actions.githubusercontent.com";
 
-        audience = "https://niks3.${config.networking.domain}";
+        audience = "https://${apiHost}";
 
         rules = [
           {

@@ -10,10 +10,8 @@
   inherit (config.networking) domain;
 
   authentikHost = "idm.${domain}";
-  ldapHost = config.networking.fqdn;
 
   authentikHttpAddress = lib.head config.services.authentik.settings.listen.http;
-  authentikLdapAddress = lib.head config.services.authentik.settings.listen.ldap;
 
   # each also needs its block in `authentik/users.yaml`
   users = [
@@ -27,9 +25,6 @@
     # keep-sorted end
   ];
   mkInitialPasswordSecret = username: "services/authentik/users/${username}/initial-password";
-
-  # bootstrap-only throwaway hash
-  bootstrapPasswordHash = "pbkdf2_sha256$1000000$VtonnTnTF8QFxmNWSgCcf2$gUd6YTti7U4tXhh9LUJ5QWCKroJe3anKm5B47dhqWLk=";
 
   # authentik-nix's own scope keeps its binary cache for everything but the patched python sources, which every authentik process runs from
   authentikScope = inputs.authentik-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system}.authentikComponents.overrideScope (_: prev: {
@@ -46,39 +41,6 @@
         };
       };
   });
-
-  blueprints = pkgs.runCommand "authentik-blueprints" {} ''
-    mkdir --parents $out
-
-    cp --recursive \
-      ${config.services.authentik.authentikComponents.staticWorkdirDeps}/blueprints/. \
-      $out/
-
-    install --mode 0644 ${pkgs.replaceVars ./users.yaml {inherit domain;}} $out/users.yaml
-
-    install --mode 0644 ${./authentication.yaml} $out/authentication.yaml
-
-    install --mode 0644 ${./ldap.yaml} $out/ldap.yaml
-    # the worker's copies of the rendered sops templates: authentik reapplies a blueprint only when its file changes, so each changes with its own secret alone
-    ln --symbolic /run/credentials/authentik-worker.service/ldap-outpost-blueprint $out/ldap-outpost.yaml
-    ln --symbolic /run/credentials/authentik-worker.service/mail-blueprint $out/mail.yaml
-
-    install --mode 0644 ${pkgs.replaceVars ./traefik.yaml {inherit domain;}} $out/traefik.yaml
-
-    install --mode 0644 ${pkgs.replaceVars ./carcass.yaml {inherit domain;}} $out/carcass.yaml
-
-    install --mode 0644 ${pkgs.replaceVars ./twitch-drops-miner.yaml {inherit domain;}} $out/twitch-drops-miner.yaml
-
-    install --mode 0644 ${pkgs.replaceVars ./agentbox-browser.yaml {inherit domain;}} $out/agentbox-browser.yaml
-
-    install --mode 0644 ${pkgs.replaceVars ./cookie-browser.yaml {inherit domain;}} $out/cookie-browser.yaml
-
-    install --mode 0644 ${pkgs.replaceVars ./claude-code-gateway.yaml {inherit domain;}} $out/claude-code-gateway.yaml
-
-    install --mode 0644 ${pkgs.replaceVars ./hilot-browser.yaml {inherit domain;}} $out/hilot-browser.yaml
-
-    install --mode 0644 ${./embedded-outpost.yaml} $out/embedded-outpost.yaml
-  '';
 in {
   imports = [inputs.authentik-nix.nixosModules.default];
 
@@ -200,7 +162,7 @@ in {
         tcp = {
           routers.authentik-ldap = {
             entryPoints = ["ldaps"];
-            rule = "HostSNI(`${ldapHost}`)";
+            rule = "HostSNI(`${config.networking.fqdn}`)";
 
             tls.certResolver = "cloudflare";
 
@@ -208,7 +170,7 @@ in {
           };
 
           services.authentik-ldap.loadBalancer = {
-            servers = [{address = authentikLdapAddress;}];
+            servers = [{address = lib.head config.services.authentik.settings.listen.ldap;}];
 
             serversTransport = "authentik-ldap";
           };
@@ -238,18 +200,49 @@ in {
     authentik-ldap.restartTriggers = [config.environment.etc."authentik/config.yml".source]; # the module restarts only the server and worker on a config change, leaving the outpost on its old listeners
 
     authentik-worker = {
-      preStart = "cp --recursive --dereference ${blueprints} ${config.services.authentik.settings.blueprints_dir}"; # real files: authentik refuses a blueprint whose resolved path leaves `blueprints_dir`, such as a link to a credential
+      preStart = let
+        blueprints = pkgs.runCommand "authentik-blueprints" {} ''
+          mkdir --parents $out
+
+          cp --recursive \
+            ${config.services.authentik.authentikComponents.staticWorkdirDeps}/blueprints/. \
+            $out/
+
+          install --mode 0644 ${pkgs.replaceVars ./users.yaml {inherit domain;}} $out/users.yaml
+
+          install --mode 0644 ${./authentication.yaml} $out/authentication.yaml
+
+          install --mode 0644 ${./ldap.yaml} $out/ldap.yaml
+          # the worker's copies of the rendered sops templates: authentik reapplies a blueprint only when its file changes, so each changes with its own secret alone
+          ln --symbolic /run/credentials/authentik-worker.service/ldap-outpost-blueprint $out/ldap-outpost.yaml
+          ln --symbolic /run/credentials/authentik-worker.service/mail-blueprint $out/mail.yaml
+
+          install --mode 0644 ${pkgs.replaceVars ./traefik.yaml {inherit domain;}} $out/traefik.yaml
+
+          install --mode 0644 ${pkgs.replaceVars ./carcass.yaml {inherit domain;}} $out/carcass.yaml
+
+          install --mode 0644 ${pkgs.replaceVars ./twitch-drops-miner.yaml {inherit domain;}} $out/twitch-drops-miner.yaml
+
+          install --mode 0644 ${pkgs.replaceVars ./agentbox-browser.yaml {inherit domain;}} $out/agentbox-browser.yaml
+
+          install --mode 0644 ${pkgs.replaceVars ./cookie-browser.yaml {inherit domain;}} $out/cookie-browser.yaml
+
+          install --mode 0644 ${pkgs.replaceVars ./claude-code-gateway.yaml {inherit domain;}} $out/claude-code-gateway.yaml
+
+          install --mode 0644 ${pkgs.replaceVars ./hilot-browser.yaml {inherit domain;}} $out/hilot-browser.yaml
+
+          install --mode 0644 ${./embedded-outpost.yaml} $out/embedded-outpost.yaml
+        '';
+      in "cp --recursive --dereference ${blueprints} ${config.services.authentik.settings.blueprints_dir}"; # real files: authentik refuses a blueprint whose resolved path leaves `blueprints_dir`, such as a link to a credential
 
       environment = {
-        AUTHENTIK_BOOTSTRAP_PASSWORD_HASH = bootstrapPasswordHash;
+        AUTHENTIK_BOOTSTRAP_PASSWORD_HASH = "pbkdf2_sha256$1000000$VtonnTnTF8QFxmNWSgCcf2$gUd6YTti7U4tXhh9LUJ5QWCKroJe3anKm5B47dhqWLk="; # bootstrap-only throwaway hash
 
         AUTHENTIK_LISTEN__METRICS = lib.mkForce null; # inherit `listen.metrics`; the worker rejects an empty environment override
       };
 
-      serviceConfig.LoadCredential = let
-        mkInitialPasswordLoadCredential = username: "initial-password-${username}:${config.sops.secrets.${mkInitialPasswordSecret username}.path}";
-      in
-        map mkInitialPasswordLoadCredential users
+      serviceConfig.LoadCredential =
+        map (username: "initial-password-${username}:${config.sops.secrets.${mkInitialPasswordSecret username}.path}") users
         ++ [
           # keep-sorted start
           "ldap-outpost-blueprint:${config.sops.templates."services/authentik/blueprints/ldap-outpost.yaml".path}"

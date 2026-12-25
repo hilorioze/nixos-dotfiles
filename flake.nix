@@ -305,7 +305,7 @@
                 then profile
                 else
                   import ./packages/deploy-rs-guard/activation.nix {
-                    inherit pkgs profile;
+                    inherit lib pkgs profile;
                     inherit (nixosConfiguration.config.system.deployGuard) checkHealth recoverServices;
                   };
             }

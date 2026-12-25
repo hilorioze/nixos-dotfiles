@@ -4,10 +4,9 @@
       listOf (submodule {inherit options;});
 
   nullable = type:
-    with lib;
-      mkOption {
-        type = with types; nullOr type;
+    lib.mkOption {
+      type = lib.types.nullOr type;
 
-        default = null;
-      };
+      default = null;
+    };
 }

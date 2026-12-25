@@ -1,8 +1,7 @@
 {lib, ...}: {
-  options.services.postgresql.authRules = with lib;
-    mkOption {
-      type = with types; listOf str;
+  options.services.postgresql.authRules = lib.mkOption {
+    type = with lib.types; listOf str;
 
-      default = [];
-    };
+    default = [];
+  };
 }

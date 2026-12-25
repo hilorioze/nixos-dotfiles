@@ -33,15 +33,18 @@
 
     # keep agentboxes off the host's private networks, the tailnet, cloud metadata and each other; only the internet stays reachable
     # only drops: a drop is final for the packet, while an accept would end just this chain and leave the verdict to podman's and tailscale's own tables
-    nftables.tables.agentbox = {
+    nftables.tables.agentbox = let
+      privateIPv4Networks = "{ 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 }";
+      privateIPv6Networks = "{ fc00::/7, fe80::/10 }";
+    in {
       family = "inet";
 
       content = ''
         chain forward {
           type filter hook forward priority filter; policy accept;
 
-          iifname "agentbox" ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } drop
-          iifname "agentbox" ip6 daddr { fc00::/7, fe80::/10 } drop
+          iifname "agentbox" ip daddr ${privateIPv4Networks} drop
+          iifname "agentbox" ip6 daddr ${privateIPv6Networks} drop
 
           iifname "agentbox" oifname != "${config.networking.nat.externalInterface}" ct state != { established, related } drop
         }
@@ -55,8 +58,8 @@
 
           meta skgid ${toString config.ids.gids.nixbld} fib daddr type local drop
 
-          meta skgid ${toString config.ids.gids.nixbld} ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } drop
-          meta skgid ${toString config.ids.gids.nixbld} ip6 daddr { fc00::/7, fe80::/10 } drop
+          meta skgid ${toString config.ids.gids.nixbld} ip daddr ${privateIPv4Networks} drop
+          meta skgid ${toString config.ids.gids.nixbld} ip6 daddr ${privateIPv6Networks} drop
         }
       '';
     };
@@ -227,14 +230,18 @@
 
               # every agentbox shares se0's store: reads it, and writes through se0's daemon as an untrusted user; nix picks the daemon on its own while it can't write the state
               BindReadOnly = map (path: "${path}:${path}:idmap") [
+                # keep-sorted start
                 "/nix/store"
                 "/nix/var/nix"
+                # keep-sorted end
               ];
 
               # its generations and roots, where se0's garbage collection finds them
               Bind = map (directory: "/nix/var/nix/${directory}/per-container/agentbox-${name}:/nix/var/nix/${directory}:idmap") [
+                # keep-sorted start
                 "gcroots"
                 "profiles"
+                # keep-sorted end
               ];
             };
 

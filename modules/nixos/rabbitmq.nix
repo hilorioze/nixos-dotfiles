@@ -6,26 +6,24 @@
   ...
 }: let
   jsonAttrs = with lib.types; attrsOf json;
-  tagsType = with lib.types; either str (listOf str);
-
-  definitionsType =
-    with lib;
-    with types;
+in {
+  options.services.rabbitmq.definitions = lib.mkOption {
+    type = with lib.types;
       submodule {
         options = {
-          bindings = mkOption {
+          bindings = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              arguments = mkOption {
+              arguments = lib.mkOption {
                 type = jsonAttrs;
 
                 default = {};
               };
 
-              destination = mkOption {
+              destination = lib.mkOption {
                 type = str;
               };
 
-              destination_type = mkOption {
+              destination_type = lib.mkOption {
                 type = enum [
                   # keep-sorted start
                   "exchange"
@@ -34,15 +32,15 @@
                 ];
               };
 
-              routing_key = mkOption {
+              routing_key = lib.mkOption {
                 type = str;
               };
 
-              source = mkOption {
+              source = lib.mkOption {
                 type = str;
               };
 
-              vhost = mkOption {
+              vhost = lib.mkOption {
                 type = str;
               };
             };
@@ -50,41 +48,41 @@
             default = [];
           };
 
-          exchanges = mkOption {
+          exchanges = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              arguments = mkOption {
+              arguments = lib.mkOption {
                 type = jsonAttrs;
 
                 default = {};
               };
 
-              auto_delete = mkOption {
+              auto_delete = lib.mkOption {
                 type = bool;
 
                 default = false;
               };
 
-              durable = mkOption {
+              durable = lib.mkOption {
                 type = bool;
 
                 default = true;
               };
 
-              internal = mkOption {
+              internal = lib.mkOption {
                 type = bool;
 
                 default = false;
               };
 
-              name = mkOption {
+              name = lib.mkOption {
                 type = str;
               };
 
-              type = mkOption {
+              type = lib.mkOption {
                 type = str;
               };
 
-              vhost = mkOption {
+              vhost = lib.mkOption {
                 type = str;
               };
             };
@@ -92,13 +90,13 @@
             default = [];
           };
 
-          global_parameters = mkOption {
+          global_parameters = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              name = mkOption {
+              name = lib.mkOption {
                 type = str;
               };
 
-              value = mkOption {
+              value = lib.mkOption {
                 type = json;
               };
             };
@@ -106,21 +104,21 @@
             default = [];
           };
 
-          parameters = mkOption {
+          parameters = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              component = mkOption {
+              component = lib.mkOption {
                 type = str;
               };
 
-              name = mkOption {
+              name = lib.mkOption {
                 type = str;
               };
 
-              value = mkOption {
+              value = lib.mkOption {
                 type = json;
               };
 
-              vhost = mkOption {
+              vhost = lib.mkOption {
                 type = str;
               };
             };
@@ -128,25 +126,25 @@
             default = [];
           };
 
-          permissions = mkOption {
+          permissions = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              configure = mkOption {
+              configure = lib.mkOption {
                 type = str;
               };
 
-              read = mkOption {
+              read = lib.mkOption {
                 type = str;
               };
 
-              user = mkOption {
+              user = lib.mkOption {
                 type = str;
               };
 
-              vhost = mkOption {
+              vhost = lib.mkOption {
                 type = str;
               };
 
-              write = mkOption {
+              write = lib.mkOption {
                 type = str;
               };
             };
@@ -154,9 +152,9 @@
             default = [];
           };
 
-          policies = mkOption {
+          policies = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              apply-to = mkOption {
+              apply-to = lib.mkOption {
                 type = enum [
                   # keep-sorted start
                   "all"
@@ -171,25 +169,25 @@
                 default = "all";
               };
 
-              definition = mkOption {
+              definition = lib.mkOption {
                 type = jsonAttrs;
               };
 
-              name = mkOption {
+              name = lib.mkOption {
                 type = str;
               };
 
-              pattern = mkOption {
+              pattern = lib.mkOption {
                 type = str;
               };
 
-              priority = mkOption {
+              priority = lib.mkOption {
                 type = int;
 
                 default = 0;
               };
 
-              vhost = mkOption {
+              vhost = lib.mkOption {
                 type = str;
               };
             };
@@ -197,43 +195,43 @@
             default = [];
           };
 
-          queues = mkOption {
+          queues = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              arguments = mkOption {
+              arguments = lib.mkOption {
                 type = jsonAttrs;
 
                 default = {};
               };
 
-              auto_delete = mkOption {
+              auto_delete = lib.mkOption {
                 type = bool;
 
                 default = false;
               };
 
-              durable = mkOption {
+              durable = lib.mkOption {
                 type = bool;
 
                 default = true;
               };
 
-              exclusive = mkOption {
+              exclusive = lib.mkOption {
                 type = bool;
 
                 default = false;
               };
 
-              name = mkOption {
+              name = lib.mkOption {
                 type = str;
               };
 
-              type = mkOption {
+              type = lib.mkOption {
                 type = nullOr str;
 
                 default = null;
               };
 
-              vhost = mkOption {
+              vhost = lib.mkOption {
                 type = str;
               };
             };
@@ -241,37 +239,37 @@
             default = [];
           };
 
-          rabbit_version = mkOption {
+          rabbit_version = lib.mkOption {
             type = nullOr str;
 
             default = null;
           };
 
-          rabbitmq_version = mkOption {
+          rabbitmq_version = lib.mkOption {
             type = nullOr str;
 
             default = null;
           };
 
-          topic_permissions = mkOption {
+          topic_permissions = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              exchange = mkOption {
+              exchange = lib.mkOption {
                 type = str;
               };
 
-              read = mkOption {
+              read = lib.mkOption {
                 type = str;
               };
 
-              user = mkOption {
+              user = lib.mkOption {
                 type = str;
               };
 
-              vhost = mkOption {
+              vhost = lib.mkOption {
                 type = str;
               };
 
-              write = mkOption {
+              write = lib.mkOption {
                 type = str;
               };
             };
@@ -279,28 +277,28 @@
             default = [];
           };
 
-          users = mkOption {
+          users = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              hashing_algorithm = mkOption {
+              hashing_algorithm = lib.mkOption {
                 type = str;
               };
 
-              limits = mkOption {
+              limits = lib.mkOption {
                 type = json;
 
                 default = {};
               };
 
-              name = mkOption {
+              name = lib.mkOption {
                 type = str;
               };
 
-              password_hash = mkOption {
+              password_hash = lib.mkOption {
                 type = str;
               };
 
-              tags = mkOption {
-                type = tagsType;
+              tags = lib.mkOption {
+                type = either str (listOf str);
 
                 default = [];
               };
@@ -309,38 +307,38 @@
             default = [];
           };
 
-          vhosts = mkOption {
+          vhosts = lib.mkOption {
             type = lib'.options.listOfSubmodule {
-              description = mkOption {
+              description = lib.mkOption {
                 type = nullOr str;
 
                 default = null;
               };
 
               # rabbitmq exports vhost `limits` in definitions, but importing definitions does not restore them; the actual limit state lives in the `vhost-limits` runtime parameter
-              # limits = mkOption {
+              # limits = lib.mkOption {
               #   type = json;
               #
               #   default = {};
               # };
 
-              metadata = mkOption {
+              metadata = lib.mkOption {
                 type = jsonAttrs;
 
                 default = {};
               };
 
-              name = mkOption {
+              name = lib.mkOption {
                 type = str;
               };
 
-              tags = mkOption {
+              tags = lib.mkOption {
                 type = listOf str;
 
                 default = [];
               };
 
-              tracing = mkOption {
+              tracing = lib.mkOption {
                 type = nullOr bool;
 
                 default = null;
@@ -351,9 +349,6 @@
           };
         };
       };
-in {
-  options.services.rabbitmq.definitions = lib.mkOption {
-    type = definitionsType;
 
     default = {};
 

@@ -11,14 +11,6 @@
     hiloriozesteamserver1 = {};
     # keep-sorted end
   };
-
-  commonBotSettings = {
-    OnlineStatus = 0; # `Offline`
-
-    FarmingPreferences = 16; # `SkipRefundableGames`
-
-    RemoteCommunication = 0; # no third-party communication allowed
-  };
 in {
   sops.secrets = let
     archisteamfarmSecret = {
@@ -68,7 +60,15 @@ in {
         lib.mapAttrs (name: specificBotSettings: {
           passwordFile = config.sops.secrets."services/archisteamfarm/bots/${name}/password".path;
 
-          settings = lib.recursiveUpdate commonBotSettings specificBotSettings;
+          settings =
+            lib.recursiveUpdate {
+              OnlineStatus = 0; # `Offline`
+
+              FarmingPreferences = 16; # `SkipRefundableGames`
+
+              RemoteCommunication = 0; # no third-party communication allowed
+            }
+            specificBotSettings;
         })
         botSettings;
 

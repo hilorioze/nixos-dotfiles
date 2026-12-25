@@ -1,6 +1,8 @@
 {
+  # keep-sorted start
   lib,
   pkgs,
+  # keep-sorted end
   ...
 }: let
   brightnessctl = "${lib.getExe pkgs.brightnessctl} --device=platform::kbd_backlight";

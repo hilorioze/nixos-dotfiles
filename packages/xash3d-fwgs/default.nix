@@ -37,7 +37,7 @@ stdenv.mkDerivation (finalAttrs: {
   # without `.git` waf bakes `None` as the commit date, the engine then reports build number `-1` and mods refuse to start
   postPatch = ''
     substituteInPlace public/wscript \
-      --replace-fail "conf.get_git_commit_date()" "'${builtins.head (builtins.match "0-unstable-(.+)" finalAttrs.version)}'"
+      --replace-fail "conf.get_git_commit_date()" "'${lib.removePrefix "0-unstable-" finalAttrs.version}'"
   '';
 
   strictDeps = true;
@@ -72,7 +72,7 @@ stdenv.mkDerivation (finalAttrs: {
   wafInstallFlags = ["--destdir=${placeholder "out"}/lib"];
 
   postInstall = ''
-    makeWrapper $out/lib/xash3d $out/bin/xash3d \
+    makeWrapper $out/lib/xash3d $out/bin/${finalAttrs.meta.mainProgram} \
       --set XASH3D_RODIR $out/lib/valve \
       --run 'export XASH3D_BASEDIR=$HOME/.xash3d/'
   '';

@@ -165,10 +165,13 @@ in
     desktopItems = [
       (makeDesktopItem {
         name = "yaas";
+
         desktopName = "YAAS";
         genericName = "Meta Quest sideloader";
-        exec = finalAttrs.meta.mainProgram;
         icon = "yaas";
+
+        exec = finalAttrs.meta.mainProgram;
+
         categories = ["Utility"];
       })
     ];
@@ -191,10 +194,7 @@ in
 
       # upstream only publishes a mutable nightly prerelease; follow `master` instead
       updateScript.command = nix-update-script {
-        extraArgs = [
-          "--version=branch"
-          "--version-regex=^(0-unstable-.+)$"
-        ];
+        extraArgs = ["--version=branch" "--version-regex=^(0-unstable-.+)$"];
       };
     };
 

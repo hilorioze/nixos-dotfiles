@@ -1,5 +1,5 @@
 {pkgs, ...}: let
-  python3PackagesWithMcp1 = pkgs.python3Packages.overrideScope (python-final: _python-prev: {mcp = python-final.mcp_1;});
+  python3PackagesWithMcp1 = pkgs.python3Packages.overrideScope (pythonFinal: _: {mcp = pythonFinal.mcp_1;});
 in
   {
     # keep-sorted start

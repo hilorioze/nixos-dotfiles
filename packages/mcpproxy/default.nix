@@ -23,7 +23,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    install -D --mode=755 mcpproxy $out/bin/mcpproxy
+    install -D --mode=755 mcpproxy $out/bin/${finalAttrs.meta.mainProgram}
 
     runHook postInstall
   '';

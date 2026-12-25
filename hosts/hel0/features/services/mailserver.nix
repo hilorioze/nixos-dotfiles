@@ -210,7 +210,12 @@ in {
   };
 
   security.acme.certs.${imapHost} = {
-    extraDomainNames = ["mail.${domain}" "smtp.${domain}"]; # `mail` for the mx; mta-sts checks it against the certificate
+    extraDomainNames = [
+      # keep-sorted start
+      "mail.${domain}" # for the mx; mta-sts checks it against the certificate
+      "smtp.${domain}"
+      # keep-sorted end
+    ];
 
     dnsProvider = "cloudflare";
 

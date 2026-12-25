@@ -13,42 +13,6 @@
 
   apiPort = 8081; # telegram-bot-api's default port
   filesPort = 8083; # 8082 is the default port of homepage
-
-  # any bot can use the server after `logOut` from telegram's, and a `--local` one sends files of its own disk by their path, so traefik lets only these bots through
-  botIds = [
-    # keep-sorted start numeric=yes
-    8345829350
-    8658908506
-    8818106575
-    8972588675
-    9221430877
-    # keep-sorted end
-  ];
-
-  # the official telegram desktop; telegram refuses bots the published key of the android app, which hilot logs in with
-  telegram = {
-    api_id = 2040;
-    api_hash = "b18441a1ff607e10a989891a5462e627";
-  };
-
-  # the files of a `--local` server under the paths of telegram's server: `getFile` gives the file's absolute path, which a remote client puts after `/file/bot<token>/`
-  filesConfig = (pkgs.formats.toml {}).generate "telegram-bot-api-files.toml" {
-    general = {
-      host = "127.0.0.1";
-      port = filesPort;
-
-      root = directory;
-    };
-
-    # each segment matches apart, so a path can't leave the storage, and the token of the request picks the directory, so a bot reads only its own files;
-    # traefik merges the double slash between the token and the absolute path
-    advanced.rewrites = [
-      {
-        source = "/file/bot{*}${directory}/{*}/{*}/{*}";
-        destination = "/$1/$3/$4";
-      }
-    ];
-  };
 in {
   # the hermes bots on se0 take files up to 2 GB here; hilot also sends rich messages through `@hilorioze_agentbot`
   # a bot moves here after `curl https://api.telegram.org/bot<token>/logOut`, and back to telegram's server after `logOut` here
@@ -69,6 +33,17 @@ in {
 
     dynamicConfigOptions.http = let
       host = "telegram-bot-api.${config.networking.domain}";
+
+      # any bot can use the server after `logOut` from telegram's, and a `--local` one sends files of its own disk by their path, so traefik lets only these bots through
+      botIds = [
+        # keep-sorted start numeric=yes
+        8345829350
+        8658908506
+        8818106575
+        8972588675
+        9221430877
+        # keep-sorted end
+      ];
 
       # python-telegram-bot percent-encodes the colon of the token in the url of a file
       botPaths = prefix: "PathRegexp(`^${prefix}/bot(${lib.concatMapStringsSep "|" toString botIds})(:|%3A)`)";
@@ -132,8 +107,11 @@ in {
             ExecStart = lib.escapeShellArgs [
               (lib.getExe pkgs.telegram-bot-api)
               "--local"
-              "--api-id=${toString telegram.api_id}"
-              "--api-hash=${telegram.api_hash}"
+
+              # the official telegram desktop; telegram refuses bots the published key of the android app, which hilot logs in with
+              "--api-id=2040"
+              "--api-hash=b18441a1ff607e10a989891a5462e627"
+
               "--http-ip-address=127.0.0.1"
               "--http-port=${toString apiPort}"
               "--dir=${directory}"
@@ -159,7 +137,26 @@ in {
           serviceConfig = {
             ReadOnlyPaths = [directory];
 
-            ExecStart = "${lib.getExe pkgs.static-web-server} --config-file=${filesConfig}";
+            ExecStart = let
+              # the files of a `--local` server under the paths of telegram's server: `getFile` gives the file's absolute path, which a remote client puts after `/file/bot<token>/`
+              filesConfig = (pkgs.formats.toml {}).generate "telegram-bot-api-files.toml" {
+                general = {
+                  host = "127.0.0.1";
+                  port = filesPort;
+
+                  root = directory;
+                };
+
+                # each segment matches apart, so a path can't leave the storage, and the token of the request picks the directory, so a bot reads only its own files;
+                # traefik merges the double slash between the token and the absolute path
+                advanced.rewrites = [
+                  {
+                    source = "/file/bot{*}${directory}/{*}/{*}/{*}";
+                    destination = "/$1/$3/$4";
+                  }
+                ];
+              };
+            in "${lib.getExe pkgs.static-web-server} --config-file=${filesConfig}";
           };
         }
       ];

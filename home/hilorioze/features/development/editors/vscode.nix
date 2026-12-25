@@ -159,37 +159,37 @@
       '';
   };
 
-  xdg.mimeApps.defaultApplications = {
+  xdg.mimeApps.defaultApplications = lib.genAttrs [
     # keep-sorted start
-    "application/json" = "code.desktop";
-    "application/sql" = "code.desktop";
-    "application/toml" = "code.desktop";
-    "application/x-docbook+xml" = "code.desktop";
-    "application/x-perl" = "code.desktop";
-    "application/x-php" = "code.desktop";
-    "application/x-ruby" = "code.desktop";
-    "application/x-shellscript" = "code.desktop";
-    "application/x-yaml" = "code.desktop";
-    "application/xml" = "code.desktop"; # also takes `*.ts` and `*.tsx` from browsers: shared-mime-info detects them as xml subtypes (lol)
-    "application/yaml" = "code.desktop";
-    "text/css" = "code.desktop";
-    "text/csv" = "code.desktop";
-    "text/javascript" = "code.desktop";
-    "text/markdown" = "code.desktop";
-    "text/plain" = "code.desktop";
-    "text/tab-separated-values" = "code.desktop";
-    "text/x-c++hdr" = "code.desktop";
-    "text/x-c++src" = "code.desktop";
-    "text/x-chdr" = "code.desktop";
-    "text/x-cmake" = "code.desktop";
-    "text/x-csrc" = "code.desktop";
-    "text/x-java" = "code.desktop";
-    "text/x-log" = "code.desktop";
-    "text/x-makefile" = "code.desktop";
-    "text/x-meson" = "code.desktop";
-    "text/x-patch" = "code.desktop";
-    "text/x-python" = "code.desktop";
-    "text/x-readme" = "code.desktop";
+    "application/json"
+    "application/sql"
+    "application/toml"
+    "application/x-docbook+xml"
+    "application/x-perl"
+    "application/x-php"
+    "application/x-ruby"
+    "application/x-shellscript"
+    "application/x-yaml"
+    "application/xml" # also takes `*.ts` and `*.tsx` from browsers: shared-mime-info detects them as xml subtypes (lol)
+    "application/yaml"
+    "text/css"
+    "text/csv"
+    "text/javascript"
+    "text/markdown"
+    "text/plain"
+    "text/tab-separated-values"
+    "text/x-c++hdr"
+    "text/x-c++src"
+    "text/x-chdr"
+    "text/x-cmake"
+    "text/x-csrc"
+    "text/x-java"
+    "text/x-log"
+    "text/x-makefile"
+    "text/x-meson"
+    "text/x-patch"
+    "text/x-python"
+    "text/x-readme"
     # keep-sorted end
-  };
+  ] (_: "code.desktop");
 }

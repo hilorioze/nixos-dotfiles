@@ -4,7 +4,6 @@
   pkgs,
   # keep-sorted end
   ...
-}:
-with lib; {
-  options.programs.pear-desktop.package = mkPackageOption pkgs "pear-desktop" {};
+}: {
+  options.programs.pear-desktop.package = lib.mkPackageOption pkgs "pear-desktop" {};
 }

@@ -110,7 +110,7 @@ in {
 
       ExecStart = lib.escapeShellArgs [
         (pkgs.writers.writePython3 "restic-snapshot-metrics" {
-          doCheck = false; # treefmt lints the script with ruff
+          doCheck = false; # treefmt already lints the script with ruff
         } (builtins.readFile ./snapshot-metrics.py))
         config.services.restic.server.dataDir
         (pkgs.writers.writeJSON "restic-max-snapshot-ages.json" maxSnapshotAges)

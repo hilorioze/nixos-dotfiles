@@ -47,14 +47,14 @@
         inherit (crx) version;
 
         crxPath = crx;
-      }) [
+      }) (with pkgs; [
         # keep-sorted start
-        pkgs.chromium-extension-keepassxc-browser
-        pkgs.chromium-extension-playwright
-        pkgs.chromium-extension-synclify
-        pkgs.chromium-extension-ublock-origin-lite
+        chromium-extension-keepassxc-browser
+        chromium-extension-playwright
+        chromium-extension-synclify
+        chromium-extension-ublock-origin-lite
         # keep-sorted end
-      ];
+      ]);
   };
 
   # chromium keeps `chrome.storage.local` in leveldb instead of a file like librewolf's `storage.js`, so put the template's values there

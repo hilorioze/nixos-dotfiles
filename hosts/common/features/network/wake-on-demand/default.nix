@@ -139,10 +139,10 @@ in {
 
         restartIfChanged = false; # stopping it drops its `sleep` lock, and a laptop with its lid closed suspends in the middle of the switch
 
-        path = [
+        path = with pkgs; [
           # keep-sorted start
-          pkgs.jq
-          pkgs.tcpdump
+          jq
+          tcpdump
           # keep-sorted end
         ];
 

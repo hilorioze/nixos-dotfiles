@@ -136,11 +136,7 @@
     };
 
     rabbitmq.definitions = {
-      vhosts = [
-        {
-          name = "bloodzonebot";
-        }
-      ];
+      vhosts = [{name = "bloodzonebot";}];
 
       users = [
         {

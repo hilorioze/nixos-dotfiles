@@ -61,10 +61,10 @@ stdenvNoCC.mkDerivation {
     description = "Shim, MokManager and systemd-boot signed for Secure Boot by Microsoft and Debian";
     homepage = "https://wiki.debian.org/SecureBoot";
 
-    license = [
+    license = with lib.licenses; [
       # keep-sorted start
-      lib.licenses.bsd2
-      lib.licenses.lgpl21Plus
+      bsd2
+      lgpl21Plus
       # keep-sorted end
     ];
     sourceProvenance = [lib.sourceTypes.binaryNativeCode];

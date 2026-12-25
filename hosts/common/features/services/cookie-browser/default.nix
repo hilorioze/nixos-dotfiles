@@ -43,8 +43,10 @@ in {
 
   # a chrome at home, whose logins every consumer takes as cookies; novnc shows it
   home-manager.users.cookie-browser = {
+    # keep-sorted start
     config,
     osConfig,
+    # keep-sorted end
     ...
   }: {
     home.stateVersion = osConfig.system.stateVersion;

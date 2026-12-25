@@ -4,45 +4,12 @@
   lib,
   # keep-sorted end
   ...
-}: let
-  sensorType =
-    with lib;
-    with types;
+}: {
+  options.programs.thermalmonitor.settings = lib.mkOption {
+    type = with lib.types;
       submodule {
         options = {
-          name = mkOption {
-            type = str;
-          };
-
-          sensorId = mkOption {
-            type = str;
-          };
-        };
-      };
-
-  temperatureUnitChoices = [
-    # keep-sorted start
-    "celsius"
-    "fahrenheit"
-    # keep-sorted end
-  ];
-
-  temperatureUnitType = with lib.types; enum temperatureUnitChoices;
-
-  toUpstreamConfig = config:
-    lib'.attrsets.pruneAttrs {
-      Appearance = config.appearance;
-      Behavior = config.behavior;
-      General = config.general;
-      State = config.state;
-    };
-
-  thermalMonitorType =
-    with lib;
-    with types;
-      submodule {
-        options = {
-          appearance = mkOption {
+          appearance = lib.mkOption {
             type = submodule {
               options = {
                 chartAutomaticScale = lib'.options.nullable bool;
@@ -61,7 +28,7 @@
             default = {};
           };
 
-          behavior = mkOption {
+          behavior = lib.mkOption {
             type = submodule {
               options = {
                 scrollApplet = lib'.options.nullable bool;
@@ -69,7 +36,12 @@
                 scrollPopup = lib'.options.nullable bool;
                 scrollWraparound = lib'.options.nullable bool;
                 statsHistory = lib'.options.nullable int;
-                temperatureUnit = lib'.options.nullable temperatureUnitType;
+                temperatureUnit = lib'.options.nullable (enum [
+                  # keep-sorted start
+                  "celsius"
+                  "fahrenheit"
+                  # keep-sorted end
+                ]);
                 updateInterval = lib'.options.nullable number;
               };
             };
@@ -77,10 +49,20 @@
             default = {};
           };
 
-          general = mkOption {
+          general = lib.mkOption {
             type = submodule {
               options.sensors =
-                (lib'.options.nullable (listOf sensorType))
+                (lib'.options.nullable (listOf (submodule {
+                  options = {
+                    name = lib.mkOption {
+                      type = str;
+                    };
+
+                    sensorId = lib.mkOption {
+                      type = str;
+                    };
+                  };
+                })))
                 // {
                   apply = sensors:
                     if sensors == null
@@ -92,7 +74,7 @@
             default = {};
           };
 
-          state = mkOption {
+          state = lib.mkOption {
             type = submodule {
               options.pinned = lib'.options.nullable bool;
             };
@@ -101,13 +83,16 @@
           };
         };
       };
-in
-  with lib; {
-    options.programs.thermalmonitor.settings = mkOption {
-      type = thermalMonitorType;
 
-      default = {};
+    default = {};
 
-      apply = toUpstreamConfig;
-    };
-  }
+    # the names the applet itself gives the groups
+    apply = settings:
+      lib'.attrsets.pruneAttrs {
+        Appearance = settings.appearance;
+        Behavior = settings.behavior;
+        General = settings.general;
+        State = settings.state;
+      };
+  };
+}

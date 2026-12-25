@@ -9,14 +9,10 @@
     doCheck = false; # treefmt already lints the script with ruff
   } (builtins.readFile ./keyboard-backlight-control.py);
 
-  keyboardVendorId = "1532";
-  keyboardProductId = "025e";
-
   keyboardBacklightColor = "00ffff";
-  keyboardBacklightBrightness = 122; # 0..255
 in {
   services.udev.extraRules = ''
-    SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="${keyboardVendorId}", ENV{ID_MODEL_ID}=="${keyboardProductId}", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="keyboard-backlight", TAG+="systemd", ENV{SYSTEMD_WANTS}+="keyboard-backlight-store.service"
+    SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="1532", ENV{ID_MODEL_ID}=="025e", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="keyboard-backlight", TAG+="systemd", ENV{SYSTEMD_WANTS}+="keyboard-backlight-store.service"
   '';
 
   systemd.services = let
@@ -26,7 +22,7 @@ in {
     keyboard-backlight-store.serviceConfig = {
       Type = "oneshot";
 
-      ExecStart = "${keyboardBacklightControl} store --color ${keyboardBacklightColor} --brightness ${toString keyboardBacklightBrightness}";
+      ExecStart = "${keyboardBacklightControl} store --color ${keyboardBacklightColor} --brightness 122"; # out of 255
     };
 
     keyboard-backlight = lib.mkMerge [

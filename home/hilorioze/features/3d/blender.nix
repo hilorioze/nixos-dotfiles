@@ -12,7 +12,7 @@
   };
 
   home.packages = let
-    blender = pkgs.pkgsCuda.blender; # cycles renders on the gpu through cuda; the cuda variant comes from cache.nixos-cuda.org
+    inherit (pkgs.pkgsCuda) blender; # cycles renders on the gpu through cuda; the cuda variant comes from cache.nixos-cuda.org
   in [
     ((blender.withPackages (_: [pkgs.blender-openskp])).overrideAttrs (oldAttrs: {
       inherit (blender) pname; # keep the executable and desktop entry named `blender`

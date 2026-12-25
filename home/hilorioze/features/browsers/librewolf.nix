@@ -116,6 +116,7 @@ in {
                   name = "q";
                   value = "{searchTerms}";
                 }
+
                 {
                   name = "type";
                   value = "list";
@@ -331,22 +332,22 @@ in {
     fi
   '';
 
-  xdg.mimeApps.defaultApplications = {
+  xdg.mimeApps.defaultApplications = lib.genAttrs [
     # keep-sorted start
-    "application/x-extension-htm" = "librewolf.desktop";
-    "application/x-extension-html" = "librewolf.desktop";
-    "application/x-extension-shtml" = "librewolf.desktop";
-    "application/x-extension-xht" = "librewolf.desktop";
-    "application/x-extension-xhtml" = "librewolf.desktop";
-    "application/xhtml+xml" = "librewolf.desktop";
-    "text/html" = "librewolf.desktop";
-    "text/xml" = "librewolf.desktop";
-    "x-scheme-handler/about" = "librewolf.desktop";
-    "x-scheme-handler/chrome" = "librewolf.desktop";
-    "x-scheme-handler/ftp" = "librewolf.desktop";
-    "x-scheme-handler/http" = "librewolf.desktop";
-    "x-scheme-handler/https" = "librewolf.desktop";
-    "x-scheme-handler/unknown" = "librewolf.desktop";
+    "application/x-extension-htm"
+    "application/x-extension-html"
+    "application/x-extension-shtml"
+    "application/x-extension-xht"
+    "application/x-extension-xhtml"
+    "application/xhtml+xml"
+    "text/html"
+    "text/xml"
+    "x-scheme-handler/about"
+    "x-scheme-handler/chrome"
+    "x-scheme-handler/ftp"
+    "x-scheme-handler/http"
+    "x-scheme-handler/https"
+    "x-scheme-handler/unknown"
     # keep-sorted end
-  };
+  ] (_: "librewolf.desktop");
 }

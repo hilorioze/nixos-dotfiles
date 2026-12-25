@@ -5,8 +5,6 @@
   # keep-sorted end
   ...
 }: let
-  image = "ghcr.io/hilorioze/goldsrc-proxy-rs@sha256:2c9176d9650dfccaac3a131e7f4c064f2b6e48af15d1b08640add00e0c865f03"; # 1dcaa6d
-
   proxies = [
     # keep-sorted start block=yes newline_separated=yes
     {
@@ -38,30 +36,6 @@
     }
     # keep-sorted end
   ];
-
-  containersList =
-    map (proxy: {
-      "goldsrc-proxy-rs-${toString proxy.downstreamPort}" = {
-        inherit image;
-
-        login = {
-          registry = "ghcr.io";
-
-          username = "hilorioze";
-          passwordFile = config.sops.secrets."credentials/ghcr/hilorioze/pull/token".path;
-        };
-
-        environment = {
-          LISTEN = "0.0.0.0:${toString proxy.downstreamPort}";
-          UPSTREAM = "${proxy.upstreamHost}:${toString proxy.upstreamPort}";
-
-          RUST_LOG = "debug";
-        };
-
-        extraOptions = ["--network=host"];
-      };
-    })
-    proxies;
 in {
   sops.secrets."credentials/ghcr/hilorioze/pull/token" = {};
 
@@ -90,5 +64,24 @@ in {
     };
   };
 
-  virtualisation.oci-containers.containers = lib.attrsets.mergeAttrsList containersList;
+  virtualisation.oci-containers.containers = lib.genAttrs' proxies (proxy:
+    lib.nameValuePair "goldsrc-proxy-rs-${toString proxy.downstreamPort}" {
+      image = "ghcr.io/hilorioze/goldsrc-proxy-rs@sha256:2c9176d9650dfccaac3a131e7f4c064f2b6e48af15d1b08640add00e0c865f03"; # 1dcaa6d
+
+      login = {
+        registry = "ghcr.io";
+
+        username = "hilorioze";
+        passwordFile = config.sops.secrets."credentials/ghcr/hilorioze/pull/token".path;
+      };
+
+      environment = {
+        LISTEN = "0.0.0.0:${toString proxy.downstreamPort}";
+        UPSTREAM = "${proxy.upstreamHost}:${toString proxy.upstreamPort}";
+
+        RUST_LOG = "debug";
+      };
+
+      extraOptions = ["--network=host"];
+    });
 }

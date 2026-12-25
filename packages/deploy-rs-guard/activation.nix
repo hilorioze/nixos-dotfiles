@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   checkHealth,
+  lib,
   pkgs,
   profile,
   recoverServices,
@@ -16,7 +17,7 @@
       fi
 
       if ((consecutive < 3)); then
-        ${pkgs.coreutils}/bin/sleep 3
+        ${lib.getExe' pkgs.coreutils "sleep"} 3
       fi
     done
   '';
@@ -28,13 +29,13 @@
     # don't let deploy-rs create its confirmation canary while the services are still down
     if [[ ''${DEPLOY_RS_GUARD_TARGET:-} == "$(readlink -e "$PROFILE")" ]]; then
       [[ $(readlink -e /run/current-system/init) == "$(readlink -e "$PROFILE/init")" ]]
-      ${pkgs.coreutils}/bin/timeout --kill-after=5 180 ${waitForHealth}
+      ${lib.getExe' pkgs.coreutils "timeout"} --kill-after=5 180 ${waitForHealth}
     fi
   '';
 
   runActivation = pkgs.writeShellScript "run-deploy-activation" ''
     set -euo pipefail
-    export PATH=${pkgs.lib.makeBinPath (with pkgs; [
+    export PATH=${lib.makeBinPath (with pkgs; [
       # keep-sorted start
       coreutils
       gnused
@@ -108,11 +109,12 @@
     esac
 
     # the fixed unit name also excludes a second switch after the ssh lock disappears
-    exec ${pkgs.systemd}/bin/systemd-run --unit=deploy-rs-guard --wait --collect --service-type=exec --expand-environment=no --property=RuntimeMaxSec=45min ${runActivation} "''${0%/activate-rs}" "$@"
+    exec ${lib.getExe' pkgs.systemd "systemd-run"} --unit=deploy-rs-guard --wait --collect --service-type=exec --expand-environment=no --property=RuntimeMaxSec=45min ${runActivation} "''${0%/activate-rs}" "$@"
   '';
 in
   pkgs.symlinkJoin {
     name = "guarded-${profile.name}";
+
     paths = [profile];
 
     postBuild = ''

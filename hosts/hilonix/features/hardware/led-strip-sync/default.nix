@@ -1,6 +1,8 @@
 {
+  # keep-sorted start
   lib,
   pkgs,
+  # keep-sorted end
   ...
 }: let
   ledStripControl = pkgs.writers.writePython3 "led-strip-control" {
@@ -9,16 +11,11 @@
     doCheck = false; # treefmt already lints the script with ruff
   } (builtins.readFile ./led-strip-control.py);
 
-  ledStripAddress = "24:10:31:04:24:F1";
-
   ledStripLock = "/run/led-strip-control.lock";
 
-  ledStripColor = "00ffff";
-  ledStripBrightness = 620; # app's range is 620..4095, the strip itself accepts 0..4095 and is still lit at 0
+  ledStripControlCommand = "${ledStripControl} --address 24:10:31:04:24:F1 --lock ${ledStripLock}";
 
-  ledStripControlCommand = "${ledStripControl} --address ${ledStripAddress} --lock ${ledStripLock}";
-
-  ledStripTurnOnCommand = "${ledStripControlCommand} on --color ${ledStripColor} --brightness ${toString ledStripBrightness}";
+  ledStripTurnOnCommand = "${ledStripControlCommand} on --color 00ffff --brightness 620"; # app's range is 620..4095, the strip itself accepts 0..4095 and is still lit at 0
   ledStripTurnOffCommand = "${ledStripControlCommand} off";
 
   ledStripService = {

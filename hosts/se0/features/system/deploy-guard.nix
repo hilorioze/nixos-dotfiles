@@ -1,16 +1,17 @@
 {
   # keep-sorted start
   config,
+  lib,
   pkgs,
   # keep-sorted end
   ...
 }: {
   system.deployGuard = let
-    guests = pkgs.lib.escapeShellArgs (builtins.attrNames config.virtualisation.agentbox.machines);
+    guests = lib.escapeShellArgs (builtins.attrNames config.virtualisation.agentbox.machines);
   in {
     checkHealth = pkgs.writeShellScript "check-se0" ''
       set -uo pipefail
-      export PATH=${pkgs.lib.makeBinPath (with pkgs; [
+      export PATH=${lib.makeBinPath (with pkgs; [
         # keep-sorted start
         coreutils
         curl
@@ -86,7 +87,7 @@
       systemctl start --no-block cliproxyapi.service claude-code-gateway.service
 
       # a busy traefik can stop serving tls while its unit stays active
-      if ! ${pkgs.curl}/bin/curl --cacert ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt --noproxy '*' --silent --fail --max-time 4 --resolve cliproxyapi.${config.networking.domain}:443:127.0.0.1 https://cliproxyapi.${config.networking.domain}/healthz >/dev/null; then
+      if ! ${lib.getExe pkgs.curl} --cacert ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt --noproxy '*' --silent --fail --max-time 4 --resolve cliproxyapi.${config.networking.domain}:443:127.0.0.1 https://cliproxyapi.${config.networking.domain}/healthz >/dev/null; then
         systemctl restart --no-block traefik.service
       fi
     '';

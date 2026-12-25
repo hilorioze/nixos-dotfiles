@@ -2,9 +2,9 @@ _final: prev: {
   pythonPackagesExtensions =
     prev.pythonPackagesExtensions
     ++ [
-      (python-final: python-prev: {
-        pytapo = python-prev.pytapo.overridePythonAttrs (oldAttrs: {
-          dependencies = oldAttrs.dependencies ++ [python-final.aiofiles]; # the downloader imports it without the package declaring it
+      (pythonFinal: pythonPrev: {
+        pytapo = pythonPrev.pytapo.overridePythonAttrs (oldAttrs: {
+          dependencies = oldAttrs.dependencies ++ [pythonFinal.aiofiles]; # the downloader imports it without the package declaring it
         });
       })
     ];

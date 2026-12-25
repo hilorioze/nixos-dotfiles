@@ -13,7 +13,7 @@
   importPath = "/mnt/surveillance-import";
 in {
   sops.secrets = let
-    tapoRecordingsSecret = {restartUnits = ["tapo-recordings.service"];};
+    tapoRecordingsSecret.restartUnits = ["tapo-recordings.service"];
   in {
     "credentials/tapo/terminal-uuid" = tapoRecordingsSecret;
     "credentials/tapo/cloud-username" = tapoRecordingsSecret;

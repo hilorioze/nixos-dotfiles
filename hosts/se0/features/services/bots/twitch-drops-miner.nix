@@ -5,19 +5,17 @@
   pkgs,
   # keep-sorted end
   ...
-}: let
+}: {
   # each also needs its dns record and its block in `authentik/twitch-drops-miner.yaml`
-  users = [
-    # keep-sorted start
-    "caligula"
-    "hilorioze"
-    "zikkk"
-    # keep-sorted end
-  ];
-
-  userContainersList =
-    map (name: {
-      "twitch-drops-miner-${name}" = {
+  virtualisation.oci-containers.containers =
+    lib.genAttrs' [
+      # keep-sorted start
+      "caligula"
+      "hilorioze"
+      "zikkk"
+      # keep-sorted end
+    ] (name:
+      lib.nameValuePair "twitch-drops-miner-${name}" {
         image = "docker.io/dungfu/twitch-drops-miner:latest@sha256:0f30e4243f80288470153c9d40bbc4f8ef48347b775d265667d1b5119cccaede";
 
         # workaround for `PermissionError: [Errno 13] Permission denied: '/TwitchDropsMiner/config/cookies.jar'`
@@ -79,11 +77,7 @@
 
           "--health-on-failure=kill" # let systemd restart the container when the backend fails
         ];
-      };
-    })
-    users;
-in {
-  virtualisation.oci-containers.containers = lib.attrsets.mergeAttrsList userContainersList;
+      });
 
   systemd.tmpfiles.rules = [
     "d /tmp/twitch-drops-miner-cache 2777 nobody nogroup -" # workaround for `Error: statfs /tmp/twitch-drops-miner-cache: no such file or directory`

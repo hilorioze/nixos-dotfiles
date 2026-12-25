@@ -7,59 +7,61 @@
   # keep-sorted end
   ...
 }: {
-  sops.secrets = let
-    cliproxyapiSecret.restartUnits = ["cliproxyapi.service"];
-  in
-    {
-      "services/cliproxyapi/management-key".restartUnits = [
+  sops = {
+    secrets = let
+      cliproxyapiSecret.restartUnits = ["cliproxyapi.service"];
+    in
+      {
+        "services/cliproxyapi/management-key".restartUnits = [
+          # keep-sorted start
+          "cliproxyapi-cooldown-reset.service"
+          "cliproxyapi-quotas.service"
+          "cliproxyapi-warmup.service"
+          "cliproxyapi.service"
+          # keep-sorted end
+        ];
+
         # keep-sorted start
-        "cliproxyapi-cooldown-reset.service"
-        "cliproxyapi-quotas.service"
-        "cliproxyapi-warmup.service"
-        "cliproxyapi.service"
+        "services/cliproxyapi/low-priority-accounts/claude/danil" = {};
+        "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
+        "services/cliproxyapi/unwarmed-accounts/claude/danil" = {};
         # keep-sorted end
-      ];
 
-      # keep-sorted start
-      "services/cliproxyapi/low-priority-accounts/claude/danil" = {};
-      "services/cliproxyapi/low-priority-accounts/claude/zikkk" = {};
-      "services/cliproxyapi/unwarmed-accounts/claude/danil" = {};
-      # keep-sorted end
+        "credentials/openrouter/api-key" = cliproxyapiSecret;
 
-      "credentials/openrouter/api-key" = cliproxyapiSecret;
+        # keep-sorted start
+        "services/cliproxyapi/users/alex/inference-key" = cliproxyapiSecret;
+        "services/cliproxyapi/users/danil/inference-key" = cliproxyapiSecret;
+        "services/cliproxyapi/users/hilorioze/inference-key" = cliproxyapiSecret;
+        # keep-sorted end
+      }
+      // lib.mapAttrs' (name: _machine: lib.nameValuePair "services/cliproxyapi/users/hermes-${name}/inference-key" cliproxyapiSecret) config.virtualisation.agentbox.machines;
 
-      # keep-sorted start
-      "services/cliproxyapi/users/alex/inference-key" = cliproxyapiSecret;
-      "services/cliproxyapi/users/danil/inference-key" = cliproxyapiSecret;
-      "services/cliproxyapi/users/hilorioze/inference-key" = cliproxyapiSecret;
-      # keep-sorted end
-    }
-    // lib.mapAttrs' (name: _machine: lib.nameValuePair "services/cliproxyapi/users/hermes-${name}/inference-key" cliproxyapiSecret) config.virtualisation.agentbox.machines;
+    templates = {
+      "services/cliproxyapi/low-priority-accounts.json" = {
+        content = builtins.toJSON {
+          # in spending order, from priority `0` down, below dynamically ranked accounts
+          claude = [
+            config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/zikkk"
+            config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/danil"
+          ];
 
-  sops.templates = {
-    "services/cliproxyapi/low-priority-accounts.json" = {
-      content = builtins.toJSON {
-        # in spending order, from priority `0` down, below dynamically ranked accounts
-        claude = [
-          config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/zikkk"
-          config.sops.placeholder."services/cliproxyapi/low-priority-accounts/claude/danil"
-        ];
+          codex = [
+            "norecha.ris@gmail.com plus"
+            "norecha.ris@gmail.com"
+          ];
+        };
 
-        codex = [
-          "norecha.ris@gmail.com plus"
-          "norecha.ris@gmail.com"
-        ];
+        restartUnits = ["cliproxyapi-warmup.service"];
       };
 
-      restartUnits = ["cliproxyapi-warmup.service"];
-    };
+      "services/cliproxyapi/unwarmed-accounts.json" = {
+        content = builtins.toJSON {
+          claude = [config.sops.placeholder."services/cliproxyapi/unwarmed-accounts/claude/danil"];
+        };
 
-    "services/cliproxyapi/unwarmed-accounts.json" = {
-      content = builtins.toJSON {
-        claude = [config.sops.placeholder."services/cliproxyapi/unwarmed-accounts/claude/danil"];
+        restartUnits = ["cliproxyapi-warmup.service"];
       };
-
-      restartUnits = ["cliproxyapi-warmup.service"];
     };
   };
 

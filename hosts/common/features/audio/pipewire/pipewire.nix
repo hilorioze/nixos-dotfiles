@@ -4,8 +4,11 @@
 
     pulse.enable = true;
 
-    alsa.enable = true;
-    alsa.support32Bit = true;
+    alsa = {
+      enable = true;
+
+      support32Bit = true;
+    };
 
     # wireplumber keys saved stream volume and mute by `media.role` before the app, and sdl and openal soft tag every stream `Game`, so muting one app mutes the others; key them by the app
     wireplumber.extraConfig."51-stream-restore-per-app"."stream.rules" = [

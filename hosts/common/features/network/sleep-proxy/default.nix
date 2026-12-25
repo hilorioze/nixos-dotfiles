@@ -227,11 +227,11 @@ in {
 
           ExecStart = let
             sleepProxy = pkgs.writers.writePython3 "sleep-proxy" {
-              libraries = [
+              libraries = with pkgs; [
                 # keep-sorted start
-                pkgs.atomic-file
-                pkgs.python3Packages.zeroconf
-                pkgs.tailnet-wake
+                atomic-file
+                python3Packages.zeroconf
+                tailnet-wake
                 # keep-sorted end
               ];
 

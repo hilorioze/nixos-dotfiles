@@ -30,11 +30,7 @@
         }
       ];
 
-      vhosts = [
-        {
-          name = "/";
-        }
-      ];
+      vhosts = [{name = "/";}];
 
       permissions = [
         {

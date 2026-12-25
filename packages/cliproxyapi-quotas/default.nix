@@ -19,9 +19,5 @@
 } (builtins.readFile ./cliproxyapi-quotas.py)).overrideAttrs (oldAttrs: {
   passthru.skipUpdate = true; # the script lives in this repository
 
-  meta =
-    oldAttrs.meta
-    // {
-      platforms = ["aarch64-linux"];
-    };
+  meta = oldAttrs.meta // {platforms = ["aarch64-linux"];};
 })

@@ -19,7 +19,7 @@
     };
 
     coredns.config = let
-      domain = config.networking.domain;
+      inherit (config.networking) domain;
 
       lanHostNames = [
         # keep-sorted start

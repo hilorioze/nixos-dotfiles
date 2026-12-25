@@ -1,7 +1,9 @@
 {
+  # keep-sorted start
   lib',
   lib,
   pkgs,
+  # keep-sorted end
   ...
 }: let
   displayWatch = pkgs.writers.writePython3 "display-watch" {

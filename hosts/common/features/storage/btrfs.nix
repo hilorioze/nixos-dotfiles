@@ -7,34 +7,32 @@
     content = {
       type = "gpt";
 
-      partitions = {
-        root = {
-          size = "100%";
+      partitions.root = {
+        size = "100%";
 
-          content = {
-            type = "btrfs";
+        content = {
+          type = "btrfs";
 
-            subvolumes = let
-              mountOptions = [
-                # keep-sorted start
-                "compress=zstd"
-                "noatime"
-                # keep-sorted end
-              ];
-            in {
-              # keep-sorted start block=yes newline_separated=yes
-              # a subvolume of its own stays out of snapshots of `/`
-              "/nix" = {
-                mountpoint = "/nix";
-                inherit mountOptions;
-              };
-
-              "/root" = {
-                mountpoint = "/";
-                inherit mountOptions;
-              };
+          subvolumes = let
+            mountOptions = [
+              # keep-sorted start
+              "compress=zstd"
+              "noatime"
               # keep-sorted end
+            ];
+          in {
+            # keep-sorted start block=yes newline_separated=yes
+            # a subvolume of its own stays out of snapshots of `/`
+            "/nix" = {
+              mountpoint = "/nix";
+              inherit mountOptions;
             };
+
+            "/root" = {
+              mountpoint = "/";
+              inherit mountOptions;
+            };
+            # keep-sorted end
           };
         };
       };

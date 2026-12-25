@@ -90,9 +90,7 @@
     nonSteamApps."Beat Saber 1.40.8" = let
       bsManagerBasePath = "/var/lib/games/BSManager";
 
-      instance = "1.40.8";
-
-      instancePath = "${bsManagerBasePath}/BSInstances/${instance}";
+      instancePath = "${bsManagerBasePath}/BSInstances/1.40.8";
     in {
       target = "${pkgs.proton-ge-bin.steamcompattool}/proton";
 
@@ -108,7 +106,7 @@
         SteamGameId = appId;
         SteamOverlayGameId = appId;
 
-        STEAM_COMPAT_CLIENT_INSTALL_PATH = "/home/hilorioze/.steam/steam";
+        STEAM_COMPAT_CLIENT_INSTALL_PATH = "${config.home.homeDirectory}/.steam/steam";
         STEAM_COMPAT_DATA_PATH = "${bsManagerBasePath}/SharedContent/compatdata";
         STEAM_COMPAT_INSTALL_PATH = instancePath;
 

@@ -5,36 +5,15 @@
   pkgs,
   # keep-sorted end
   ...
-}: let
-  # keep-sorted start
-  philoneDeviceId = "3c39d0014de044478492ce9d79f698ae";
-  puestDeviceId = "cc2dd4a39909421a9c516adfe2428e5a";
-  # keep-sorted end
-in {
+}: {
   imports = [../../../common/features/network/kdeconnect.nix];
 
   sops.secrets."apps/kdeconnect/private-key".path = "${config.xdg.configHome}/kdeconnect/privateKey.pem";
 
-  services.kdeconnect.trustedDevices = let
-    mkTrustedDevice = {
-      # keep-sorted start
-      certificate,
-      name,
-      type,
-      # keep-sorted end
-    }: {
-      inherit type;
-
-      inherit name;
-
-      protocolVersion = 8;
-
-      # keep the PEM readable in the code, but store it as a single INI value; `QSettings` decodes `\n` on read
-      certificate = builtins.replaceStrings ["\n"] ["\\n"] certificate;
-    };
-  in {
+  # the hosts add each other to these
+  services.kdeconnect.trustedDevices = {
     # keep-sorted start block=yes newline_separated=yes
-    ${philoneDeviceId} = mkTrustedDevice {
+    "3c39d0014de044478492ce9d79f698ae" = {
       type = "phone";
 
       name = "philone";
@@ -54,7 +33,7 @@ in {
       '';
     };
 
-    ${puestDeviceId} = mkTrustedDevice {
+    "cc2dd4a39909421a9c516adfe2428e5a" = {
       type = "tablet";
 
       name = "puest";
@@ -76,33 +55,35 @@ in {
     # keep-sorted end
   };
 
-  xdg.configFile = {
-    "kdeconnect/config".source = (pkgs.formats.ini {}).generate "kdeconnect-config.ini" {
-      General = {
-        keyAlgorithm = "EC";
+  xdg.configFile =
+    {
+      "kdeconnect/config".source = (pkgs.formats.ini {}).generate "kdeconnect-config.ini" {
+        General = {
+          keyAlgorithm = "EC";
 
-        disabled_providers = "AsyncLinkProvider"; # disable the bluetooth link provider: not used, keeps the adapter discovering all the time and significantly slows down other connections
+          disabled_providers = "AsyncLinkProvider"; # disable the bluetooth link provider: not used, keeps the adapter discovering all the time and significantly slows down other connections
+        };
       };
-    };
 
-    "kdeconnect/trusted_devices".source = (pkgs.formats.ini {}).generate "kdeconnect-trusted_devices.ini" config.services.kdeconnect.trustedDevices; # the hosts add each other to these
+      "kdeconnect/trusted_devices".source = (pkgs.formats.ini {}).generate "kdeconnect-trusted_devices.ini" (lib.mapAttrs (_: device:
+          device
+          // {
+            protocolVersion = 8;
 
-    # keep-sorted start block=yes newline_separated=yes
-    "kdeconnect/${philoneDeviceId}/config".source = (pkgs.formats.ini {}).generate "kdeconnect-philone-config.ini" {
-      Plugins = {
-        kdeconnect_mpriscontrolEnabled = false;
-        kdeconnect_mprisremoteEnabled = false;
-      };
-    };
-
-    "kdeconnect/${puestDeviceId}/config".source = (pkgs.formats.ini {}).generate "kdeconnect-puest-config.ini" {
-      Plugins = {
-        kdeconnect_mpriscontrolEnabled = false;
-        kdeconnect_mprisremoteEnabled = false;
-      };
-    };
-    # keep-sorted end
-  };
+            certificate = builtins.replaceStrings ["\n"] ["\\n"] device.certificate; # a single INI value; `QSettings` decodes `\n` on read
+          })
+        config.services.kdeconnect.trustedDevices);
+    }
+    // lib.mapAttrs' (id: device:
+      lib.nameValuePair "kdeconnect/${id}/config" {
+        source = (pkgs.formats.ini {}).generate "kdeconnect-${device.name}-config.ini" {
+          Plugins = {
+            kdeconnect_mpriscontrolEnabled = false;
+            kdeconnect_mprisremoteEnabled = false;
+          };
+        };
+      })
+    config.services.kdeconnect.trustedDevices;
 
   # the private key comes from sops-nix, which decrypts it a few seconds into the session; started earlier, kdeconnect runs on a throwaway key and drops trusted devices
   systemd.user.services.kdeconnect.Unit = {

@@ -1,33 +1,22 @@
-{lib, ...}: let
-  trustedDeviceType =
-    with lib;
-    with types;
-      submodule (_: {
+{lib, ...}: {
+  options.services.kdeconnect.trustedDevices = lib.mkOption {
+    type = with lib.types;
+      attrsOf (submodule {
         options = {
-          name = mkOption {
+          name = lib.mkOption {
             type = str;
           };
 
-          type = mkOption {
+          type = lib.mkOption {
             type = str;
           };
 
-          protocolVersion = mkOption {
-            type = int;
-          };
-
-          certificate = mkOption {
+          certificate = lib.mkOption {
             type = str;
           };
         };
       });
 
-  trustedDevicesType = with lib.types; attrsOf trustedDeviceType;
-in
-  with lib; {
-    options.services.kdeconnect.trustedDevices = mkOption {
-      type = trustedDevicesType;
-
-      default = {};
-    };
-  }
+    default = {};
+  };
+}
