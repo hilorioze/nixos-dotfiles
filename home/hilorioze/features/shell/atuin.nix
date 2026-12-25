@@ -16,4 +16,10 @@
       ai.enabled = false;
     };
   };
+
+  # the encryption key comes from sops-nix, which decrypts it a few seconds into the session; started earlier, the daemon fails until the key is there
+  systemd.user.services.atuin-daemon.Unit = {
+    After = ["sops-nix.service"];
+    Wants = ["sops-nix.service"];
+  };
 }
