@@ -15,6 +15,7 @@
     ../../../../common/features/gaming/steam.nix
     ../../../../common/features/hardware/thermalmonitor.nix
     ../../../../common/features/media/spectacle.nix
+    ../../../../common/features/network/ssh/access-point.nix
     ../../../../common/features/network/ssh/home-router.nix
     ../../../../common/features/network/ssh/philips-tv.nix
     ../../../../common/features/productivity/kcalc.nix
