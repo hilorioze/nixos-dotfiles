@@ -8,22 +8,14 @@
   home.file.".ssh/known_hosts" = {
     force = true;
 
-    text = let
-      mkKnownHostLine = nixosConfiguration: path: "${nixosConfiguration.config.networking.fqdn} ${builtins.readFile path}";
-    in ''
+    text = ''
       github.com,gist.github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
 
-      ${mkKnownHostLine outputs.nixosConfigurations.lelonix ../../../../hosts/lelonix/ssh_host_ed25519_key.pub}
-      ${mkKnownHostLine outputs.nixosConfigurations.hilonix ../../../../hosts/hilonix/ssh_host_ed25519_key.pub}
+      ${lib.concatMapStringsSep "\n" (name: "${outputs.nixosConfigurations.${name}.config.networking.fqdn} ${lib.trim (builtins.readFile ../../../../hosts/${name}/ssh_host_ed25519_key.pub)}") (lib.attrNames outputs.deploy.nodes)}
+      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: "${name}.${outputs.nixosConfigurations.se0.config.virtualisation.agentbox.domain} ${machine.sshHostKey}") outputs.nixosConfigurations.se0.config.virtualisation.agentbox.machines)}
 
       cex.hilorioze.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJFgvannOBsGfTS9JC3hTXRDOmZ47kp6WLfTm6puN/IB
-      ${mkKnownHostLine outputs.nixosConfigurations.cex-nixos ../../../../hosts/cex-nixos/ssh_host_ed25519_key.pub}
       fakesynology.hilorioze.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL48Td3OYp1cNPORvthU7HCERDli4Zfhsuh2NvnvSB8H
-      ${mkKnownHostLine outputs.nixosConfigurations.fakesynology-nixos ../../../../hosts/fakesynology-nixos/ssh_host_ed25519_key.pub}
-      ${mkKnownHostLine outputs.nixosConfigurations.de0 ../../../../hosts/de0/ssh_host_ed25519_key.pub}
-      ${mkKnownHostLine outputs.nixosConfigurations.hel0 ../../../../hosts/hel0/ssh_host_ed25519_key.pub}
-      ${mkKnownHostLine outputs.nixosConfigurations.se0 ../../../../hosts/se0/ssh_host_ed25519_key.pub}
-      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: machine: "${name}.${outputs.nixosConfigurations.se0.config.virtualisation.agentbox.domain} ${machine.sshHostKey}") outputs.nixosConfigurations.se0.config.virtualisation.agentbox.machines)}
 
       node0.rayttage.net ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHXciAYeEmJZU2PwXBXamfoa/BGDJhry9elTZWOaEsNl
     '';
