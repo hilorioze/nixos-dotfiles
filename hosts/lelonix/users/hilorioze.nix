@@ -8,7 +8,7 @@
     "libvirtd"
     "networkmanager"
     "steam-library"
-    "tss" # required by ssh-tpm-agent and age-plugin-tpm
+    "tss" # required by age-plugin-tpm
     "uinput" # required by deadlocked
     # keep-sorted end
   ];

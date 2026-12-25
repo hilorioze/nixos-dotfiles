@@ -6,13 +6,18 @@
   # keep-sorted end
   ...
 }: {
-  sops.secrets."credentials/ssh/fido2/private-key" = {};
+  sops.secrets = {
+    # keep-sorted start
+    "credentials/ssh/agent/private-key" = {};
+    "credentials/ssh/fido2/private-key" = {};
+    # keep-sorted end
+  };
 
   programs.ssh = {
     settings = {
-      "*".IdentityFile = config.sops.secrets."credentials/ssh/fido2/private-key".path; # offer the fido2 key before ssh-tpm-agent's tpm key, which `deployer` accepts without a touch
+      "*".IdentityFile = config.sops.secrets."credentials/ssh/fido2/private-key".path;
 
-      "Match user agent".IdentityAgent = "\${XDG_RUNTIME_DIR}/ssh-tpm-agent.sock"; # log in as `agent` with its tpm key in any session
+      "Match user agent".IdentityFile = config.sops.secrets."credentials/ssh/agent/private-key".path;
     };
 
     # use direct fido2 signing in tty sessions so ssh can read the pin from the tty
@@ -22,11 +27,7 @@
     '';
   };
 
-  services = {
-    ssh-agent.enable = true;
-
-    ssh-tpm-agent.enable = true;
-  };
+  services.ssh-agent.enable = true;
 
   systemd.user.services = {
     ssh-agent.Service.Environment = let
