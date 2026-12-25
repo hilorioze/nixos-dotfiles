@@ -24,6 +24,7 @@
     ../../common/features/hardware/uinput.nix
     ../../common/features/hardware/usbutils.nix
     ../../common/features/media/gpu-screen-recorder.nix
+    ../../common/features/network/arp-scan.nix
     ../../common/features/network/avahi.nix
     ../../common/features/network/cloudflare-ddns.nix
     ../../common/features/network/discovery-replies.nix
