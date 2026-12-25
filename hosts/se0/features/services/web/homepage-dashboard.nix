@@ -1,6 +1,7 @@
 {
   # keep-sorted start
   config,
+  lib,
   outputs,
   # keep-sorted end
   ...
@@ -35,25 +36,19 @@
           mkService "Traefik (${hostName})" "traefik.svg" "https://traefik.${fqdn}";
       in [
         {
-          Infrastructure = [
-            # keep-sorted start block=yes newline_separated=yes case=no by_regex=(?:mkService\s+"|\(mk)([^"\s]+)
-            (mkService "Authentik" "authentik.svg" "https://idm.${config.networking.domain}")
+          Infrastructure =
+            [
+              # keep-sorted start block=yes newline_separated=yes case=no by_regex=mkService\s+"([^"]+)
+              (mkService "Authentik" "authentik.svg" "https://idm.${config.networking.domain}")
 
-            (mkService "Gatus" "gatus.svg" "https://status.${config.networking.domain}")
+              (mkService "Gatus" "gatus.svg" "https://status.${config.networking.domain}")
 
-            (mkService "Grafana" "grafana.svg" outputs.nixosConfigurations.se0.config.services.grafana.settings.server.root_url)
+              (mkService "Grafana" "grafana.svg" outputs.nixosConfigurations.se0.config.services.grafana.settings.server.root_url)
 
-            (mkService "Synology DSM" "synology.svg" "https://fakesynology.${config.networking.domain}")
-
-            (mkTraefikDashboardService outputs.nixosConfigurations.de0)
-
-            (mkTraefikDashboardService outputs.nixosConfigurations.fakesynology-nixos)
-
-            (mkTraefikDashboardService outputs.nixosConfigurations.hel0)
-
-            (mkTraefikDashboardService outputs.nixosConfigurations.se0)
-            # keep-sorted end
-          ];
+              (mkService "Synology DSM" "synology.svg" "https://fakesynology.${config.networking.domain}")
+              # keep-sorted end
+            ]
+            ++ lib.mapAttrsToList (_: mkTraefikDashboardService) (lib.filterAttrs (_: host: host.config.services.traefik.enable) outputs.nixosConfigurations);
         }
 
         {
