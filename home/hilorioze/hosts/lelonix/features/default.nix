@@ -16,6 +16,7 @@
     ../../../../common/features/hardware/thermalmonitor.nix
     ../../../../common/features/media/spectacle.nix
     ../../../../common/features/network/ssh/home-router.nix
+    ../../../../common/features/network/ssh/philips-tv.nix
     ../../../../common/features/productivity/kcalc.nix
     ../../../../common/features/productivity/onlyoffice.nix
     ../../../../common/features/virtualisation/virt-manager.nix

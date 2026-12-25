@@ -21,6 +21,7 @@
     ../../../../common/features/media/spectacle.nix
     ../../../../common/features/network/kdeconnect.nix
     ../../../../common/features/network/ssh/home-router.nix
+    ../../../../common/features/network/ssh/philips-tv.nix
     ../../../../common/features/productivity/kcalc.nix
     ../../../../common/features/productivity/onlyoffice.nix
     ../../../../common/features/security/keepassxc.nix
