@@ -95,6 +95,7 @@
     ../../../features/media/losslesscut.nix
     ../../../features/media/mousai.nix
     ../../../features/media/pear-desktop.nix
+    ../../../features/media/philips-tv.nix
     ../../../features/media/yt-dlp.nix
     ../../../features/network/curl-impersonate.nix
     ../../../features/network/kdeconnect.nix
