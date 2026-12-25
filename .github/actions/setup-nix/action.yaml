@@ -40,4 +40,4 @@ runs:
           fi
 
           printf 'EOF\n'
-        } >> $GITHUB_ENV
+        } >>$GITHUB_ENV

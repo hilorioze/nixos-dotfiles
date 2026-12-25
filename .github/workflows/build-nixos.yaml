@@ -69,7 +69,7 @@ jobs:
             include=$(jq --compact-output --arg target_configurations "$TARGET_CONFIGURATIONS" 'map(select(.configuration | IN($target_configurations | splits(", *"))))' <<<$include)
           fi
 
-          printf 'target-configurations={"include": %s}\n' "$include" >> $GITHUB_OUTPUT
+          printf 'target-configurations={"include": %s}\n' "$include" >>$GITHUB_OUTPUT
 
   build-configurations:
     needs: collect-targets
@@ -101,7 +101,7 @@ jobs:
           result=$(nix eval --raw .#nixosConfigurations.${{ matrix.configuration }}.config.system.build.toplevel)
 
           if nix path-info --store https://nix-cache.hilorioze.com $result; then
-            printf 'cached=true\n' >> $GITHUB_OUTPUT
+            printf 'cached=true\n' >>$GITHUB_OUTPUT
           fi
 
       - if: steps.query-cache.outputs.cached != 'true'

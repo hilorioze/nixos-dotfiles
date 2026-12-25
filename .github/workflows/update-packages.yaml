@@ -76,18 +76,18 @@ jobs:
             printf "| \`%s\` | \`%s\` | \`%s\` |\n" \
               $package \
               $old_version \
-              $new_version >> $table
+              $new_version >>$table
 
             printf "\nUpdates \`%s\` from \`%s\` to \`%s\`\n\n" \
               $package \
               $old_version \
-              $new_version >> $details
+              $new_version >>$details
 
             sed \
               --quiet \
               --expression 's|^Diff: \(.*\)$|- [Diff](\1)|p' \
               --expression 's|^Changelog: \(.*\)$|- [Changelog](\1)|p' \
-              $message >> $details
+              $message >>$details
           done
 
           update_count=$(wc --lines <$table)
@@ -105,9 +105,9 @@ jobs:
             cat $table
 
             cat $details
-          } > $body
+          } >$body
 
-          printf 'body-path=%s\n' $body >> $GITHUB_OUTPUT
+          printf 'body-path=%s\n' $body >>$GITHUB_OUTPUT
 
       - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:

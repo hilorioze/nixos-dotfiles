@@ -45,7 +45,7 @@ jobs:
         run: |
           target_nodes=$(git show --no-patch --format=%B | sed --quiet 's/^Deploy: //p')
 
-          printf 'target-nodes=%s\n' "$target_nodes" >> $GITHUB_OUTPUT
+          printf 'target-nodes=%s\n' "$target_nodes" >>$GITHUB_OUTPUT
 
       - if: inputs['target-nodes'] || steps.read-commit-message.outputs['target-nodes']
         uses: ./.github/actions/setup-nix
@@ -84,7 +84,7 @@ jobs:
             include=$(jq --compact-output --arg target_nodes "$TARGET_NODES" 'map(select(.node | IN($target_nodes | splits(", *"))))' <<<$include)
           fi
 
-          printf 'target-nodes={"include": %s}\n' "$include" >> $GITHUB_OUTPUT
+          printf 'target-nodes={"include": %s}\n' "$include" >>$GITHUB_OUTPUT
 
   deploy-nodes:
     needs: collect-targets

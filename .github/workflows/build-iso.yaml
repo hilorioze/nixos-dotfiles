@@ -50,7 +50,7 @@ jobs:
             if [[ ${{ github.event_name }} != pull_request ]]; then
               printf 'content_hash=%s\n' $(nix hash path --type sha256 --base32 $result)
             fi
-          } >> $GITHUB_OUTPUT
+          } >>$GITHUB_OUTPUT
 
       - if: github.event_name != 'pull_request'
         env:

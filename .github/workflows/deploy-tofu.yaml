@@ -42,7 +42,7 @@ jobs:
 
       - id: collect-targets
         run: |
-          printf 'target-configurations=%s\n' "$(find tofu -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | jq --raw-input --slurp --compact-output 'split("\n")[:-1] | {include: map({configuration: .})}')" >> $GITHUB_OUTPUT
+          printf 'target-configurations=%s\n' "$(find tofu -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | jq --raw-input --slurp --compact-output 'split("\n")[:-1] | {include: map({configuration: .})}')" >>$GITHUB_OUTPUT
 
   deploy-configurations:
     needs: collect-targets
@@ -76,7 +76,7 @@ jobs:
 
       - uses: ./.github/actions/setup-nix
 
-      - run: printf '%s/bin\n' "$(nix run .#devenv -- build languages.opentofu.package | jq --raw-output '."languages.opentofu.package"')" >> $GITHUB_PATH
+      - run: printf '%s/bin\n' "$(nix run .#devenv -- build languages.opentofu.package | jq --raw-output '."languages.opentofu.package"')" >>$GITHUB_PATH
 
       - run: tofu -chdir=tofu/${{ matrix.configuration }} init -input=false
 

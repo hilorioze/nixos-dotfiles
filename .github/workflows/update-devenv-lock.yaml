@@ -85,9 +85,9 @@ jobs:
                 "\nUpdates [`\(.name)`](\(.url)) from [`\(.old_rev[:7])`](\(.url)/commit/\(.old_rev)) to [`\(.new_rev[:7])`](\(.url)/commit/\(.new_rev))\n\n" +
                 "- [Diff](\(.url)/compare/\(.old_rev)...\(.new_rev))"
               ) | join("\n"))
-            ' > $body
+            ' >$body
 
-          printf 'body-path=%s\n' $body >> $GITHUB_OUTPUT
+          printf 'body-path=%s\n' $body >>$GITHUB_OUTPUT
 
       - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:

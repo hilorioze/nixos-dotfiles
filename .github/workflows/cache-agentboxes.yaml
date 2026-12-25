@@ -35,7 +35,7 @@ jobs:
             }) (builtins.attrNames machines)
           ')
 
-          printf 'machines=%s\n' "$machines" >> $GITHUB_OUTPUT
+          printf 'machines=%s\n' "$machines" >>$GITHUB_OUTPUT
 
   # the system an agentbox installs on its first boot, so se0 and the host vm checks download it instead of building it
   cache-machines:
@@ -74,7 +74,7 @@ jobs:
           result=$(nix eval --raw $AGENTBOX_TOPLEVEL)
 
           if nix path-info --store https://nix-cache.hilorioze.com $result; then
-            printf 'cached=true\n' >> $GITHUB_OUTPUT
+            printf 'cached=true\n' >>$GITHUB_OUTPUT
           fi
 
       - if: steps.query-cache.outputs.cached != 'true'

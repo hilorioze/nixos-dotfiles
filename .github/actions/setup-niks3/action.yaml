@@ -51,7 +51,7 @@ runs:
     - if: steps.fetch-niks3-bin.outputs.niks3_bin
       id: push-command
       shell: bash
-      run: printf 'push=%s push --server-url %s --auth-token-script "%s"\n' ${{ steps.fetch-niks3-bin.outputs.niks3_bin }} ${{ inputs.server-url }} "${{ steps.niks3.outputs.auth-token-script }}" >> $GITHUB_OUTPUT
+      run: printf 'push=%s push --server-url %s --auth-token-script "%s"\n' ${{ steps.fetch-niks3-bin.outputs.niks3_bin }} ${{ inputs.server-url }} "${{ steps.niks3.outputs.auth-token-script }}" >>$GITHUB_OUTPUT
 
     # cache the built niks3 so later runs can reuse it
     - if: steps.fetch-niks3-bin.outputs.niks3_bin

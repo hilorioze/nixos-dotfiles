@@ -74,7 +74,7 @@ jobs:
             include=$(jq --compact-output --arg target_packages "$TARGET_PACKAGES" 'map(select(.package | IN($target_packages | splits(", *"))))' <<<$include)
           fi
 
-          printf 'target-packages={"include": %s}\n' "$include" >> $GITHUB_OUTPUT
+          printf 'target-packages={"include": %s}\n' "$include" >>$GITHUB_OUTPUT
 
   build-packages:
     needs: collect-targets
@@ -108,7 +108,7 @@ jobs:
           result=$(nix eval --impure --raw .#packages.${{ matrix.system }}.${{ matrix.package }})
 
           if nix path-info --store https://nix-cache.hilorioze.com $result; then
-            printf 'cached=true\n' >> $GITHUB_OUTPUT
+            printf 'cached=true\n' >>$GITHUB_OUTPUT
           fi
 
       - if: steps.query-cache.outputs.cached != 'true'

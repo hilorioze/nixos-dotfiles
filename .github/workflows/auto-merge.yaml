@@ -57,7 +57,7 @@ jobs:
                 )
               ) |
               "number=\(.number)"
-            ' >> $GITHUB_OUTPUT
+            ' >>$GITHUB_OUTPUT
 
       - if: steps.resolve-pull-request.outputs.number
         env:
@@ -185,7 +185,7 @@ jobs:
               }
             ]')
 
-          printf 'pull-requests=%s\n' "$pull_requests" >> $GITHUB_OUTPUT
+          printf 'pull-requests=%s\n' "$pull_requests" >>$GITHUB_OUTPUT
 
   # evaluates the code of dependency updates, so it gets no secrets
   evaluate-conditions:
@@ -225,7 +225,7 @@ jobs:
               jq --compact-output --slurp .
           )
 
-          printf 'due=%s\n' $due >> $GITHUB_OUTPUT
+          printf 'due=%s\n' $due >>$GITHUB_OUTPUT
 
   merge-conditional:
     needs:
