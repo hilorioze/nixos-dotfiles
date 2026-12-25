@@ -31,13 +31,10 @@ resource "cloudflare_dns_record" "server_ipv6" {
 
 # wildcard for `<service>.${config.networking.fqdn}`
 resource "cloudflare_dns_record" "host_services" {
-  for_each = toset([
+  for_each = setunion(keys(local.servers), [
     # keep-sorted start
     "cex-nixos",
-    "de0",
     "fakesynology-nixos",
-    "hel0",
-    "se0",
     # keep-sorted end
   ])
 
