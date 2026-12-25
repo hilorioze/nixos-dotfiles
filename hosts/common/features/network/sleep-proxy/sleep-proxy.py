@@ -262,12 +262,10 @@ def receive_arp(arp_socket: socket.socket) -> None:
         assign(socket.inet_ntoa(sender_address), mac=owner)
 
 
-def receive_announcement(connection: socket.socket, *, address: str, arguments: argparse.Namespace) -> None:
+def receive_announcement(connection: socket.socket, *, sender: str | None, arguments: argparse.Namespace) -> None:
     with connection:
         connection.settimeout(CONFIRMATION_SECONDS)  # a stalled sender would keep the thread forever
         payload: bytes = b"".join(iter(lambda: connection.recv(65536), b""))
-
-    sender: str | None = host_names.get(address)  # the tailnet vouches for its source addresses
 
     # another proxy confirms taking a host
     if sender in arguments.proxy:
@@ -284,8 +282,11 @@ def receive_announcement(connection: socket.socket, *, address: str, arguments: 
 def accept_announcement(announcement_socket: socket.socket, *, arguments: argparse.Namespace) -> None:
     connection, (address, _) = announcement_socket.accept()
 
+    # the tailnet vouches for its source addresses; `fetch_hosts` empties the names while it runs, so a thread could miss them
+    sender: str | None = host_names.get(address)
+
     # a stalled or broken announcement ends only its own thread
-    Thread(target=receive_announcement, args=[connection], kwargs={"address": address, "arguments": arguments}).start()
+    Thread(target=receive_announcement, args=[connection], kwargs={"sender": sender, "arguments": arguments}).start()
 
 
 def receive_trigger(trigger_socket: socket.socket, *, lan_interface: str) -> None:
