@@ -22,6 +22,7 @@
     ../../../../common/features/network/kdeconnect.nix
     ../../../../common/features/network/ssh/access-point.nix
     ../../../../common/features/network/ssh/home-router.nix
+    ../../../../common/features/network/ssh/mr600.nix
     ../../../../common/features/network/ssh/philips-tv.nix
     ../../../../common/features/productivity/kcalc.nix
     ../../../../common/features/productivity/onlyoffice.nix
