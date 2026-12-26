@@ -21,14 +21,14 @@
 }: let
   pname = "yaas";
 
-  version = "0-unstable-2026-12-14";
+  version = "0-unstable-2026-12-24";
 
   src = fetchFromGitHub {
     owner = "skrimix";
     repo = "yaas";
 
-    rev = "09aad16e6a47d67837355aa3b67a0e5bb9a51ce5";
-    hash = "sha256-StmIhWA8u0cELexqTiA+gfv6cHTsNa3YTfjC/3jSSa0=";
+    rev = "27cb3c9a6760c914f5763924c68204d0ce918987";
+    hash = "sha256-Ze6FNNGUl8SS+TeIX3Yngpbx6SuavxdwbWa6eiYZrUQ=";
   };
 
   rustDep = rustPlatform.buildRustPackage {
@@ -40,7 +40,7 @@
 
     buildAndTestSubdir = "native/hub";
 
-    cargoHash = "sha256-tL6nxE0pJOu0lLhhOhWVmdbTK2pTyJy7gTC7lsCY8l0=";
+    cargoHash = "sha256-l0ASLV6IDX/p+GGxDNbvC9oXoXCmg0wm/uTuYftAjeU=";
 
     nativeBuildInputs = [pkg-config];
 

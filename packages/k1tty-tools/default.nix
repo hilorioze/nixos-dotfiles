@@ -14,12 +14,12 @@
 stdenv.mkDerivation (finalAttrs: {
   pname = "k1tty-tools";
 
-  version = "2.1.3";
+  version = "2.1.5";
 
   src = fetchurl {
     url = "https://github.com/quesada-lab/k1tty-tools/releases/download/v${finalAttrs.version}/K1tty.Tools_${finalAttrs.version}_amd64.deb";
 
-    hash = "sha256-v7HAXuS6J0fregVGGDop71GKGL4g7jEHLnpuUjDlLF4=";
+    hash = "sha256-qh9Gmey0Fe19XRyFJyTD3WzHXNEpQ84Tg+7gDNbLb3I=";
   };
 
   strictDeps = true;
