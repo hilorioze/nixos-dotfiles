@@ -123,6 +123,14 @@
 
           sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAsCUk89FxVkMhz695oX5FgXwpQ92g9M6QahTanphJeS";
         }
+
+        {
+          name = "cat";
+
+          preauthKeyPrefix = "gm_dPaWwm7mG";
+
+          sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN4d28k/4wovDJzaYTBhUvHZOe9DtbxcGQVCuVOdcLTV";
+        }
       ]);
   };
 

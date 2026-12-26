@@ -43,6 +43,16 @@ entries:
 
         password: !File /run/credentials/authentik-worker.service/initial-password-caligula
 
+  cat:
+    - model: authentik_core.user
+      state: created
+      identifiers:
+        username: cat
+      attrs:
+        name: cat
+
+        password: !File /run/credentials/authentik-worker.service/initial-password-cat
+
   danil:
     - model: authentik_core.user
       state: created

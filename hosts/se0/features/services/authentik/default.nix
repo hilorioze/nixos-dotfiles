@@ -20,6 +20,7 @@
     # keep-sorted start
     "alex"
     "caligula"
+    "cat"
     "danil"
     "hilorioze"
     "zikkk"

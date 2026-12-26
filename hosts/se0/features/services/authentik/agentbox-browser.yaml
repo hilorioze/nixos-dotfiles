@@ -57,6 +57,44 @@ entries:
       attrs:
         order: 1
 
+  cat:
+    - model: authentik_providers_proxy.proxyprovider
+      id: agentbox-browser-cat-provider
+      identifiers:
+        name: agentbox-browser-cat
+      attrs:
+        <<: *provider
+
+        external_host: https://browser.cat.agentbox.@domain@
+
+    - model: authentik_core.application
+      identifiers:
+        slug: agentbox-browser-cat
+      attrs:
+        name: Agentbox browser (cat)
+        provider: !KeyOf agentbox-browser-cat-provider
+
+    - model: authentik_policies.policybinding
+      identifiers:
+        target: !Find [authentik_core.application, [slug, agentbox-browser-cat]]
+        user: !Find [authentik_core.user, [username, cat]]
+      attrs:
+        order: 0
+
+    - model: authentik_policies.policybinding
+      identifiers:
+        target: !Find [authentik_core.application, [slug, agentbox-browser-cat]]
+        user: !Find [authentik_core.user, [username, danil]]
+      attrs:
+        order: 1
+
+    - model: authentik_policies.policybinding
+      identifiers:
+        target: !Find [authentik_core.application, [slug, agentbox-browser-cat]]
+        group: !Find [authentik_core.group, [name, authentik Admins]]
+      attrs:
+        order: 2
+
   hilorioze:
     - model: authentik_providers_proxy.proxyprovider
       id: agentbox-browser-hilorioze-provider

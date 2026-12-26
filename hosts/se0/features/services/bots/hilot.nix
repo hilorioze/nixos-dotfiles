@@ -447,10 +447,13 @@ in {
 
                       max_message_age = "0:30:00";
 
-                      # the groups of hilorioze's and shared's hermes
+                      # the groups of hermes agents
                       commands_only_chats = [
+                        # keep-sorted start
                         (-1003877047703)
                         (-1003983310201)
+                        (-1005977778482)
+                        # keep-sorted end
                       ];
 
                       # only the accounts that have started the bot check in
