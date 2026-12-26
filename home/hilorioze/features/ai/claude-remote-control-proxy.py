@@ -37,6 +37,10 @@ def fetch_remote_control_login() -> dict[str, Any]:
         return json.load(answer)
 
 
+def is_expired(login: dict[str, Any]) -> bool:
+    return datetime.datetime.fromisoformat(login["expires_at"]) < datetime.datetime.now(datetime.UTC) + datetime.timedelta(minutes=1)
+
+
 class RemoteControlSwap:
     def __init__(self) -> None:
         self._remote_control_login: dict[str, Any] | None = None
@@ -78,8 +82,14 @@ class RemoteControlSwap:
         flow.response.stream = True
 
     async def _read_remote_control_login(self) -> dict[str, Any]:
-        if self._remote_control_login is None or datetime.datetime.fromisoformat(self._remote_control_login["expires_at"]) < datetime.datetime.now(datetime.UTC) + datetime.timedelta(minutes=1):
-            self._remote_control_login = await asyncio.to_thread(fetch_remote_control_login)
+        if self._remote_control_login is None or is_expired(self._remote_control_login):
+            login: dict[str, Any] = await asyncio.to_thread(fetch_remote_control_login)
+
+            # cliproxyapi keeps a login it can't refresh anymore; claude would take its 401 for a problem with its own login
+            if is_expired(login):
+                raise ValueError(f"cliproxyapi login expired at {login['expires_at']}")
+
+            self._remote_control_login = login
 
         return self._remote_control_login
 
