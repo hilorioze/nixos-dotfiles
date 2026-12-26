@@ -1,22 +1,10 @@
-{
-  # keep-sorted start
-  config,
-  pkgs,
-  # keep-sorted end
-  ...
-}: {
-  sops.secrets."credentials/ssh/router/private-key" = {};
-
+{pkgs, ...}: {
   programs.ssh.settings."f5696" = {
     HostName = "192.168.1.254";
+    Port = 9090; # the stock ssh server on 22 takes only rsa keys, so our own dropbear runs next to it; 9090 is already open to the lan for the firmware's unused `DataCollector`
 
     User = "root";
 
-    IdentityFile = config.sops.secrets."credentials/ssh/router/private-key".path;
-
-    HostKeyAlgorithms = "rsa-sha2-256"; # its dropbear is built with rsa only
-    UserKnownHostsFile = "${pkgs.writeText "f5696-known-hosts" "192.168.1.254 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDOh1ce77G8hued5A1uCG4bXl1XEecAe39Bd2anFWJ/yNGdn/HGxyjt8NttsCm6yEFIY5Z3vH7KT7hbb3u8uL6+An4xkdSym1kebt+ghLvsbKTrvuWW0d/euldguZWYwpNQOV4yv+jYFn5O4yic/Nv6xzUrntlY+1/iz50tciZ6meYrJzglxpIDyG21SkpnWOwBONGfj3n/YHiF9CxZfJ7qYX3+K0rsma3mdNHEl73DF114cUp36qdiph6lAgrBcNINgoTc85ZziaylSymj9bo4z66r+bB2WJ9IrlvAfFqRB6rIyDJ6nXHgcHhQhGoM+89nfv5oV9bjavgpjwGeXx99"}";
-
-    WarnWeakCrypto = "no-pq-kex"; # its dropbear has no post-quantum key exchange
+    UserKnownHostsFile = "${pkgs.writeText "f5696-known-hosts" "[192.168.1.254]:9090 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILTlOWoqCQjg3RaGqwoEcagrx4A19Il9BKEhhYzVG+CP"}";
   };
 }
