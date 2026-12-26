@@ -11,6 +11,9 @@
     "apps/thunderbird/accounts/mailbox-1/local-part" = {};
     "apps/thunderbird/accounts/mailbox-2/domain" = {};
     "apps/thunderbird/accounts/mailbox-2/local-part" = {};
+    "apps/thunderbird/accounts/mailbox-3/domain" = {};
+    "apps/thunderbird/accounts/mailbox-3/local-part" = {};
+    "apps/thunderbird/accounts/mailbox-3/real-name" = {};
     # keep-sorted end
   };
 
@@ -106,8 +109,22 @@
           };
       };
     };
+
+    "mailbox-3" = {
+      address = mkMailboxAddress "mailbox-3";
+      realName = config.sops.placeholder."apps/thunderbird/accounts/mailbox-3/real-name";
+
+      flavor = "gmail.com";
+
+      thunderbird.enable = true;
+    };
   };
 
   # empty the `git send-email` identities home-manager derives from every account; git config is a store file where the sops placeholders never resolve
-  programs.git.iniContent = lib.genAttrs ["sendemail.mailbox-1"] (_: lib.mkForce {});
+  programs.git.iniContent = lib.genAttrs [
+    # keep-sorted start numeric=yes
+    "sendemail.mailbox-1"
+    "sendemail.mailbox-3"
+    # keep-sorted end
+  ] (_: lib.mkForce {});
 }
