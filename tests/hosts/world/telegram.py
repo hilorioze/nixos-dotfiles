@@ -1,3 +1,6 @@
+# pyright: reportMissingImports=false
+# kurigram comes in the version of `hilot`'s lock file, which the devenv doesn't have
+
 import hashlib
 import json
 import os

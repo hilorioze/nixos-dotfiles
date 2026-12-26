@@ -157,7 +157,7 @@ class DualStackServer(ThreadingHTTPServer):
 
 class SecureServer(DualStackServer):
     # runs in the connection's thread
-    def finish_request(self, request: socket.socket, client_address: tuple[str, int, int, int]) -> None:
+    def finish_request(self, request: socket.socket, client_address: tuple[str, int, int, int]) -> None:  # pyright: ignore[reportIncompatibleMethodOverride] # a tcp server never gets the tuple of udp requests
         # telegram's clients speak mtproto on the port of https; its abridged transport starts with this byte, a tls handshake with 0x16
         if request.recv(1, socket.MSG_PEEK) == b"\xef":
             with socket.create_connection(TELEGRAM_ADDRESS) as backend:
