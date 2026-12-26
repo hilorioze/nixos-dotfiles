@@ -297,7 +297,7 @@
 
                 # show the model, what is left on the account that served the reply, how full the context is and the session, in the order of claude code's status line
                 runtime_footer = {
-                  enabled = true;
+                  enabled = name != "cat";
 
                   fields = [
                     "model_effort"
