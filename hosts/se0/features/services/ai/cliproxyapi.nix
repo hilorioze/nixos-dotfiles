@@ -169,20 +169,23 @@
           {
             models = [
               {
-                name = "deepseek/*";
+                name = "deepseek/deepseek-v4.1-flash*";
+
                 protocol = "claude";
               }
             ];
 
             params.provider = {
+              order = ["modelrun" "fireworks/spot/flex"]; # cheapest when most of the context is read from cache
+
               zdr = true; # only hosts that don't store requests
-              ignore = ["pareto-inference"]; # doubles its price at peak hours
-              quantizations = ["fp8" "fp16" "bf16" "fp32"]; # some hosts serve a 4-bit model under the same name
+
+              ignore = ["primalabs"]; # cheap on the list, dear on cache reads
 
               # dollars per million tokens
               max_price = {
-                prompt = 0.15;
-                completion = 0.6;
+                prompt = 0.075;
+                completion = 0.45;
               };
             };
           }
