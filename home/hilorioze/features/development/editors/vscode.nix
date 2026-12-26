@@ -84,6 +84,9 @@
       userSettings = {
         "editor.wordWrap" = "on";
 
+        "editor.mouseWheelZoom" = true;
+        "terminal.integrated.mouseWheelZoom" = true;
+
         "editor.formatOnSave" = true;
         "files.autoSave" = "onFocusChange"; # not `afterDelay`: vscode skips format on save for those saves
 
