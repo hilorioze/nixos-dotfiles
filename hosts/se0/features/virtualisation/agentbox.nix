@@ -62,59 +62,68 @@
     };
   };
 
-  virtualisation.agentbox = {
+  virtualisation.agentbox = let
+    subnet = "10.233.0";
+  in {
     domain = "agentbox.${config.networking.domain}"; # every agentbox gets its own zone under it
 
     bridge = {
-      address = "10.233.0.1";
+      address = "${subnet}.1";
       prefixLength = 24;
     };
 
     mcpProxy.port = 8080; # each agentbox's mcpproxy listens on its address here for the agent runner
 
-    machines = {
-      # keep-sorted start block=yes newline_separated=yes
-      alex = {
-        address = "10.233.0.3";
+    machines = let
+      mkMachine = index: {
+        # keep-sorted start
+        name,
+        preauthKeyPrefix,
+        sshHostKey,
+        # keep-sorted end
+      }:
+        lib.nameValuePair name {
+          address = "${subnet}.${toString (index + 2)}"; # the bridge has the first one
 
-        preauthKeyPrefix = "d-xw9h_sSiBz";
+          inherit preauthKeyPrefix sshHostKey;
 
-        sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIuf9c4YZ3ymWuEyT3FLGi2x/s2D3pdwfGvxHvzxgvoR";
+          flake = "github:hilorioze/agentbox-${name}";
+        };
+    in
+      # the position gives the address: new ones go last, and removing one shifts those after it
+      lib.listToAttrs (lib.imap0 mkMachine [
+        {
+          name = "hilorioze";
 
-        flake = "github:hilorioze/agentbox-alex";
-      };
+          preauthKeyPrefix = "2xgElYczG_s3";
 
-      hilorioze = {
-        address = "10.233.0.2";
+          sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIETRRMTdO+dBh6RG00O60lVd/z36yBAbWB82ppxgyo6O";
+        }
 
-        preauthKeyPrefix = "2xgElYczG_s3";
+        {
+          name = "alex";
 
-        sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIETRRMTdO+dBh6RG00O60lVd/z36yBAbWB82ppxgyo6O";
+          preauthKeyPrefix = "d-xw9h_sSiBz";
 
-        flake = "github:hilorioze/agentbox-hilorioze";
-      };
+          sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIuf9c4YZ3ymWuEyT3FLGi2x/s2D3pdwfGvxHvzxgvoR";
+        }
 
-      shared = {
-        address = "10.233.0.4";
+        {
+          name = "shared";
 
-        preauthKeyPrefix = "L_m4KhXohfF3";
+          preauthKeyPrefix = "L_m4KhXohfF3";
 
-        sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEw8SKk/R3BtflYV1p0iB4BtX5V0wg2BzbKv4TRHQpYl";
+          sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEw8SKk/R3BtflYV1p0iB4BtX5V0wg2BzbKv4TRHQpYl";
+        }
 
-        flake = "github:hilorioze/agentbox-shared";
-      };
+        {
+          name = "zikkk";
 
-      zikkk = {
-        address = "10.233.0.5";
+          preauthKeyPrefix = "wcS666VS4BCa";
 
-        preauthKeyPrefix = "wcS666VS4BCa";
-
-        sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAsCUk89FxVkMhz695oX5FgXwpQ92g9M6QahTanphJeS";
-
-        flake = "github:hilorioze/agentbox-zikkk";
-      };
-      # keep-sorted end
-    };
+          sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAsCUk89FxVkMhz695oX5FgXwpQ92g9M6QahTanphJeS";
+        }
+      ]);
   };
 
   # the substituters of the agentboxes' `nixConfig`, which se0's daemon refuses an untrusted user unless it trusts them itself
