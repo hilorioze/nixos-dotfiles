@@ -42,6 +42,10 @@
 
       for name in ${guests}; do
         machine=agentbox-$name
+
+        guest=/nix/var/nix/profiles/per-container/$machine/system
+        [[ -L $guest ]] || continue # its bootstrap is still installing it, which takes longer than the rollout waits
+
         unit=systemd-nspawn@$machine.service
         systemctl is-active --quiet "$unit" || result=1
         systemctl is-active --quiet "hermes-$name.service" || result=1
@@ -59,7 +63,6 @@
           result=1
         fi
 
-        guest=/nix/var/nix/profiles/per-container/$machine/system
         [[ -x $guest/init && -s $guest/etc/os-release ]] || result=1
 
         # older nspawn units resolve both absolute links before the store is mounted
