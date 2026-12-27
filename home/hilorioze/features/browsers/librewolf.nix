@@ -61,6 +61,31 @@ in {
     languagePacks = ["en-GB"];
 
     profiles.default = {
+      containersForce = true; # librewolf replaces the `containers.json` symlink with its own file
+
+      containers = {
+        # keyed by id because the menu lists containers in attribute name order
+        # keep-sorted start block=yes newline_separated=yes numeric=yes
+        "1" = {
+          id = 1;
+
+          name = "work-1";
+
+          icon = "fence";
+          color = "orange";
+        };
+
+        "2" = {
+          id = 2;
+
+          name = "work-2";
+
+          icon = "tree";
+          color = "green";
+        };
+        # keep-sorted end
+      };
+
       search = let
         defaultEngine = "duckduckgo";
       in {
