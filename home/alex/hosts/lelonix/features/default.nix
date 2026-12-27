@@ -22,7 +22,6 @@
     ../../../../common/features/network/kdeconnect.nix
     ../../../../common/features/network/ssh/f3000.nix
     ../../../../common/features/network/ssh/f5696.nix
-    ../../../../common/features/network/ssh/mr600.nix
     ../../../../common/features/network/ssh/philips-tv.nix
     ../../../../common/features/productivity/kcalc.nix
     ../../../../common/features/productivity/onlyoffice.nix
