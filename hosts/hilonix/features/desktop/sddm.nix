@@ -43,7 +43,7 @@
             width = 2560;
             height = 1440;
 
-            refreshRate = 144001; # higher refresh rates fail with the current MST hub and DP cable
+            refreshRate = 180000;
           };
         }
       ];
