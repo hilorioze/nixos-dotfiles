@@ -12,12 +12,19 @@
             width = 2560;
             height = 1440;
 
-            refreshRate = 143912; # higher refresh rates fail with the current MST hub and DP cable
+            refreshRate = 143912; # the highest one over hdmi
           };
         }
 
         {
-          edidIdentifier = "BNQ 32640 16843009 38 2020 0";
+          edidIdentifier = "BNQ 32639 0 38 2020 0";
+
+          mode = {
+            width = 1920;
+            height = 1080;
+
+            refreshRate = 120000; # at 144 hz the screen stays black through the current MST hub
+          };
         }
 
         {
