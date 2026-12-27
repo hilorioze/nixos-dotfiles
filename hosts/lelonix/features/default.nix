@@ -18,6 +18,7 @@
     ../../common/features/gaming/steam-library.nix
     ../../common/features/gaming/steam.nix
     ../../common/features/hardware/bluetooth.nix
+    ../../common/features/hardware/ddcutil.nix
     ../../common/features/hardware/display-watch
     ../../common/features/hardware/dmidecode.nix
     ../../common/features/hardware/pciutils.nix
