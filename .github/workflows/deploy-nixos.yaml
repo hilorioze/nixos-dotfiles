@@ -59,11 +59,11 @@ jobs:
             let
               flake = builtins.getFlake (toString ./.);
 
-              # no `ubuntu-latest-arm` alias; pinned to `ubuntu-24.04-arm`
+              # no `ubuntu-latest-arm` alias; pinned to `ubuntu-26.04-arm`
               # update when a newer image or the alias becomes available
               runners = {
                 # keep-sorted start
-                aarch64-linux = "ubuntu-24.04-arm";
+                aarch64-linux = "ubuntu-26.04-arm";
                 x86_64-linux = "ubuntu-latest";
                 # keep-sorted end
               };
