@@ -5,10 +5,10 @@
     # keep-sorted start
     "dialout"
     "gamemode"
+    "games"
     "libvirtd"
     "networkmanager"
     "podman"
-    "steam-library"
     "tss" # required by age-plugin-tpm
     "uinput" # required by deadlocked
     "wireshark"

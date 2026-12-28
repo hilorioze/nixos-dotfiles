@@ -7,9 +7,9 @@
     extraGroups = [
       # keep-sorted start
       "gamemode"
+      "games"
       "libvirtd"
       "networkmanager"
-      "steam-library"
       "tss" # required by age-plugin-tpm
       "wheel"
       # keep-sorted end

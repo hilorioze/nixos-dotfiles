@@ -5,9 +5,9 @@
     # keep-sorted start
     "dialout"
     "gamemode"
+    "games"
     "libvirtd"
     "networkmanager"
-    "steam-library"
     "tss" # required by age-plugin-tpm
     "uinput" # required by deadlocked
     # keep-sorted end
