@@ -1,0 +1,3 @@
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04-arm # hosted by github, but missing from the labels actionlint knows; drop after https://github.com/rhysd/actionlint/pull/743
