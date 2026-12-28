@@ -11,7 +11,7 @@ buildPythonPackage {
 
   src = ./.;
 
-  format = "other";
+  pyproject = false;
 
   installPhase = ''
     install -D --mode=644 --target-directory=$out/${python.sitePackages} cliproxyapi_catalog.py cliproxyapi_format.py
