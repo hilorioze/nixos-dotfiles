@@ -86,6 +86,7 @@
     ../../../features/gaming/steam-broker.nix
     ../../../features/gaming/steam.nix
     ../../../features/gaming/umu-launcher.nix
+    ../../../features/gaming/vicelauncher.nix
     ../../../features/gaming/vr/bs-manager.nix
     ../../../features/gaming/vr/yaas.nix
     ../../../features/media/ffmpeg.nix
