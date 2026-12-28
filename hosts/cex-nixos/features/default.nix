@@ -22,6 +22,7 @@
     ../../common/features/services/restic-server
     ../../common/features/services/storage/garage/cluster.nix
     ../../common/features/services/storage/garage/garage.nix
+    ../../common/features/services/web/speedtest.nix
     ../../common/features/services/web/traefik/novnc.nix
     ../../common/features/services/web/traefik/traefik.nix
     ../../common/features/storage/btrfs.nix

@@ -563,6 +563,15 @@
             (mkSnmpExporterEndpoint "fakesynology")
 
             {
+              name = "speedtest-cex-nixos";
+              group = "services";
+
+              url = "https://speedtest.${cexNixosConfig.networking.fqdn}/backend/empty";
+
+              conditions = ["[STATUS] == 200"];
+            }
+
+            {
               name = "syncthing-se0";
               group = "platform";
 
