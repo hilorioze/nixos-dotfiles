@@ -88,7 +88,7 @@
     };
 
     nonSteamApps."Beat Saber 1.40.8" = let
-      bsManagerBasePath = "/mnt/vol/Games/BSManager";
+      bsManagerBasePath = "/var/lib/games/BSManager";
 
       instance = "1.40.8";
 

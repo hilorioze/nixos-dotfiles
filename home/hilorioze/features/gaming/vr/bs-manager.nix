@@ -9,7 +9,7 @@
   bsManagerConfigPath = "${config.xdg.configHome}/bs-manager/config.json";
 
   bsManagerSettingsFile = (pkgs.formats.json {}).generate "bs-manager-settings.json" {
-    installation-folder = "/mnt/vol/Games";
+    installation-folder = "/var/lib/games";
 
     proton-folder = pkgs.proton-ge-bin.steamcompattool;
   };
