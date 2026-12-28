@@ -149,9 +149,8 @@
   systemd = {
     # cap all agentboxes together: their memory hogs reclaim and get oom-killed inside the cap instead of swapping se0's own services out
     slices.machine-agentbox.sliceConfig = {
-      MemoryHigh = "5G";
-      MemoryMax = "6G";
-      MemorySwapMax = "2G";
+      MemoryMax = "10G";
+      MemorySwapMax = "4G";
     };
 
     network = {
