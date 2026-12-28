@@ -18,7 +18,7 @@
   userContainersList =
     map (name: {
       "twitch-drops-miner-${name}" = {
-        image = "docker.io/dungfu/twitch-drops-miner:latest@sha256:a4c1f98e3678d1ae07817d042ba884f8d3ac240ca70964db9c0576953f0742f0";
+        image = "docker.io/dungfu/twitch-drops-miner:latest@sha256:0f30e4243f80288470153c9d40bbc4f8ef48347b775d265667d1b5119cccaede";
 
         # workaround for `PermissionError: [Errno 13] Permission denied: '/TwitchDropsMiner/config/cookies.jar'`
         # see: https://github.com/fireph/docker-twitch-drops-miner#permissions-issues-on-mounted-volumes
