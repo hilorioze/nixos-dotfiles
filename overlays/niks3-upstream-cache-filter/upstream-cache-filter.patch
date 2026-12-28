@@ -1,5 +1,5 @@
 diff --git a/api/types.go b/api/types.go
-index e799552..c8b106a 100644
+index 438a73b..3bfc214 100644
 --- a/api/types.go
 +++ b/api/types.go
 @@ -97,6 +97,11 @@ type CacheConfig struct {
@@ -13,20 +13,12 @@ index e799552..c8b106a 100644
 +
  	// Pushes is true if the server has POST /api/pushes. Older servers omit it.
  	Pushes bool `json:"pushes,omitempty"`
- }
+ 
 diff --git a/client/upload.go b/client/upload.go
-index bb68e31..b7cac44 100644
+index 2533916..2d67bb3 100644
 --- a/client/upload.go
 +++ b/client/upload.go
-@@ -10,6 +10,7 @@ import (
- 	"net/http"
- 	"os"
- 	"path/filepath"
-+	"slices"
- 	"strings"
- 	"time"
- 
-@@ -138,6 +139,11 @@ func PrepareClosures(ctx context.Context, topLevelPaths []string, pathInfos map[
+@@ -130,6 +130,11 @@ func PrepareClosures(topLevelPaths []string, pathInfos map[string]*PathInfo, rea
  		var references []string
  
  		for _, ref := range pathInfo.References {
@@ -38,7 +30,7 @@ index bb68e31..b7cac44 100644
  			refHash, err := GetStorePathHash(ref)
  			if err != nil {
  				return nil, fmt.Errorf("getting reference hash: %w", err)
-@@ -345,6 +351,56 @@ nextClosure:
+@@ -337,6 +342,56 @@ nextClosure:
  	return kept, prunedInfos, skipped
  }
  
@@ -95,7 +87,7 @@ index bb68e31..b7cac44 100644
  // createPending registers the closures with the server and returns the route
  // to sign and complete them on, plus the pending objects keyed by pending ID.
  // The server only signs narinfos that are pending for that specific ID, so
-@@ -619,6 +675,16 @@ func (c *Client) pushPathsOnce(ctx context.Context, paths []string) ([]string, m
+@@ -660,6 +715,16 @@ func (c *Client) pushPathsOnce(ctx context.Context, args []string) ([]string, ma
  		closurePaths = append(closurePaths, storePath)
  	}
  
@@ -113,7 +105,7 @@ index bb68e31..b7cac44 100644
  	var maxNarSize uint64
  
 diff --git a/server/cache_config.go b/server/cache_config.go
-index 4c4d4c0..1b17b4e 100644
+index dfc1d30..7a8fcb9 100644
 --- a/server/cache_config.go
 +++ b/server/cache_config.go
 @@ -4,6 +4,8 @@ import (
@@ -125,7 +117,7 @@ index 4c4d4c0..1b17b4e 100644
  
  	"github.com/Mic92/niks3/api"
  )
-@@ -37,6 +39,11 @@ func (s *Service) CacheConfigHandler(w http.ResponseWriter, r *http.Request) {
+@@ -38,6 +40,11 @@ func (s *Service) CacheConfigHandler(w http.ResponseWriter, r *http.Request) {
  		cfg.PublicKeys = append(cfg.PublicKeys, pub)
  	}
  
@@ -138,27 +130,27 @@ index 4c4d4c0..1b17b4e 100644
  		if aud, ok := s.OIDCValidator.AudienceForIssuer(issuer); ok {
  			cfg.OIDCAudience = aud
 diff --git a/server/main.go b/server/main.go
-index fce2495..28b95a9 100644
+index 9827b38..1bf11f4 100644
 --- a/server/main.go
 +++ b/server/main.go
-@@ -258,6 +258,12 @@ func parseArgs() (*options, error) {
- 		"CA bundle for native mTLS client cert verification. Subjects are checked against --mtls-bound-subject")
+@@ -296,6 +296,12 @@ func parseArgs() (*options, error) {
  	flag.StringVar(&maxNarSize, "max-nar-size", getEnvOrDefault("NIKS3_MAX_NAR_SIZE", ""),
  		"Maximum uncompressed NAR size accepted for upload (e.g. 2G, 512M). Empty or 0 means unlimited")
-+
+ 
 +	// Space-separated in the environment, like NIKS3_SIGN_KEY_PATHS
 +	opts.UpstreamCacheKeyNames = strings.Fields(getEnvOrDefault("NIKS3_UPSTREAM_CACHE_KEY_NAMES", ""))
 +	flag.Var((*stringSliceFlag)(&opts.UpstreamCacheKeyNames), "upstream-cache-key-name",
 +		"Signing key name of an upstream cache (e.g. cache.nixos.org-1). Clients don't upload store paths it signed. The cache's own keys are ignored. "+
 +			"Repeat for multiple caches")
- 	registerBucketFlags(&opts)
- 	flag.BoolVar(&opts.Debug, "debug", getEnvOrDefaultBool("NIKS3_DEBUG", false),
- 		"Enable debug logging (may leak sensitive information)")
++
+ 	if err := registerBucketFlags(&opts); err != nil {
+ 		return nil, err
+ 	}
 diff --git a/server/server.go b/server/server.go
-index 11f949d..8967928 100644
+index 63550f5..2fbf99c 100644
 --- a/server/server.go
 +++ b/server/server.go
-@@ -61,6 +61,10 @@ type options struct {
+@@ -65,6 +65,10 @@ type options struct {
  	// upload. 0 means unlimited.
  	MaxNarSize uint64
  
@@ -169,7 +161,7 @@ index 11f949d..8967928 100644
  	// CachePriority is advertised in nix-cache-info. Lower wins.
  	CachePriority int
  
-@@ -131,6 +135,9 @@ type Service struct {
+@@ -145,6 +149,9 @@ type Service struct {
  	// pending-closure creation. 0 means unlimited.
  	MaxNarSize uint64
  
@@ -179,7 +171,7 @@ index 11f949d..8967928 100644
  	// CachePriority is written to nix-cache-info. 0 means defaultCachePriority.
  	CachePriority int
  
-@@ -251,6 +258,7 @@ func runServer(opts *options) error {
+@@ -282,6 +289,7 @@ func runServer(opts *options) error {
  		CacheURL:                   opts.CacheURL,
  		ServerURL:                  opts.ServerURL,
  		MaxNarSize:                 opts.MaxNarSize,
