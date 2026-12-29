@@ -65,6 +65,7 @@
   (import ./pytapo-aiofiles)
   (import ./return-youtube-dislikes-data-collection-no-prompt)
   (import ./silent-sddm-double-scale-fix inputs.silent-sddm)
+  (import ./sops-install-secrets-decrypt-files-once inputs.sops-nix)
   (import ./spectacle-copy-save)
   (import ./spectacle-ocr-clipboard-fix)
   (import ./spectacle-ocr-save)
