@@ -133,6 +133,18 @@
                   default = "codex/gpt-6.3-astra"; # at its default medium effort it beats sol at max on artificial analysis' index for less
                 };
 
+              quick_commands =
+                lib.mapAttrs (_command: model: {
+                  type = "alias";
+
+                  target = "/model ${model}";
+                }) {
+                  # keep-sorted start
+                  astra = "codex/gpt-6.3-astra";
+                  deepseek = "openrouter/deepseek-v4.1-flash";
+                  # keep-sorted end
+                };
+
               providers.custom =
                 cliproxyapi # a `providers` entry without an endpoint hides the live catalog from `/model`
                 // {
