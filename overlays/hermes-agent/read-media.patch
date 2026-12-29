@@ -1,7 +1,25 @@
 diff --git a/agent/audio_eviction_policy.py b/agent/audio_eviction_policy.py
-index ca122f2..70e2d7d 100644
+index ca122f2..ef6aa65 100644
 --- a/agent/audio_eviction_policy.py
 +++ b/agent/audio_eviction_policy.py
+@@ -30,7 +30,7 @@ from collections import Counter
+ from typing import Any, Iterable, NamedTuple, Optional
+
+ from agent.media_input import (
+-    AUDIO_PART_TYPES, audio_part_context_tokens, audio_part_paths, audio_part_seconds_estimate, audio_parts_seconds,
++    AUDIO_PART_TYPES, MAX_AUDIO_SECONDS, audio_part_context_tokens, audio_part_paths, audio_part_seconds_estimate, audio_parts_seconds,
+     audio_payload_digest, video_group_path,
+ )
+
+@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
+
+ AUDIO_DECODED_BYTES_PER_SECOND = 48_000
+ OUTBOUND_AUDIO_LIMIT_BYTES = 64 * 1024 * 1024
+-OUTBOUND_AUDIO_BUDGET_SECONDS = 20 * 60
++OUTBOUND_AUDIO_BUDGET_SECONDS = MAX_AUDIO_SECONDS
+ # A retire keeps at most this share of the budget, so retires come in batches, not per clip.
+ AUDIO_RETIRE_LOW_WATERMARK = 0.5
+
 @@ -221,16 +221,41 @@ def has_audio_or_video(api_messages: Any) -> bool:
      )
 
@@ -46,29 +64,44 @@ index ca122f2..70e2d7d 100644
 
  def _prepare_audio_for_route(agent: Any, api_messages: list) -> list:
 diff --git a/agent/media_input.py b/agent/media_input.py
-index 18f5d07..b4306f4 100644
+index 18f5d07..45ed9cf 100644
 --- a/agent/media_input.py
 +++ b/agent/media_input.py
-@@ -320,7 +320,7 @@ def _wav_seconds(p: Path) -> Optional[float]:
+@@ -48,7 +48,8 @@ _VALID_MODES = frozenset({"auto", "native", "text"})
+ # Wires whose converters carry ``input_audio``; Anthropic/Bedrock/app-server have no audio part.
+ _AUDIO_API_MODES = frozenset({"", "chat_completions", "codex_responses"})
+
+-MAX_AUDIO_SECONDS = 20 * 60
++# Codex takes ~10s per minute of sound and fails the request at ~2 minutes of processing.
++MAX_AUDIO_SECONDS = 7 * 60
+ # Base64 inflates by 4/3; 36 MiB raw stays under the 50 MiB inline data-URL cap with the prefix.
+ _MAX_INLINE_AUDIO_BYTES = 36 * 1024 * 1024
+ _PASSTHROUGH_FORMATS = {".wav": "wav", ".mp3": "mp3"}
+@@ -320,9 +321,9 @@ def _wav_seconds(p: Path) -> Optional[float]:
      return None
 
 
 -def prepare_audio(path: str | Path) -> PreparedMedia:
 +def prepare_audio(path: str | Path, *, mime: Optional[str] = None) -> PreparedMedia:
      """One ``input_audio`` part for an audio file. WAV/MP3 under the size cap pass through untouched;
-     anything else is converted to MP3. Raises :class:`MediaUnavailable` past 20 minutes, when the length
+-    anything else is converted to MP3. Raises :class:`MediaUnavailable` past 20 minutes, when the length
++    anything else is converted to MP3. Raises :class:`MediaUnavailable` past ``MAX_AUDIO_SECONDS``, when the length
      cannot be checked (no ffprobe and not a WAV), or on failure."""
-@@ -334,7 +334,8 @@ def prepare_audio(path: str | Path) -> PreparedMedia:
+     p = Path(path)
+     _check_readable(p)
+@@ -333,8 +334,9 @@ def prepare_audio(path: str | Path) -> PreparedMedia:
+         if duration is None:  # unchecked, a long clip would be refused upstream or silently cut by ``-t``
              raise MediaUnavailable(_UNKNOWN_LENGTH)
          if duration > MAX_AUDIO_SECONDS:
-             raise MediaUnavailable(f"the clip is {_fmt_duration(duration)}, over the model's 20-minute limit")
+-            raise MediaUnavailable(f"the clip is {_fmt_duration(duration)}, over the model's 20-minute limit")
 -        fmt = _PASSTHROUGH_FORMATS.get(p.suffix.lower())
++            raise MediaUnavailable(f"the clip is {_fmt_duration(duration)}, over the model's {MAX_AUDIO_SECONDS // 60}-minute limit")
 +        fmt = (_PASSTHROUGH_FORMATS.get(p.suffix.lower()) if mime is None else
 +               {"audio/mpeg": "mp3", "audio/wav": "wav"}.get(mime))
          if fmt and p.stat().st_size <= _MAX_INLINE_AUDIO_BYTES:
              part = _audio_part(p.read_bytes(), fmt, duration)
          else:
-@@ -386,7 +387,7 @@ def _extract_frames(ffmpeg: str, src: Path, out_dir: Path, duration: Optional[fl
+@@ -386,7 +388,7 @@ def _extract_frames(ffmpeg: str, src: Path, out_dir: Path, duration: Optional[fl
      raise MediaUnavailable("ffmpeg could not decode any video frames")
 
 
@@ -77,7 +110,7 @@ index 18f5d07..b4306f4 100644
      """Uniformly sampled JPEG frames (≤ 32, ≤ 2 fps, ≤ 768 px) plus, when *include_audio* and the
      file has a soundtrack, the soundtrack as one ``input_audio`` part. The hint states the sampling
      so the model can place what it sees and hears in time."""
-@@ -394,17 +395,19 @@ def prepare_video(path: str | Path, *, include_audio: bool) -> PreparedMedia:
+@@ -394,27 +396,31 @@ def prepare_video(path: str | Path, *, include_audio: bool) -> PreparedMedia:
      _check_readable(p)
      ffmpeg = _require_ffmpeg()
      with _file_errors():
@@ -100,7 +133,11 @@ index 18f5d07..b4306f4 100644
          elif probe.has_audio and probe.duration is None:  # ``-t`` would cut it silently
              sound = f"soundtrack not sent ({_UNKNOWN_LENGTH})"
          elif probe.has_audio and (probe.duration or 0.0) > MAX_AUDIO_SECONDS:
-@@ -415,6 +418,8 @@ def _prepare_video(p: Path, path: str | Path, ffmpeg: str, include_audio: bool)
+-            sound = "soundtrack not sent (over the model's 20-minute audio limit)"
++            sound = f"soundtrack not sent (over the model's {MAX_AUDIO_SECONDS // 60}-minute audio limit)"
+         elif probe.has_audio:
+             try:
+                 audio = [_audio_part(*_encode_audio(ffmpeg, p, Path(td)), probe.duration)]
                  sound = "soundtrack attached as audio"
              except MediaUnavailable as exc:
                  sound = f"soundtrack not sent ({exc})"
@@ -310,10 +347,10 @@ index 25a1efe..0dd3e80 100644
 
  def agent_tool_surface(agent: Any, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
 diff --git a/tools/vision_tools.py b/tools/vision_tools.py
-index 2ff62d5..5e087f8 100644
+index 2ff62d5..84a11c9 100644
 --- a/tools/vision_tools.py
 +++ b/tools/vision_tools.py
-@@ -1048,6 +1048,94 @@ registry.register(
+@@ -1048,6 +1048,99 @@ registry.register(
      self_checked_args=("question",))  # the native-image route loads the image without one
 
 
@@ -389,6 +426,11 @@ index 2ff62d5..5e087f8 100644
 +
 +
 +def _register_clip_reader(kind, description):
++    from agent.media_input import MAX_AUDIO_SECONDS
++
++    description += (
++        f" A request holds up to {MAX_AUDIO_SECONDS // 60} minutes of sound: split anything longer and read all parts one after another"
++        " in the same turn, never in parallel. Past that, opening a part drops the sound of earlier ones, so write down what matters first.")
 +    name = f"read_{kind}"
 +    properties = {"path": {"type": "string", "description": "File path in the current terminal environment."}}
 +    if kind == "video":
@@ -401,7 +443,7 @@ index 2ff62d5..5e087f8 100644
 +    )
 +
 +
-+_register_clip_reader("audio", "Listen to a local recording directly with the current model. Requires audio input. Up to 20 minutes.")
++_register_clip_reader("audio", "Listen to a local recording directly with the current model. Requires audio input.")
 +_register_clip_reader("video", "Inspect sampled frames and the soundtrack of a local video directly with the current model. Requires vision and, for sound, audio input.")
 +
 +
