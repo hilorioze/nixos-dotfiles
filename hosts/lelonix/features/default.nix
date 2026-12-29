@@ -54,6 +54,7 @@
     ../../common/features/storage/restic/home.nix
     ../../common/features/storage/smartd.nix
     ../../common/features/storage/ventoy.nix
+    ../../common/features/system/boot/hidden-boot-menu.nix
     ../../common/features/system/boot/memtest86.nix
     ../../common/features/system/boot/secure-boot.nix
     ../../common/features/system/boot/systemd-boot.nix
