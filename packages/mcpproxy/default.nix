@@ -9,12 +9,12 @@
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "mcpproxy";
 
-  version = "0.79.0";
+  version = "0.79.2";
 
   src = fetchzip {
     url = "https://github.com/smart-mcp-proxy/mcpproxy-go/releases/download/v${finalAttrs.version}/mcpproxy-${finalAttrs.version}-linux-arm64.tar.gz";
 
-    hash = "sha256-gGxCV3njUgN+Whg0UvgmV9Qz887yeBEAyl/G7fKmFug=";
+    hash = "sha256-xnal0U+D4r2z4k7or4WUfM8p8aAyWLs4UjWEY6WdLsM=";
 
     # the archive holds only the static binary
     stripRoot = false;

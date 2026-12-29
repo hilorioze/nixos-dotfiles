@@ -12,12 +12,12 @@
 buildPythonPackage (finalAttrs: {
   pname = "ghidra-mcp";
 
-  version = "7.2.0";
+  version = "7.3.0";
 
   src = fetchurl {
     url = "https://github.com/bethington/ghidra-mcp/releases/download/v${finalAttrs.version}/ghidra_mcp_bridge-${finalAttrs.version}-py3-none-any.whl";
 
-    hash = "sha256-9GPruoe3JKJTadkWFjEpHE9h5u0HeVU1rAVVI8+7xKw=";
+    hash = "sha256-NMAlt4tm8HY+BQJ2hMYffuwuEAaPlzSsev7niSKUhb8=";
   };
 
   format = "wheel";

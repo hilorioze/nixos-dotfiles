@@ -8,14 +8,14 @@
 ghidra.buildGhidraExtension (finalAttrs: {
   pname = "ghidra-mcp-plugin";
 
-  version = "7.2.0";
+  version = "7.3.0";
 
   src = fetchFromGitHub {
     owner = "bethington";
     repo = "ghidra-mcp";
 
     tag = "v${finalAttrs.version}";
-    hash = "sha256-1hhJi8t5QJoI3SwMTdWoxKfnobthrMdrGBx8+Fwflus=";
+    hash = "sha256-OQIkHt8szxTcg52YTTVJCVqBr1fB0d8sVW/qYTmwpSQ=";
   };
 
   # `build.gradle` writes the extension zip to `build/distributions/` instead of `dist/`
