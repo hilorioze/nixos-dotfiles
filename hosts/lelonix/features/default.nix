@@ -21,6 +21,7 @@
     ../../common/features/hardware/ddcutil.nix
     ../../common/features/hardware/display-watch
     ../../common/features/hardware/dmidecode.nix
+    ../../common/features/hardware/nvidia-uvm.nix
     ../../common/features/hardware/pciutils.nix
     ../../common/features/hardware/uinput.nix
     ../../common/features/hardware/usbutils.nix
