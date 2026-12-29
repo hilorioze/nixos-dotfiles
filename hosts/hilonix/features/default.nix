@@ -7,6 +7,7 @@
     ../../common/features/audio/pipewire/pipewire.nix
     ../../common/features/desktop/appimage.nix
     ../../common/features/desktop/flatpak.nix
+    ../../common/features/desktop/login/login-before-home-manager.nix
     ../../common/features/desktop/login/silent-sddm.nix
     ../../common/features/desktop/plasma/plasma-keyboard.nix
     ../../common/features/desktop/plasma/plasma.nix
