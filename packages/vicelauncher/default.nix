@@ -20,12 +20,12 @@
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "vicelauncher";
 
-  version = "3.0.8";
+  version = "3.0.9";
 
   src = fetchurl {
     url = "https://github.com/LuckyHead11/ViceLauncher/releases/download/v${finalAttrs.version}/ViceLauncher-${finalAttrs.version}-linux-x86_64.tar.gz";
 
-    hash = "sha256-uhDSz+fdMl6X4zg2eIXTWwFatbn0yQX+yaEOli2FAV8=";
+    hash = "sha256-x0snyTU/8y3KwvDI7VHnkpKFJg+YJyMaa3sdS+RnNn4=";
   };
 
   strictDeps = true;
