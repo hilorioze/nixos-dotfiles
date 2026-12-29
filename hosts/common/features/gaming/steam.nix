@@ -10,6 +10,8 @@
     enable = true;
 
     package = pkgs.steam.override {
+      extraBwrapArgs = ["--bind-try $HOME/.local/share/Steam/compatdata /var/lib/games/SteamLibrary/steamapps/compatdata"]; # wine refuses to run in a prefix created by another user
+
       extraEnv = let
         # offload to the nvidia gpu while it's bound to its driver, not passed through to a vm
         gpuSelect = pkgs.writeShellScript "steam-gpu-select" ''
