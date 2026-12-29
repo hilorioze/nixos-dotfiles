@@ -56,6 +56,7 @@
     ../../common/features/storage/ventoy.nix
     ../../common/features/system/boot/hidden-boot-menu.nix
     ../../common/features/system/boot/memtest86.nix
+    ../../common/features/system/boot/mount-rate-limit.nix
     ../../common/features/system/boot/secure-boot.nix
     ../../common/features/system/boot/systemd-boot.nix
     ../../common/features/system/boot/ublue-kernel.nix
