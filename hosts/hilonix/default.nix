@@ -34,6 +34,8 @@
     initrd.availableKernelModules = ["i2c_piix4"];
     extraModprobeConfig = "softdep amdgpu pre: i2c_piix4"; # keep the i2c bus number of the memory sensors the same on every boot; ksystemstats names them by it
 
+    kernelParams = ["libahci.ignore_sss=1"]; # check the sata ports all at once; one by one the empty ones hold up startup for over a second
+
     loader.efi = {
       efiSysMountPoint = "/efi";
 
