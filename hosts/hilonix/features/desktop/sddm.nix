@@ -8,6 +8,14 @@
 }: {
   imports = [../../../common/features/desktop/login/sddm.nix];
 
+  services.displayManager.sddm.settings.General.GreeterEnvironment = lib.mkForce (lib.concatStringsSep "," [
+    # keep-sorted start
+    "QML2_IMPORT_PATH=${config.programs.silentSDDM.package'}/share/sddm/themes/silent/components/"
+    "QT_IM_MODULE=qtvirtualkeyboard"
+    "__EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json" # all monitors are on the amd card; with the `nvidia` library the login screen waits until that card is initialized
+    # keep-sorted end
+  ]);
+
   system.activationScripts.installSddmKwinOutputConfig = let
     sddmHome = config.users.users.sddm.home;
 
