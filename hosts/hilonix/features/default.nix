@@ -55,7 +55,7 @@
     ../../common/features/storage/restic/home.nix
     ../../common/features/storage/smartd.nix
     ../../common/features/storage/ventoy.nix
-    ../../common/features/system/boot/early-binfmt.nix
+    ../../common/features/system/boot/async-module-probing.nix
     ../../common/features/system/boot/hidden-boot-menu.nix
     ../../common/features/system/boot/memtest86.nix
     ../../common/features/system/boot/mount-rate-limit.nix
