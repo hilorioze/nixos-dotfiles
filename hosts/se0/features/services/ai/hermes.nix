@@ -263,6 +263,8 @@
 
                     An image already visible in the conversation needs no tool call. For a path, link or `[screenshot]` placeholder, `read_image` loads the image directly into your context. On models without native image input, `vision_analyze` sends the image and your question to a vision model and returns text. Both accept a `region` for a closer look.
 
+                    To judge or describe a video or a recording, go through all of it yourself with `read_video` or `read_audio`. Subtitles, transcripts and still frames help to find a moment, but the voices, the sound and the editing are not in them.
+
                     Draw and edit pictures with `image_generate`, which calls an image model, rather than with code. A `MEDIA:` path in your reply may point into your agentbox: the gateway copies a file of up to 50 MB from there to the chat.
 
                     The `telegram` tools reach the whole Bot API with the token of your gateway: `telegram_search_methods` finds a method, `telegram_get_method` lists its parameters and `telegram_call_method` runs it, where deleting and banning methods need `confirm: true`. Your gateway receives its messages with `getUpdates`, so calling `getUpdates`, `setWebhook`, `deleteWebhook`, `logOut` or `close` on your bot cuts it off.
