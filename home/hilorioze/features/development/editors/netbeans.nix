@@ -1,0 +1,22 @@
+{pkgs, ...}: {
+  home = {
+    packages = [pkgs.netbeans];
+
+    file.".netbeans/${pkgs.netbeans.version}/etc/netbeans.conf".text = ''
+      netbeans_extraclusters=${pkgs.linkFarm "netbeans-theme" {
+        "config/Preferences/laf.properties" = pkgs.writeText "laf.properties" "laf=com.formdev.flatlaf.FlatDarkLaf";
+
+        "config/Editors" = pkgs.emptyDirectory; # netbeans ignores the attribute below without the folder itself
+        "config/.nbattrs" = pkgs.writeText "nbattrs" ''
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE attributes PUBLIC "-//NetBeans//DTD DefaultAttributes 1.0//EN" "http://www.netbeans.org/dtds/attributes-1_0.dtd">
+          <attributes version="1.0">
+            <fileobject name="Editors">
+              <attr name="currentFontColorProfile" stringvalue="FlatLaf Dark"/>
+            </fileobject>
+          </attributes>
+        '';
+      }}
+    '';
+  };
+}

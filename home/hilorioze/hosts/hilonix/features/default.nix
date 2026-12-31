@@ -56,6 +56,7 @@
     ../../../features/development/bruno.nix
     ../../../features/development/devenv.nix
     ../../../features/development/direnv.nix
+    ../../../features/development/editors/netbeans.nix
     ../../../features/development/editors/vscode.nix
     ../../../features/development/gdb.nix
     ../../../features/development/git/gh.nix
