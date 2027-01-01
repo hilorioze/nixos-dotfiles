@@ -1,6 +1,6 @@
 {
-  "docker.io/dungfu/twitch-drops-miner:latest@sha256:a4c1f98e3678d1ae07817d042ba884f8d3ac240ca70964db9c0576953f0742f0": {
-    "arm64": "sha256-JQCMhewrsA41TxpAcFLEHw7LtaKN4qZ48eldDQAIKtI="
+  "docker.io/dungfu/twitch-drops-miner:latest@sha256:0f30e4243f80288470153c9d40bbc4f8ef48347b775d265667d1b5119cccaede": {
+    "arm64": "sha256-RFip/bK81XgEF3ME2y24cIPLNxwxAaMPRFjMGC1ZaBQ="
   },
   "ghcr.io/hilorioze/bloodzonebot:main@sha256:31a3411cb572fbcac63d20788c21b7960fe8be2386e96dac1c4398fc4711c3d8": {
     "arm64": "sha256-7nHCPQQUrbJouhBUxKyp1iM3uLzHIzWT2wJB+LWFVzU="
