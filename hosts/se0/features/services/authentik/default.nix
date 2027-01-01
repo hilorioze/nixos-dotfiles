@@ -110,6 +110,8 @@ in {
 
           radius = []; # disable unused default `[::]:1812`
         };
+
+        web.base_url = "https://${authentikHost}"; # a new instance refuses to start without it
       };
 
       worker.listenHTTP = "127.0.0.1:9001"; # use ipv4 loopback instead of default `[::1]:9001`
