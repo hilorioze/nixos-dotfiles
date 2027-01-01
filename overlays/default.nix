@@ -39,6 +39,7 @@
   (import ./headscale-wake-on-lan-grants)
   (import ./hermes-agent inputs.hermes-agent)
   (import ./hermes-agent/source.nix inputs.hermes-agent)
+  (import ./keepassxc-platform-dialog-icons)
   (import ./konsole-wayland-tab-dnd-fix)
   (import ./kwin-drop-drm-master)
   (import ./kwin-placement-restore-work-area)
