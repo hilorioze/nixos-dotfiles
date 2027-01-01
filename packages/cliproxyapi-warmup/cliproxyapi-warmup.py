@@ -584,7 +584,7 @@ async def route_spending(*, entries: list[dict[str, Any]], priorities: dict[str,
 
     for name, priority in next_priorities.items():
         if priorities.get(name) != priority:
-            await call_management(method="PATCH", path="/auth-files/fields", payload={"name": name, "priority": priority})
+            await call_management(method="PATCH", path="/credentials/fields", payload={"name": name, "priority": priority})
             priorities[name] = priority
 
 
@@ -652,7 +652,7 @@ async def warm_quotas() -> None:
     decision: dict[str, Any]
 
     while True:
-        entries, failed = await fetch_entries((await call_management(method="GET", path="/auth-files"))["files"])
+        entries, failed = await fetch_entries((await call_management(method="GET", path="/credentials"))["files"])
         now: float = time.time()
         groups: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
         providers: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
