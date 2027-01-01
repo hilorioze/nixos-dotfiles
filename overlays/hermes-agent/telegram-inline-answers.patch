@@ -1,8 +1,8 @@
 diff --git a/plugins/platforms/telegram/adapter.py b/plugins/platforms/telegram/adapter.py
-index 0006cf2..1963137 100644
+index 3420eca..937a614 100644
 --- a/plugins/platforms/telegram/adapter.py
 +++ b/plugins/platforms/telegram/adapter.py
-@@ -609,6 +609,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+@@ -610,6 +610,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
          self._dm_topic_chat_ids: set[str] = {str(e["chat_id"]) for e in self._dm_topics_config if "chat_id" in e}
          # getFile cap: 20MB on the public Bot API, 2GB on a local telegram-bot-api (base_url).
          self._max_doc_bytes: int = 2 * 1024 * 1024 * 1024 if extra.get("base_url") else 20 * 1024 * 1024
@@ -10,7 +10,7 @@ index 0006cf2..1963137 100644
          self._model_picker_state: dict[str, dict] = {}  # per-chat interactive picker state
          self._choice_picker_state: dict[str, dict] = {}
          self._approval_state: dict[int, str] = {}  # message_id → session_key
-@@ -2729,7 +2730,9 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+@@ -2731,7 +2732,9 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
              app.add_handler(TelegramMessageHandler(created_filter, self._handle_forum_topic_created))
          app.add_handler(CallbackQueryHandler(self._handle_callback_query))
          # Inline command picker; inert until the owner enables inline mode via BotFather /setinline.
@@ -19,15 +19,15 @@ index 0006cf2..1963137 100644
 +        app.add_handler(ChosenInlineResultHandler(self._handle_inline_answer, pattern=r"^ask(?:-memory)?$"))
          # gateway_platform_event observer: group 99 observes alongside, never displaces, core handlers.
          app.add_handler(TypeHandler(Update, self._on_platform_update), group=99)
-         # Everything appended above is core; a late plugin re-wire must land BEFORE these (#87770).
+         if isinstance(table := getattr(app, "handlers", None), dict):  # re-read: PTB swaps the dict per new group
 @@ -4254,6 +4257,78 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
          with contextlib.suppress(Exception):
              await query.edit_message_text(text=self.format_message(text_md), parse_mode=ParseMode.MARKDOWN_V2, reply_markup=None)
-
-+    def _inline_authorized(self, user) -> bool:
+ 
++    async def _inline_authorized(self, user) -> bool:
 +        user_id = str(getattr(user, "id", "") or "").strip()
 +        try:
-+            return bool(user_id) and self._is_callback_user_authorized(
++            return bool(user_id) and await authorization_ready(self) and self._is_callback_user_authorized(
 +                user_id, chat_id=user_id, chat_type="private", user_name=getattr(user, "username", None))
 +        except Exception:
 +            logger.debug("[%s] inline auth check failed", self.name, exc_info=True)
@@ -54,7 +54,7 @@ index 0006cf2..1963137 100644
 +    async def _handle_inline_answer(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 +        chosen = update.chosen_inline_result
 +        self._accept_update()
-+        if not chosen.inline_message_id or not chosen.query.strip() or not self._inline_authorized(chosen.from_user):
++        if not chosen.inline_message_id or not chosen.query.strip() or not await self._inline_authorized(chosen.from_user):
 +            return
 +        user_id = chosen.from_user.id
 +        if user_id in self._inline_answer_users:
@@ -107,13 +107,13 @@ index 0006cf2..1963137 100644
 -        user_id = str(getattr(from_user, "id", "") or "").strip()
 -        try:
 -            # No chat context on inline queries — authorize on user identity alone, DM-shaped.
--            authorized = bool(user_id) and self._is_callback_user_authorized(
+-            authorized = bool(user_id) and await authorization_ready(self) and self._is_callback_user_authorized(
 -                user_id, chat_id=user_id, chat_type="private", user_name=getattr(from_user, "username", None))
 -        except Exception:
 -            logger.debug("[%s] inline picker auth check failed", self.name, exc_info=True)
 -            authorized = False
 -        if not authorized:
-+        if not self._inline_authorized(inline_query.from_user):
++        if not await self._inline_authorized(inline_query.from_user):
              try:
                  from plugins.platforms.telegram.inline_picker import CACHE_TIME_SECONDS as _deny_cache
                  self._accept_update()

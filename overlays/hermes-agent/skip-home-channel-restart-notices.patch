@@ -1,8 +1,8 @@
 diff --git a/gateway/run_shutdown.py b/gateway/run_shutdown.py
-index fa0cf2ef..f8267854 100644
+index dc38875..73bff4a 100644
 --- a/gateway/run_shutdown.py
 +++ b/gateway/run_shutdown.py
-@@ -1099,9 +1099,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
+@@ -1049,9 +1049,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
                  presented = await present_notification(_send_active, platform=platform, diagnostic=restart_key != dedup_key)
              if not presented:
                  notified.add(dedup_key)  # suppressed: latch so the home-channel pass does not re-target it
@@ -12,10 +12,10 @@ index fa0cf2ef..f8267854 100644
  
      # Agent finalization / resource cleanup
      @staticmethod
-@@ -2004,15 +2001,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
-         # Stuck-loop counter: sessions active across 3 consecutive restarts are auto-suspended next boot.
-         if ctx.active_agents:
-             self._increment_restart_failure_counts(set(ctx.active_agents.keys()))
+@@ -1906,15 +1903,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
+         # prior subthreshold strikes do not carry across an intervening clean restart.
+         if ctx.stuck_strikes or (callable(getattr(self, "_stuck_loop_counts_path", None)) and self._stuck_loop_counts_path().exists()):
+             self._increment_restart_failure_counts(ctx.stuck_strikes)
 -        if self._restart_requested and self._restart_command_source is None:
 -            # One writer for the marker (gateway/restart_notice.py): the CLI restart stamps the same
 -            # file, and a rename on either side must not strand the other's write.

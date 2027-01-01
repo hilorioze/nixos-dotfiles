@@ -1,29 +1,29 @@
 diff --git a/agent/audio_eviction_policy.py b/agent/audio_eviction_policy.py
-index ca122f2..ef6aa65 100644
+index b72db45..7c01495 100644
 --- a/agent/audio_eviction_policy.py
 +++ b/agent/audio_eviction_policy.py
 @@ -30,7 +30,7 @@ from collections import Counter
  from typing import Any, Iterable, NamedTuple, Optional
-
+ 
  from agent.media_input import (
 -    AUDIO_PART_TYPES, audio_part_context_tokens, audio_part_paths, audio_part_seconds_estimate, audio_parts_seconds,
 +    AUDIO_PART_TYPES, MAX_AUDIO_SECONDS, audio_part_context_tokens, audio_part_paths, audio_part_seconds_estimate, audio_parts_seconds,
-     audio_payload_digest, video_group_path,
+     MediaDigests, video_group_path,
  )
-
+ 
 @@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
-
+ 
  AUDIO_DECODED_BYTES_PER_SECOND = 48_000
  OUTBOUND_AUDIO_LIMIT_BYTES = 64 * 1024 * 1024
 -OUTBOUND_AUDIO_BUDGET_SECONDS = 20 * 60
 +OUTBOUND_AUDIO_BUDGET_SECONDS = MAX_AUDIO_SECONDS
  # A retire keeps at most this share of the budget, so retires come in batches, not per clip.
  AUDIO_RETIRE_LOW_WATERMARK = 0.5
-
-@@ -221,16 +221,41 @@ def has_audio_or_video(api_messages: Any) -> bool:
+ 
+@@ -223,6 +223,28 @@ def has_audio_or_video(api_messages: Any) -> bool:
      )
-
-
+ 
+ 
 +def _project_tool_media(messages: list) -> list:
 +    """The chat wire accepts audio on user messages, not function outputs. Keep each call's
 +    media on its tool row in history and project it only after the whole result batch."""
@@ -49,38 +49,40 @@ index ca122f2..ef6aa65 100644
  def prepare_audio_for_route(agent: Any, api_messages: list) -> list:
      """The send seam: strip audio (and, for a route without vision, video groups) when the active
      route cannot take them, else retire the oldest audio past the request budget. Fail-open."""
-     if not has_audio_or_video(api_messages):
+@@ -231,11 +253,14 @@ def prepare_audio_for_route(agent: Any, api_messages: list) -> list:
+         agent._media_digests = None
          return api_messages
      try:
 -        return _prepare_audio_for_route(agent, api_messages)
 +        prepared = _prepare_audio_for_route(agent, api_messages)
      except Exception:
+         agent._native_video_sent = False
 +        if any(m.get("role") == "tool" and has_audio_or_video([m]) for m in api_messages):
 +            raise
          logger.warning("audio route preparation failed; sending messages unchanged", exc_info=True)
          return api_messages
 +    return _project_tool_media(prepared)
-
-
+ 
+ 
  def _prepare_audio_for_route(agent: Any, api_messages: list) -> list:
 diff --git a/agent/media_input.py b/agent/media_input.py
-index 18f5d07..45ed9cf 100644
+index 45a403e..c89b83c 100644
 --- a/agent/media_input.py
 +++ b/agent/media_input.py
-@@ -48,7 +48,8 @@ _VALID_MODES = frozenset({"auto", "native", "text"})
+@@ -52,7 +52,8 @@ _VALID_MODES = frozenset({"auto", "native", "text"})
  # Wires whose converters carry ``input_audio``; Anthropic/Bedrock/app-server have no audio part.
  _AUDIO_API_MODES = frozenset({"", "chat_completions", "codex_responses"})
-
+ 
 -MAX_AUDIO_SECONDS = 20 * 60
 +# Codex takes ~10s per minute of sound and fails the request at ~2 minutes of processing.
 +MAX_AUDIO_SECONDS = 7 * 60
  # Base64 inflates by 4/3; 36 MiB raw stays under the 50 MiB inline data-URL cap with the prefix.
  _MAX_INLINE_AUDIO_BYTES = 36 * 1024 * 1024
  _PASSTHROUGH_FORMATS = {".wav": "wav", ".mp3": "mp3"}
-@@ -320,9 +321,9 @@ def _wav_seconds(p: Path) -> Optional[float]:
+@@ -333,9 +334,9 @@ def _wav_seconds(p: Path) -> Optional[float]:
      return None
-
-
+ 
+ 
 -def prepare_audio(path: str | Path) -> PreparedMedia:
 +def prepare_audio(path: str | Path, *, mime: Optional[str] = None) -> PreparedMedia:
      """One ``input_audio`` part for an audio file. WAV/MP3 under the size cap pass through untouched;
@@ -89,7 +91,7 @@ index 18f5d07..45ed9cf 100644
      cannot be checked (no ffprobe and not a WAV), or on failure."""
      p = Path(path)
      _check_readable(p)
-@@ -333,8 +334,9 @@ def prepare_audio(path: str | Path) -> PreparedMedia:
+@@ -346,8 +347,9 @@ def prepare_audio(path: str | Path) -> PreparedMedia:
          if duration is None:  # unchecked, a long clip would be refused upstream or silently cut by ``-t``
              raise MediaUnavailable(_UNKNOWN_LENGTH)
          if duration > MAX_AUDIO_SECONDS:
@@ -101,23 +103,23 @@ index 18f5d07..45ed9cf 100644
          if fmt and p.stat().st_size <= _MAX_INLINE_AUDIO_BYTES:
              part = _audio_part(p.read_bytes(), fmt, duration)
          else:
-@@ -386,7 +388,7 @@ def _extract_frames(ffmpeg: str, src: Path, out_dir: Path, duration: Optional[fl
+@@ -399,7 +401,7 @@ def _extract_frames(ffmpeg: str, src: Path, out_dir: Path, duration: Optional[fl
      raise MediaUnavailable("ffmpeg could not decode any video frames")
-
-
+ 
+ 
 -def prepare_video(path: str | Path, *, include_audio: bool) -> PreparedMedia:
 +def prepare_video(path: str | Path, *, include_audio: bool, strict: bool = False) -> PreparedMedia:
      """Uniformly sampled JPEG frames (≤ 32, ≤ 2 fps, ≤ 768 px) plus, when *include_audio* and the
      file has a soundtrack, the soundtrack as one ``input_audio`` part. The hint states the sampling
      so the model can place what it sees and hears in time."""
-@@ -394,27 +396,31 @@ def prepare_video(path: str | Path, *, include_audio: bool) -> PreparedMedia:
+@@ -407,27 +409,31 @@ def prepare_video(path: str | Path, *, include_audio: bool) -> PreparedMedia:
      _check_readable(p)
      ffmpeg = _require_ffmpeg()
      with _file_errors():
 -        return _prepare_video(p, path, ffmpeg, include_audio)
 +        return _prepare_video(p, path, ffmpeg, include_audio, strict=strict)
-
-
+ 
+ 
 -def _prepare_video(p: Path, path: str | Path, ffmpeg: str, include_audio: bool) -> PreparedMedia:
 +def _prepare_video(p: Path, path: str | Path, ffmpeg: str, include_audio: bool, *, strict: bool = False) -> PreparedMedia:
      probe = _probe(p)
@@ -147,12 +149,12 @@ index 18f5d07..45ed9cf 100644
      last = (len(frames) - 1) * step
      sampling = f"{len(frames)} frame{'s' if len(frames) != 1 else ''} in order, one every {step:.2g}s from t=0s to t={last:.1f}s"
 diff --git a/agent/vision_message_prep.py b/agent/vision_message_prep.py
-index a223335..28583e5 100644
+index 13507a1..fcc134d 100644
 --- a/agent/vision_message_prep.py
 +++ b/agent/vision_message_prep.py
-@@ -220,6 +220,21 @@ class VisionMessagePrepMixin:
+@@ -253,6 +253,21 @@ class VisionMessagePrepMixin:
              return result
-
+ 
          content = result.get("content") or []
 +        if tool_name in ("read_audio", "read_video"):
 +            from agent.media_input import decide_media_input_mode
@@ -171,14 +173,14 @@ index a223335..28583e5 100644
 +            return content
          if not self._content_has_image_parts(content):
              return content
-
+ 
 diff --git a/terminal_backends/credential_files.py b/terminal_backends/credential_files.py
-index 787a269..60ad674 100644
+index 5d9a4de..34fe2f5 100644
 --- a/terminal_backends/credential_files.py
 +++ b/terminal_backends/credential_files.py
-@@ -404,8 +404,17 @@ def map_cache_path_to_container(host_path: str, container_base: str = "/root/.he
-
-
+@@ -429,8 +429,17 @@ def map_cache_path_to_container(host_path: str, container_base: str = "/root/.he
+ 
+ 
  def from_agent_visible_cache_path(container_path: str, container_base: str = "/root/.hermes") -> str:
 -    """Inverse of :func:`to_agent_visible_cache_path`; unchanged unless Docker + cache dir."""
 -    if _terminal_backend() != "docker":
@@ -197,19 +199,19 @@ index 787a269..60ad674 100644
      mapped = _remap_cache_path(container_path, container_base, "container_path", "host_path", lambda root, rel: str(Path(root) / rel))
      return mapped if mapped is not None else container_path
 diff --git a/tools/builtin/files/extract.py b/tools/builtin/files/extract.py
-index 7ccae8f..285ae3b 100644
+index 5ab039f..ae184c4 100644
 --- a/tools/builtin/files/extract.py
 +++ b/tools/builtin/files/extract.py
-@@ -175,7 +175,7 @@ def _needs_ocr_warning(path: str, pages, hosted_error: str = "") -> str:
+@@ -178,7 +178,7 @@ def _needs_ocr_warning(path: str, pages, hosted_error: str = "") -> str:
          f"with no text layer — their content is MISSING below. {hosted}"
          "If the missing pages matter: render just those pages with "
          f"`pdftoppm -jpeg -r 150 -f <first> -l <last> {shlex.quote(path)} $TMPDIR/page` "
 -        "and inspect via vision_analyze, or check whether an OCR skill is "
 +        "and inspect with the image tool, or check whether an OCR skill is "
          "available (skills_list).]\n")
-
-
-@@ -306,7 +306,7 @@ def _pdf_coverage_note(path: str, display_path: Optional[str] = None) -> str:
+ 
+ 
+@@ -309,7 +309,7 @@ def _pdf_coverage_note(path: str, display_path: Optional[str] = None) -> str:
          "Decide which gaps you actually need — do NOT OCR or render "
          "everything. For the gaps that matter, render just that range with "
          f"`pdftoppm -jpeg -r 150 -f <first> -l <last> {shlex.quote(shown)} $TMPDIR/page` "
@@ -217,35 +219,35 @@ index 7ccae8f..285ae3b 100644
 +        "and inspect each image with the image tool, or use the "
          "ocr-and-documents skill (marker-pdf) for bulk OCR of large "
          "ranges.]\n")
-
+ 
 diff --git a/tools/builtin/files/operations.py b/tools/builtin/files/operations.py
-index 17feba9..98c24ce 100644
+index 73968ba..fa45de9 100644
 --- a/tools/builtin/files/operations.py
 +++ b/tools/builtin/files/operations.py
-@@ -1200,8 +1200,7 @@ class ShellFileOperations(FileOperations):
+@@ -1283,8 +1283,7 @@ class ShellFileOperations(FileOperations):
          return ReadResult(
              is_image=True, is_binary=True, file_size=file_size,
              hint=(
 -                "Image file detected. Automatically redirected to vision_analyze tool. "
 -                "Use vision_analyze with this file path to inspect the image contents."))
 +                "Image file detected. Use the image tool with this file path to inspect the image contents."))
-
+ 
      def _read_probe_cmd(self, path: str, offset: int, end_line: int,
                          line_clamp_bytes: int, sentinel: str) -> str:
 diff --git a/tools/builtin/files/tool.py b/tools/builtin/files/tool.py
-index e4e9cae..db5243e 100644
+index 2e96443..fdc6008 100644
 --- a/tools/builtin/files/tool.py
 +++ b/tools/builtin/files/tool.py
-@@ -721,7 +721,7 @@ def read_file_tool(path: str, offset: int = 1, limit: int = DEFAULT_READ_LIMIT,
+@@ -760,7 +760,7 @@ def read_file_tool(path: str, offset: int = 1, limit: int = DEFAULT_READ_LIMIT,
          if has_binary_extension(str(_resolved)):
              return tool_error(
                  f"Cannot read binary file '{path}' ({_resolved.suffix.lower()}). "
 -                "Use vision_analyze for images, or terminal to inspect binary files.")
 +                "Use the image tool for images, or terminal to inspect binary files.")
-
+ 
          resolved_str = str(_resolved)
          cached_not_found = _check_not_found_cache("read", resolved_str, task_id)
-@@ -1360,7 +1360,7 @@ READ_FILE_SCHEMA = {
+@@ -1461,7 +1461,7 @@ READ_FILE_SCHEMA = {
      # Firecrawl key is set, and the response-time NEEDS-OCR warning
      # (read_extract.py) names the missing pages when it is not, so the
      # schema has nothing to pre-teach.
@@ -294,24 +296,24 @@ index be7483d..e03185c 100644
 -    return await _resolve_container_fallback(p, ctx, s, permitted)
 +        raise SourceNotFound(f"media file not found: '{p}'", src=candidate, origin="file")
 +    return await _resolve_container_fallback(p, ctx, candidate, permitted)
-
-
+ 
+ 
  def _read_host_bytes_bounded(path: Path, src: str, cap: int) -> bytes:
 diff --git a/tools/schemas.py b/tools/schemas.py
-index e91c576..56602be 100644
+index 1c0d5bb..07baf67 100644
 --- a/tools/schemas.py
 +++ b/tools/schemas.py
-@@ -221,7 +221,7 @@ def _rewrite_browser_exec_vision(td: dict[str, Any], available: set) -> Optional
+@@ -222,7 +222,7 @@ def _rewrite_browser_exec_vision(td: dict[str, Any], available: set) -> Optional
      desc = fn.get("description", "")
      if "vision_analyze" not in available or SCREENSHOTS_DETACHED not in desc:
          return td
 -    hint = " To inspect one, pass its capture_screenshot() path to vision_analyze."
 +    hint = " To inspect one, pass its capture_screenshot() path to the image tool."
      return _fn_def({**fn, "description": desc.replace(SCREENSHOTS_DETACHED, SCREENSHOTS_DETACHED + hint, 1)})
-
-
+ 
+ 
 diff --git a/tools/toolsets.py b/tools/toolsets.py
-index 25a1efe..0dd3e80 100644
+index d7feba1..63dd1cb 100644
 --- a/tools/toolsets.py
 +++ b/tools/toolsets.py
 @@ -34,7 +34,7 @@ _HERMES_CORE_TOOLS = [
@@ -343,17 +345,17 @@ index 25a1efe..0dd3e80 100644
 +    native = _native_tool_result_images(agent.provider, agent.model, load_config())
 +    hidden = "vision_analyze" if native else "read_image"
 +    return side_agent_tool_drops(agent) | session_platform_tool_drops(getattr(agent, "platform", None)) | {hidden}
-
-
- def agent_tool_surface(agent: Any, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+ 
+ 
+ def notebook_definition(td: dict[str, Any]) -> dict[str, Any]:
 diff --git a/tools/vision_tools.py b/tools/vision_tools.py
-index 2ff62d5..84a11c9 100644
+index 206782b..6e25616 100644
 --- a/tools/vision_tools.py
 +++ b/tools/vision_tools.py
-@@ -1048,6 +1048,99 @@ registry.register(
+@@ -1060,6 +1060,99 @@ registry.register(
      self_checked_args=("question",))  # the native-image route loads the image without one
-
-
+ 
+ 
 +async def _handle_read_image(args: dict[str, Any], **kw: Any) -> Any:
 +    if not _should_use_native_vision_fast_path():
 +        return tool_error("Native image input is unavailable on this route.")

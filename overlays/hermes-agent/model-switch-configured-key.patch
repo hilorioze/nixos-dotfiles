@@ -1,5 +1,5 @@
 diff --git a/gateway/slash_commands_model.py b/gateway/slash_commands_model.py
-index 2edc6c8..8113d94 100644
+index 3e76ebb..73999f3 100644
 --- a/gateway/slash_commands_model.py
 +++ b/gateway/slash_commands_model.py
 @@ -104,6 +104,8 @@ class _ModelSwitchContext:
@@ -11,7 +11,7 @@ index 2edc6c8..8113d94 100644
              self.user_provs = cfg.get("providers")
              try:
                  from hermes_cli.config import get_compatible_custom_providers
-@@ -528,10 +530,8 @@ class GatewayModelCommandsMixin:
+@@ -535,10 +537,8 @@ class GatewayModelCommandsMixin:
              current_provider=display_provider, current_base_url=ctx.current_base_url,
              current_model=ctx.current_model, user_providers=ctx.user_provs,
              custom_providers=ctx.custom_provs, excluded_providers=ctx.excluded_provs,

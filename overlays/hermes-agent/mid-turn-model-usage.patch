@@ -1,8 +1,8 @@
 diff --git a/gateway/run_busy.py b/gateway/run_busy.py
-index fb2ff68..0826433 100644
+index 5137762..e8ddbeb 100644
 --- a/gateway/run_busy.py
 +++ b/gateway/run_busy.py
-@@ -1336,6 +1336,9 @@ class GatewayBusySessionMixin:
+@@ -1385,6 +1385,9 @@ class GatewayBusySessionMixin:
          enqueue, /model's custom reject text). 2. 3. See #5057, #6252, #10370.
          """
          kind, target = self._busy_slash_route(cmd_def)
@@ -13,7 +13,7 @@ index fb2ff68..0826433 100644
              from hermes_cli.codex_runtime_switch import runtime_flag_args
              if runtime_flag_args(event.get_command_args() or "") is not None:  # /model --runtime: its own reject text
 diff --git a/gateway/slash_commands_model.py b/gateway/slash_commands_model.py
-index 2edc6c8..f51e994 100644
+index e1b0d03..3e76ebb 100644
 --- a/gateway/slash_commands_model.py
 +++ b/gateway/slash_commands_model.py
 @@ -371,6 +371,9 @@ class GatewayModelCommandsMixin:

@@ -1,8 +1,8 @@
 diff --git a/gateway/run_busy.py b/gateway/run_busy.py
-index 704a4dcf..6acd860b 100644
+index e8ddbeb..03a08c8 100644
 --- a/gateway/run_busy.py
 +++ b/gateway/run_busy.py
-@@ -967,15 +967,15 @@ class GatewayBusySessionMixin:
+@@ -1001,15 +1001,15 @@ class GatewayBusySessionMixin:
          )
          if effective_mode == "steer":
              steer_text = await self._prepare_busy_steer_text(event)
@@ -27,10 +27,10 @@ index 704a4dcf..6acd860b 100644
                      running_agent, "steer", steer_text, session_key, event=event
                  )
 diff --git a/gateway/run_inbound.py b/gateway/run_inbound.py
-index d1d09b43..0b6c0b86 100644
+index 93e54b0..66e5283 100644
 --- a/gateway/run_inbound.py
 +++ b/gateway/run_inbound.py
-@@ -1629,13 +1629,15 @@ class GatewayInboundMixin(
+@@ -1639,13 +1639,15 @@ class GatewayInboundMixin(
      @classmethod
      def _prepend_inbound_media_file_notes(
          cls, message_text: str, audio_file_paths: list[str], video_paths: list[str],

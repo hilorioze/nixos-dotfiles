@@ -1,5 +1,5 @@
 diff --git a/gateway/media_fetch.py b/gateway/media_fetch.py
-index 84c5618f..c1a3b1a2 100644
+index 84c5618..c1a3b1a 100644
 --- a/gateway/media_fetch.py
 +++ b/gateway/media_fetch.py
 @@ -89,6 +89,28 @@ def _active_remote_env():
@@ -32,10 +32,10 @@ index 84c5618f..c1a3b1a2 100644
      """Host path of a validated copy of sandbox file ``path``, or None (never raises). Only fires
      when a remote backend is active; the caller has already failed local validation."""
 diff --git a/gateway/platforms/base.py b/gateway/platforms/base.py
-index 8e63d13b..4fed0c6d 100644
+index d55bdb0..11d1375 100644
 --- a/gateway/platforms/base.py
 +++ b/gateway/platforms/base.py
-@@ -1238,7 +1238,10 @@ def _match_extensionless_path(scan_text: str, match: re.Match) -> Optional[tuple
+@@ -1225,7 +1225,10 @@ def _match_extensionless_path(scan_text: str, match: re.Match) -> Optional[tuple
          if safe:
              return safe, start + tok_end
          pos = tok_end

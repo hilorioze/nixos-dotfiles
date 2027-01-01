@@ -1,8 +1,8 @@
 diff --git a/hermes_cli/model_switch_providers.py b/hermes_cli/model_switch_providers.py
-index 24de2cd..19886bd 100644
+index 42da1e1..ee7bc9f 100644
 --- a/hermes_cli/model_switch_providers.py
 +++ b/hermes_cli/model_switch_providers.py
-@@ -791,6 +791,13 @@ class _PickerBuild:
+@@ -905,6 +905,13 @@ class _PickerBuild:
          self, slug: str, name: str, api_url: str, models: list, is_current: bool, native_catalog_empty: bool,
          *, source: str = "user-config", shown: list | None = None) -> None:
          """Append a user-defined endpoint row (sections 3, 3b, 4)."""

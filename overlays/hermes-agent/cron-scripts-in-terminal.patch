@@ -1,5 +1,5 @@
 diff --git a/cron/scheduler_script.py b/cron/scheduler_script.py
-index f238f6c0..75989405 100644
+index 16b917e..b5aa2a1 100644
 --- a/cron/scheduler_script.py
 +++ b/cron/scheduler_script.py
 @@ -12,6 +12,7 @@ import contextlib

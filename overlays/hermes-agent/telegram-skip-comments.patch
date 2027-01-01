@@ -1,8 +1,8 @@
 diff --git a/plugins/platforms/telegram/adapter.py b/plugins/platforms/telegram/adapter.py
-index f0f7c30a..f19a496f 100644
+index af1cddd..d50a379 100644
 --- a/plugins/platforms/telegram/adapter.py
 +++ b/plugins/platforms/telegram/adapter.py
-@@ -424,6 +424,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+@@ -425,6 +425,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
      allow_from_covers_groups = True  # allow_from is global (DMs + groups); group_allow_from adds group-only users
      splits_long_messages = True  # send() chunks via truncate_message(MAX_MESSAGE_LENGTH)
      RICH_MESSAGE_MAX_CHARS = 32768  # Bot API 10.1 rich cap; above it use legacy chunking
@@ -10,7 +10,7 @@ index f0f7c30a..f19a496f 100644
      _SPLIT_THRESHOLD = 4000  # chunk near this length ⇒ a client-side split continuation is almost certain
      MEDIA_GROUP_WAIT_SECONDS = 1.5  # default album debounce; extra.media_group_wait_seconds overrides
      HELD_INBOUND_MAX = 64  # inbound events held across a disconnect window; oldest dropped first
-@@ -531,6 +532,9 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+@@ -532,6 +533,9 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
          self._pending_photo_batches: dict[str, MessageEvent] = {}
          self._pending_photo_batch_tasks: dict[str, asyncio.Task] = {}
          self._media_group_events: dict[str, MessageEvent] = {}
@@ -20,7 +20,7 @@ index f0f7c30a..f19a496f 100644
          self._media_group_tasks: dict[str, asyncio.Task] = {}
          # Flushes past their pop, by (family, key): a newer chunk must not cancel them (teardown still does).
          self._committed_flush_tasks: dict[tuple[str, TextBatchKey], asyncio.Task] = {}
-@@ -2712,11 +2716,58 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+@@ -2714,11 +2718,58 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
          """Install the runner's root-DM topic-transfer hook (``dm_topic_auto_transfer``); None clears."""
          self._topic_transfer_fn = fn
  
@@ -79,7 +79,7 @@ index f0f7c30a..f19a496f 100644
          providers_menu = ProvidersMenu(self, app.bot)
          app.add_handler(CallbackQueryHandler(providers_menu.tap, pattern="^pv:"))
          app.add_handler(TelegramMessageHandler(filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND & providers_menu, providers_menu.receive))
-@@ -5793,7 +5844,8 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+@@ -5794,7 +5845,8 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
  
      async def _cache_replied_media(self, msg: Any, event: MessageEvent) -> None:
          """Cache media from the message this turn replies to, if any (see telegram_media_fetch)."""
@@ -89,7 +89,7 @@ index f0f7c30a..f19a496f 100644
  
      def _observed_media_source(self, msg: Message):
          """Return (telegram_file_source, filename, mime, default_kind) or Nones."""
-@@ -6475,7 +6527,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+@@ -6476,7 +6528,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
      def _reply_context(self, message: Message) -> tuple:
          """``(reply_to_id, reply_to_text)`` for the replied-to message: Telegram's native partial quote
          first, then text/caption (hidden link URLs inlined), rich echo, then the sent index."""
@@ -99,7 +99,7 @@ index f0f7c30a..f19a496f 100644
          reply_to_id = str(message.reply_to_message.message_id)
          quote = getattr(message, "quote", None)
 diff --git a/plugins/platforms/telegram/telegram_text_photo_pairing.py b/plugins/platforms/telegram/telegram_text_photo_pairing.py
-index a70f516b..6fca46ef 100644
+index a70f516..6fca46e 100644
 --- a/plugins/platforms/telegram/telegram_text_photo_pairing.py
 +++ b/plugins/platforms/telegram/telegram_text_photo_pairing.py
 @@ -97,6 +97,7 @@ def absorb_claimed_text(adapter: Any, msg: Any, event: MessageEvent) -> None:

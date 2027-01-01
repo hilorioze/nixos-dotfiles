@@ -1,5 +1,5 @@
 diff --git a/agent/account_usage.py b/agent/account_usage.py
-index 11e111d2..18c37543 100644
+index b81a284..2525b29 100644
 --- a/agent/account_usage.py
 +++ b/agent/account_usage.py
 @@ -103,6 +103,8 @@ class AccountUsageSnapshot:
@@ -21,7 +21,7 @@ index 11e111d2..18c37543 100644
      lines = [f"📈 {bold}{snapshot.title}{bold}", f"Provider: {snapshot.provider}{plan}"]
      for window in snapshot.windows:
 diff --git a/agent/conversation_loop.py b/agent/conversation_loop.py
-index 6ebdeb3c..50c9b058 100644
+index a39db2b..0d0b953 100644
 --- a/agent/conversation_loop.py
 +++ b/agent/conversation_loop.py
 @@ -33,6 +33,7 @@ from agent.prompt_caching import (
@@ -40,15 +40,15 @@ index 6ebdeb3c..50c9b058 100644
      api_kwargs: Any = None  # None until built; read by the except handlers
      api_request_id: Any = None
      _original_api_kwargs: Any = None
-@@ -1572,6 +1574,7 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
- 
+@@ -1577,6 +1579,7 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
      Returns a turn result dict when a phase ends the turn, else None once the loop is left
      (success, a restart armed on ``s._retry``, interrupt, or retries exhausted)."""
+     from hermes_cli.middleware import RequestBlocked, SdkMiddlewareError
 +    s.response_route = None
      while s.retry_count < s.max_retries:
          _ng = _run_phase(nous_rate_limit_guard, agent, s)
          if _ng.action == "return":
-@@ -1580,9 +1583,10 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
+@@ -1585,9 +1588,10 @@ def _run_api_retry_loop(agent, s: _LoopState) -> Optional[dict[str, Any]]:
              return None
          try:
              _run_phase(build_api_request, agent, s)
@@ -63,7 +63,7 @@ index 6ebdeb3c..50c9b058 100644
                  return _rc.result
              if _rc.action == "break":
 diff --git a/agent/managed_worker.py b/agent/managed_worker.py
-index 1da476cb..26e7293f 100644
+index 9787516..c88f705 100644
 --- a/agent/managed_worker.py
 +++ b/agent/managed_worker.py
 @@ -34,6 +34,7 @@ RESULT_FIELDS = ('final_response', 'failed', 'interrupted', 'completed', 'partia
@@ -72,10 +72,10 @@ index 1da476cb..26e7293f 100644
                   'session_id', 'requested_model', 'served_model', '_turn_input_tokens', '_turn_output_tokens',
 +                 'served_account', 'reasoning_effort',
                   'failure_retryable', 'failure_resets_at', 'auth_kind', 'billing_block', 'free_tier', 'free_plan_limit', 'usage_window_message',
-                  'refused_turn_boundary_row_id', 'pending_steer')
- # Person-authored text kept whole (``MAX_FRAME`` bounds the frame): a cut leftover /steer is a lost one.
+                  'tools_may_have_run', 'refused_turn_boundary_row_id', 'pending_steer', 'silence_turn_id', 'preapproved_skipped',
+                  'prompt_cache_miss_v1')
 diff --git a/agent/served_model.py b/agent/served_model.py
-index f1f1c31e..fc98f047 100644
+index fbd0843..53b826f 100644
 --- a/agent/served_model.py
 +++ b/agent/served_model.py
 @@ -13,6 +13,8 @@ value never outlives the request that produced it). Consumers: ``agent/turn_fina
@@ -84,11 +84,11 @@ index f1f1c31e..fc98f047 100644
  import logging
 +from contextlib import contextmanager
 +from contextvars import ContextVar
- from typing import Any, Optional
+ from typing import TYPE_CHECKING, Any, Optional
  
- logger = logging.getLogger(__name__)
-@@ -21,6 +23,22 @@ SERVED_MODEL_HEADERS: tuple[str, ...] = ("x-litellm-model-id", "x-litellm-model-
- _HOOK_MARK = "_hermes_served_model_hook"
+ if TYPE_CHECKING:
+@@ -65,6 +67,22 @@ def install_llm_response_hook(client: Any) -> Any:
+     return client
  
  
 +_response_route: ContextVar[Optional[dict]] = ContextVar("response_route", default=None)
@@ -110,7 +110,7 @@ index f1f1c31e..fc98f047 100644
  def served_model_from_headers(headers: Any) -> Optional[str]:
      """First non-empty served-model header, or ``None``."""
      if headers is None or not hasattr(headers, "get"):
-@@ -45,6 +63,13 @@ def install_served_model_capture(agent: Any, client: Any) -> None:
+@@ -89,6 +107,13 @@ def install_served_model_capture(agent: Any, client: Any) -> None:
          try:
              if 200 <= int(getattr(response, "status_code", 0)) < 300:
                  agent.last_served_model = served_model_from_headers(getattr(response, "headers", None))
@@ -125,10 +125,10 @@ index f1f1c31e..fc98f047 100644
              logger.debug("served-model header capture skipped", exc_info=True)
  
 diff --git a/agent/turn_finalizer.py b/agent/turn_finalizer.py
-index b91d191d..028f4b29 100644
+index cf2743b..d48c905 100644
 --- a/agent/turn_finalizer.py
 +++ b/agent/turn_finalizer.py
-@@ -685,7 +685,7 @@ def finalize_turn(
+@@ -647,7 +647,7 @@ def finalize_turn(
      agent, *, final_response, api_call_count, interrupted, failed, messages, conversation_history,
      effective_task_id, turn_id, user_message, original_user_message, _should_review_memory,
      _turn_exit_reason, _pending_verification_response=None,
@@ -137,7 +137,7 @@ index b91d191d..028f4b29 100644
  ):
      """Run the post-loop finalization and return the turn ``result`` dict."""
      from agent.conversation_loop import logger
-@@ -874,6 +874,7 @@ def finalize_turn(
+@@ -848,6 +848,7 @@ def finalize_turn(
          "model": agent.model,
          # requested_model / served_model: proxy-reported deployment or Hermes' own fallback route.
          **result_model_fields(agent),
@@ -146,10 +146,10 @@ index b91d191d..028f4b29 100644
          "base_url": agent.base_url,
          **{key: getattr(agent, f"session_{key}") for key in _SESSION_TOKEN_KEYS},
 diff --git a/agent/turn_response_check.py b/agent/turn_response_check.py
-index ab4460c0..29610d84 100644
+index b6298c9..34108ac 100644
 --- a/agent/turn_response_check.py
 +++ b/agent/turn_response_check.py
-@@ -45,6 +45,7 @@ class ResponseCheckVerdict:
+@@ -51,6 +51,7 @@ class ResponseCheckVerdict:
      _last_preflight_pressure: Any
      api_duration: Any
      result: Optional[dict[str, Any]] = None
@@ -157,7 +157,7 @@ index ab4460c0..29610d84 100644
  
  
  def _codex_finish_reason(response: Any) -> str:
-@@ -101,6 +102,7 @@ def check_api_response(
+@@ -137,6 +138,7 @@ def check_api_response(
      api_request_id: Any, api_start_time: Any, effective_task_id: Any, turn_id: Any,
      _preflight_compression_blocked: Any, _last_preflight_pressure: Any,
      route_attempts: Optional[RouteAttemptTally] = None,
@@ -165,7 +165,7 @@ index ab4460c0..29610d84 100644
  ) -> ResponseCheckVerdict:
      """Verify ``response`` in the original order. The retry buffer is NOT cleared on success
      (bytes back != usable content); ``_preflight_compression_blocked``/``_last_preflight_pressure``
-@@ -232,7 +234,9 @@ def check_api_response(
+@@ -309,7 +311,9 @@ def check_api_response(
  
      relay_llm.complete_logical_call(api_request_id, outcome="success")
      agent._touch_activity(f"API call #{api_call_count} completed")
@@ -177,10 +177,10 @@ index ab4460c0..29610d84 100644
  
  @dataclass
 diff --git a/gateway/run_turn.py b/gateway/run_turn.py
-index b0b0c3e7..a6164f1a 100644
+index 574d165..284f2e9 100644
 --- a/gateway/run_turn.py
 +++ b/gateway/run_turn.py
-@@ -241,8 +241,9 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
+@@ -244,8 +244,9 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
              if _intentional_silence:
                  self._hmwa_pause_typing_after_silence(event, source)
              response = self._usage_window_chat_wording(agent_result, self._hmwa_prepend_reasoning(agent_result, response, source, _intentional_silence))
@@ -192,7 +192,7 @@ index b0b0c3e7..a6164f1a 100644
              if _footer_line and response and not agent_result.get("already_sent") and not _intentional_silence:
                  response = FooteredReply(response, _footer_line)  # its send may put it on a photo caption (#74547)
              await self._hmwa_post_turn_hooks(hook_ctx, agent_result, response)
-@@ -1804,6 +1805,10 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
+@@ -1789,6 +1790,10 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
              logger.info("Suppressing normal final send for session %s: final delivery already confirmed (streamed=%s previewed=%s content_delivered=%s).", _sk, _streamed, _previewed, _content_delivered)
              # A stream send counted as shown on a timeout may be lost: the ledger resends it marked.
              response["already_sent"], response["delivery_uncertain"] = True, getattr(_sc, "delivery_uncertain", False) is True
@@ -204,10 +204,10 @@ index b0b0c3e7..a6164f1a 100644
              # Stale finalize: edit the streamed message up to the complete response (on failure the
              # normal send delivers). Not for split delivery — message_id is only the LAST chunk.
 diff --git a/gateway/run_turn_persistence.py b/gateway/run_turn_persistence.py
-index 0fcd4c6f..4dd4870d 100644
+index 4790fb7..912cb0b 100644
 --- a/gateway/run_turn_persistence.py
 +++ b/gateway/run_turn_persistence.py
-@@ -278,7 +278,7 @@ class GatewayTurnPersistenceMixin:
+@@ -302,7 +302,7 @@ class GatewayTurnPersistenceMixin:
          the printed answer itself."""
          from gateway.run import _load_gateway_config, _platform_config_key, _terminal_scope_cwd
          from gateway.session_finite import finite_turn_required
@@ -216,7 +216,7 @@ index 0fcd4c6f..4dd4870d 100644
          if finite_turn_required() is True or not automatic_notices_allowed(source):
              return ""
          try:
-@@ -291,6 +291,11 @@ class GatewayTurnPersistenceMixin:
+@@ -315,6 +315,11 @@ class GatewayTurnPersistenceMixin:
                  cwd=_terminal_scope_cwd(""), turn_seconds=_turn_seconds,
                  requested_model=agent_result.get("requested_model"),
                  served_model=agent_result.get("served_model"),
@@ -228,7 +228,7 @@ index 0fcd4c6f..4dd4870d 100644
              )
          except Exception as _footer_err:
              logger.debug("runtime_footer build failed: %s", _footer_err)
-@@ -852,10 +857,15 @@ class GatewayTurnPersistenceMixin:
+@@ -882,10 +887,15 @@ class GatewayTurnPersistenceMixin:
              # when show_reasoning is on, the answer is not streamed, so this turn is not already_sent).
              if response and adapter and agent_result.get("delivery_uncertain"):
                  await self._ledger_uncertain_streamed_final(event, session_key, response, adapter)
@@ -247,10 +247,10 @@ index 0fcd4c6f..4dd4870d 100644
                      logger.debug("trailing footer send failed: %s", _e)
              # Return None so the body isn't sent twice; stash the delivered text on the event for the
 diff --git a/gateway/run_turn_runner.py b/gateway/run_turn_runner.py
-index dc0e59b3..ea9aa9f4 100644
+index 82b9fcb..618a505 100644
 --- a/gateway/run_turn_runner.py
 +++ b/gateway/run_turn_runner.py
-@@ -1657,7 +1657,8 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
+@@ -1794,7 +1794,8 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
              "last_prompt_tokens": getattr(comp, "last_prompt_tokens", 0) if has_comp else 0,
              "input_tokens": getattr(agent, "session_prompt_tokens", 0) if has_comp else 0,
              "output_tokens": getattr(agent, "session_completion_tokens", 0) if has_comp else 0,
@@ -261,7 +261,7 @@ index dc0e59b3..ea9aa9f4 100644
              "provider": getattr(agent, "provider", None) if agent else None,
              "context_length": (getattr(comp, "context_length", 0) or 0) if has_comp else 0,
 diff --git a/gateway/runtime_footer.py b/gateway/runtime_footer.py
-index 4760d4f7..cf7e7abe 100644
+index 4760d4f..cf7e7ab 100644
 --- a/gateway/runtime_footer.py
 +++ b/gateway/runtime_footer.py
 @@ -18,6 +18,7 @@ photo renders; Telegram: 1024) and only when it fits; otherwise it is sent as be
@@ -367,10 +367,10 @@ index 4760d4f7..cf7e7abe 100644
      """A photo caption that carries the runtime footer (``caption_with_footer``)."""
      runtime_footer: str
 diff --git a/gateway/slash_commands_status.py b/gateway/slash_commands_status.py
-index 9a72eda1..c0b0d561 100644
+index 6b66f6e..cc7d0a7 100644
 --- a/gateway/slash_commands_status.py
 +++ b/gateway/slash_commands_status.py
-@@ -758,7 +758,9 @@ class GatewayStatusCommandsMixin:
+@@ -873,7 +873,9 @@ class GatewayStatusCommandsMixin:
  
          # Account usage off the event loop so slow provider APIs don't block the gateway;
          # failures are non-fatal (account_lines stays []).

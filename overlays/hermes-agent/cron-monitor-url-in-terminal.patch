@@ -1,8 +1,8 @@
 diff --git a/cron/monitor.py b/cron/monitor.py
-index d84a952c..1d52e206 100644
+index 74ff349..652be32 100644
 --- a/cron/monitor.py
 +++ b/cron/monitor.py
-@@ -129,6 +129,34 @@ def _fetch_monitor_url(url: str) -> tuple[bool, str]:
+@@ -161,6 +161,34 @@ def _fetch_monitor_url(url: str) -> tuple[bool, str]:
          return False, f"monitor_url fetch failed: {exc}"
  
  
@@ -37,7 +37,7 @@ index d84a952c..1d52e206 100644
  def _field(job: dict, key: str) -> str:
      return (job.get(key) or "").strip()
  
-@@ -144,6 +172,10 @@ def _run_monitor_source(job: dict) -> tuple[bool, str]:
+@@ -176,6 +204,10 @@ def _run_monitor_source(job: dict) -> tuple[bool, str]:
                                 interpreter=job.get("interpreter"))
      monitor_url = _field(job, "monitor_url")
      if monitor_url:

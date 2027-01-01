@@ -1,8 +1,8 @@
 diff --git a/gateway/run_agent_cache.py b/gateway/run_agent_cache.py
-index c40b1499..3a23e72e 100644
+index 7c7c02c..490d5af 100644
 --- a/gateway/run_agent_cache.py
 +++ b/gateway/run_agent_cache.py
-@@ -166,6 +166,8 @@ class GatewayAgentCacheMixin:
+@@ -176,6 +176,8 @@ class GatewayAgentCacheMixin:
          from hermes_cli.runtime_provider import is_foreign_provider_endpoint
          if is_foreign_provider_endpoint(provider, override.get("base_url")):
              override["base_url"] = None  # left over from a switch that kept the previous provider's URL
@@ -12,10 +12,10 @@ index c40b1499..3a23e72e 100644
              # Re-resolve credentials for the persisted provider. On failure (e.g. credentials removed
              # since the switch) keep the credential-less override — _resolve_session_agent_runtime
 diff --git a/gateway/run_bootstrap.py b/gateway/run_bootstrap.py
-index 1e340ae9..653f0b8a 100644
+index 1728e87..38e425c 100644
 --- a/gateway/run_bootstrap.py
 +++ b/gateway/run_bootstrap.py
-@@ -1019,6 +1019,8 @@ async def _start_gateway_runtime(config: Optional[GatewayConfig] = None, replace
+@@ -1067,6 +1067,8 @@ async def _start_gateway_runtime(config: Optional[GatewayConfig] = None, replace
  
      # Config verdicts come before the duplicate-instance guard: `--replace` must not stop a healthy
      # gateway for a launch that cannot start.
@@ -25,10 +25,10 @@ index 1e340ae9..653f0b8a 100644
      resolved_config = config if config is not None else load_gateway_config_for_runner()
      exit_on_invalid_api_port()
 diff --git a/gateway/run_busy.py b/gateway/run_busy.py
-index 684e2cc6..9ad31b85 100644
+index 03a08c8..a5d454d 100644
 --- a/gateway/run_busy.py
 +++ b/gateway/run_busy.py
-@@ -1274,6 +1274,7 @@ class GatewayBusySessionMixin:
+@@ -1323,6 +1323,7 @@ class GatewayBusySessionMixin:
          "status", "context", "restart", "approve", "deny", "pause", "discard", "agents", "bg", "btw",
          "kanban", "busy", "yolo", "verbose", "footer", "mute", "help",
          "profile", "login", "update", "version", "autoprune",
@@ -37,10 +37,10 @@ index 684e2cc6..9ad31b85 100644
      # Dispatched only on the idle path (busy dispatch has its own allowlist).
      _IDLE_COMMANDS = (
 diff --git a/gateway/run_turn_prepare.py b/gateway/run_turn_prepare.py
-index b9651e06..b8c060d2 100644
+index 0395826..a2a853b 100644
 --- a/gateway/run_turn_prepare.py
 +++ b/gateway/run_turn_prepare.py
-@@ -313,6 +313,10 @@ class GatewayTurnPrepareMixin:
+@@ -319,6 +319,10 @@ class GatewayTurnPrepareMixin:
              self._rehydrate_session_model_override(skey)
          _override_state = self._peek_session_state(skey) if skey else None
          override = _override_state.conversation.model_override if _override_state else None
@@ -52,7 +52,7 @@ index b9651e06..b8c060d2 100644
          if override:
              override_model = override.get("model", model)
 diff --git a/gateway/slash_commands_model.py b/gateway/slash_commands_model.py
-index 38ffa571..86182256 100644
+index 73999f3..702e005 100644
 --- a/gateway/slash_commands_model.py
 +++ b/gateway/slash_commands_model.py
 @@ -66,7 +66,9 @@ async def _persist_model_switch_to_config(result, config_path) -> None:
@@ -76,7 +76,7 @@ index 38ffa571..86182256 100644
          # Off-loop: switch_model() can hit a synchronous models.dev fetch (15s) on a cold cache.
          result = await asyncio.to_thread(
              switch_model, raw_input=raw_input, current_provider=ctx.current_provider,
-@@ -603,6 +608,18 @@ class GatewayModelCommandsMixin:
+@@ -607,6 +612,18 @@ class GatewayModelCommandsMixin:
              event=event, command="model", title=warning.title, message=message, handler=_on_cost_confirm,
          )
  
@@ -96,7 +96,7 @@ index 38ffa571..86182256 100644
          """Handle /model command — switch model. Taken under the switch lock BEFORE the first await so
          concurrent commands commit in issue order (see ``_model_switch_lock``)."""
 diff --git a/hermes_cli/commands.py b/hermes_cli/commands.py
-index 5442adab..9f2ccdf6 100644
+index 65d0435..b8dfa2f 100644
 --- a/hermes_cli/commands.py
 +++ b/hermes_cli/commands.py
 @@ -185,6 +185,8 @@ COMMAND_REGISTRY: list[CommandDef] = [
@@ -109,7 +109,7 @@ index 5442adab..9f2ccdf6 100644
                 args_hint="[name]", argument_mode="options"),
      CommandDef("statusbar", "Toggle the context/model status bar", "Configuration",
 diff --git a/hermes_cli/commands_platforms.py b/hermes_cli/commands_platforms.py
-index af08baae..7cbcc88a 100644
+index 84e2723..c72e9e5 100644
 --- a/hermes_cli/commands_platforms.py
 +++ b/hermes_cli/commands_platforms.py
 @@ -112,7 +112,7 @@ _TELEGRAM_PRIORITY_TIERS: dict[str, tuple[str, ...]] = {
@@ -122,10 +122,10 @@ index af08baae..7cbcc88a 100644
      "approve", "deny", "queue", "steer", "bg", "btw",
      "reasoning", "usage", "platforms", "profile", "whoami")
 diff --git a/hermes_cli/config.py b/hermes_cli/config.py
-index f620e88d..c6471759 100644
+index 37dc399..81eb9c6 100644
 --- a/hermes_cli/config.py
 +++ b/hermes_cli/config.py
-@@ -2071,6 +2071,21 @@ def _strip_managed_keys_for_save(config: dict[str, Any]) -> dict[str, Any]:
+@@ -2010,6 +2010,21 @@ def _strip_managed_keys_for_save(config: dict[str, Any]) -> dict[str, Any]:
      return config
  
  
@@ -147,16 +147,16 @@ index f620e88d..c6471759 100644
  def _commented_sections_for_save(normalized: dict[str, Any]) -> Optional[str]:
      """Commented-out example blocks for features that are off/unconfigured."""
      parts = []
-@@ -2108,6 +2123,7 @@ def save_config(
+@@ -2047,6 +2062,7 @@ def save_config(
              _raw_for_paths = keeping_read_base(lambda: require_readable_config_before_write(config_path))
              from hermes_cli.config_worker_save import rebase_for_save  # frozen-worker writes + merge_existing
-             config = rebase_for_save(config, _raw_for_paths, merge_existing)
+             config = rebase_for_save(config, _raw_for_paths, merge_existing, edit_base)
 +            config = _restore_shadowed_values(config, _raw_for_paths)
              normalized = current_normalized = _canonicalize_config(config)
              canonical_raw = _canonicalize_config(_raw_for_paths) if _raw_for_paths else {}
              if _raw_for_paths:
 diff --git a/hermes_cli/model_switch.py b/hermes_cli/model_switch.py
-index 0fc17520..ff096221 100644
+index 71472c3..4115dc1 100644
 --- a/hermes_cli/model_switch.py
 +++ b/hermes_cli/model_switch.py
 @@ -1450,7 +1450,7 @@ def _switch_provider_label(st: _Switch) -> str:
@@ -169,10 +169,10 @@ index 0fc17520..ff096221 100644
  
  def _creds_for_switched_provider(st: _Switch) -> Optional[ModelSwitchResult]:
 diff --git a/plugins/platforms/telegram/adapter.py b/plugins/platforms/telegram/adapter.py
-index 19631373..f0f7c30a 100644
+index 937a614..af1cddd 100644
 --- a/plugins/platforms/telegram/adapter.py
 +++ b/plugins/platforms/telegram/adapter.py
-@@ -2716,6 +2716,10 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+@@ -2718,6 +2718,10 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
          """Register every PTB handler on ``app`` (initial connect and the transient-init rebuild)."""
          table = getattr(app, "handlers", None)
          prior = {id(h) for hs in table.values() for h in hs} if isinstance(table, dict) else set()

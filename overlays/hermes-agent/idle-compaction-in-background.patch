@@ -1,18 +1,21 @@
-diff --git a/agent/turn_context_compaction.py b/agent/turn_context_compaction.py
-index 838ff3d..e370b15 100644
---- a/agent/turn_context_compaction.py
-+++ b/agent/turn_context_compaction.py
-@@ -131,12 +131,11 @@ def run_turn_start_compaction(
+diff --git a/agent/compaction/turn/preflight_flow.py b/agent/compaction/turn/preflight_flow.py
+index 0b1f720..f70347c 100644
+--- a/agent/compaction/turn/preflight_flow.py
++++ b/agent/compaction/turn/preflight_flow.py
+@@ -351,15 +351,12 @@ def run_turn_start_compaction(
      active_system_prompt: Optional[str], conversation_history: Optional[list[dict[str, Any]]],
-     current_turn_user_idx: int, user_message: Any, effective_task_id: str,
+     current_turn_user_idx: int, user_message: Any, effective_task_id: str, plugin_user_context: str = "",
  ) -> CompactionOutcome:
--    """Idle compaction, preflight compression (or the uncompressed guard), then the cold-cache prune."""
-+    """Preflight compression (or the uncompressed guard), then the cold-cache prune."""
+-    """Idle compaction, preflight compression (or the uncompressed guard), then the cold-cache prune.
++    """Preflight compression (or the uncompressed guard), then the cold-cache prune.
+     ``plugin_user_context``: this turn's ``pre_llm_call`` context, which the next request adds."""
      out = CompactionOutcome(
          messages=messages, active_system_prompt=active_system_prompt,
          conversation_history=conversation_history, current_turn_user_idx=current_turn_user_idx,
      )
--    _idle_compaction(agent, out, system_message, user_message, effective_task_id)
-     _preflight_compression(agent, out, system_message, user_message, effective_task_id)
-     from agent.turn_proactive_prune import turn_start_cold_prune
+-    # A Stop during the idle pass skips preflight; the loop's first iteration ends the turn interrupted.
+-    if _idle_compaction(agent, out, system_message, user_message, effective_task_id):
+-        return out
+     _preflight_compression(agent, out, system_message, user_message, effective_task_id, plugin_user_context)
+     from agent.compaction.stubs import turn_start_cold_prune
  
