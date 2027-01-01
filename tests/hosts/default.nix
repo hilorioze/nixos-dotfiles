@@ -331,6 +331,8 @@
           security.pki.certificateFiles = ["${certificateAuthority}/ca.crt"];
 
           systemd.services = lib.mkMerge [
+            {backdoor.restartIfChanged = false;} # the switch runs in this shell and dies with it
+
             # services that trust only their vendor's ca read the test's in its place
             (lib.mapAttrs (_service: file: {serviceConfig.BindReadOnlyPaths = ["${certificateAuthority}/ca.crt:${file}"];}) (lib.intersectAttrs configuration.config.systemd.services pinnedCertificateAuthorities))
 
@@ -343,12 +345,16 @@
                 after = ["postgresql.target"];
                 requires = ["postgresql.target"];
 
+                unitConfig.ConditionPathExists = "!%S/%N"; # a switch that restarts postgresql starts this again, on a database that is already there
+
                 serviceConfig = {
                   Type = "oneshot";
 
                   RemainAfterExit = true;
 
                   User = "postgres";
+
+                  StateDirectory = "%N";
 
                   # the tables belong to the role that restores them
                   ExecStart = "${lib.getExe' configuration.config.services.postgresql.package "psql"} --quiet --set=ON_ERROR_STOP=1 --command='SET ROLE authentik' --file=${import ./authentik-database.nix {
