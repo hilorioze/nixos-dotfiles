@@ -65,6 +65,27 @@
   # image reference -> hash of the amd64 archive `dockerTools.pullImage` fetches under the tag `host-vm-check` (`nix-prefetch-docker --final-image-tag host-vm-check`); the vm has no registry to pull from
   images = lib.importJSON ./images.json;
 
+  # an image reference without its tag and digest
+  imageName = image: lib.head (builtins.match "([^:@]+).*" image);
+
+  hostImages = lib.filter (image: images ? ${image}) (lib.unique (map (container: container.image) (lib.attrValues configuration.config.virtualisation.oci-containers.containers)));
+
+  # one store for both vms: the switch starts containers on the host's images, and those of an older revision are no longer in `images.json`
+  imageStore = import ./image-store.nix {
+    inherit hostPkgs;
+
+    archives =
+      map (image:
+        hostPkgs.dockerTools.pullImage {
+          imageName = imageName image;
+          imageDigest = lib.last (lib.splitString "@" image);
+          hash = images.${image};
+
+          finalImageTag = "host-vm-check";
+        })
+      hostImages;
+  };
+
   # service -> the vendor ca it alone trusts, from the checkout, as an older revision's package may not name it
   pinnedCertificateAuthorities = {
     tapo-recordings = "${configuration.pkgs.tapo-recordings.cloudCa}";
@@ -215,30 +236,7 @@
     btrfsRoot = configuration.config.fileSystems."/".fsType or null == "btrfs"; # the vm's root is ext4 by default, which the scrubs and snapshots of a btrfs host fail on
 
     # the containers whose images the test brings
-    imagedContainers = lib.filterAttrs (_name: container: images ? ${container.image}) configuration.config.virtualisation.oci-containers.containers;
-
-    # an image pinned by digest -> its name and digest
-    parseImageReference = image: let
-      reference = builtins.match "(.+/[^:]+)(:[^/]+)?@(sha256:.+)" image;
-    in {
-      name = builtins.elemAt reference 0;
-      digest = builtins.elemAt reference 2;
-    };
-
-    imageStore = import ./image-store.nix {
-      inherit hostPkgs;
-
-      archives = map (image: let
-        reference = parseImageReference image;
-      in
-        hostPkgs.dockerTools.pullImage {
-          imageName = reference.name;
-          imageDigest = reference.digest;
-          hash = images.${image};
-
-          finalImageTag = "host-vm-check";
-        }) (lib.unique (map (container: container.image) (lib.attrValues imagedContainers)));
-    };
+    imagedContainers = lib.filterAttrs (_name: container: lib.elem (imageName container.image) (map imageName hostImages)) configuration.config.virtualisation.oci-containers.containers;
   in
     configuration.extendModules {
       modules = [
@@ -311,7 +309,7 @@
             # the containers run the images of the store, under a tag, as a loaded archive no longer carries its digest
             oci-containers.containers =
               lib.mapAttrs (_name: container: {
-                image = lib.mkForce "${(parseImageReference container.image).name}:host-vm-check";
+                image = lib.mkForce "${imageName container.image}:host-vm-check";
 
                 environment = {
                   SSL_CERT_FILE = "/host-vm-check/ca.crt";
