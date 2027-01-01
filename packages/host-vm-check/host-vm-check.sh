@@ -28,9 +28,9 @@ fi
 authfile=$XDG_RUNTIME_DIR/host-vm-check/auth.json
 skopeo login --authfile=$authfile --username=hilorioze --password-stdin ghcr.io <"${XDG_CONFIG_HOME:-$HOME/.config}/host-vm-check/ghcr-access-token"
 
-containers=$(nix eval --json "$flake#nixosConfigurations.$host" --apply 'host: {arch = host.pkgs.go.GOARCH; images = map (container: container.image) (builtins.attrValues host.config.virtualisation.oci-containers.containers);}')
+images=$(nix eval --json "$flake#nixosConfigurations.$host" --apply 'host: map (container: container.image) (builtins.attrValues host.config.virtualisation.oci-containers.containers)')
 
-while IFS=$'\t' read -r reference arch hash; do
+while IFS=$'\t' read -r reference hash; do
   image_name=${reference%@*}
   image_name=${image_name%:*}
 
@@ -42,17 +42,17 @@ while IFS=$'\t' read -r reference arch hash; do
   fi
 
   archive=$(mktemp --directory)/$name
-  skopeo --insecure-policy --override-os=linux --override-arch="$arch" copy --src-authfile=$authfile "docker://$image_name@${reference##*@}" "docker-archive://$archive:$image_name:host-vm-check"
+  skopeo --insecure-policy --override-os=linux --override-arch=amd64 copy --src-authfile=$authfile "docker://$image_name@${reference##*@}" "docker-archive://$archive:$image_name:host-vm-check"
 
   if [[ $(nix hash file --type sha256 --sri "$archive") != "$hash" ]]; then
-    echo "$reference ($arch): the archive doesn't match its hash in images.json" >&2
+    echo "$reference: the archive doesn't match its hash in images.json" >&2
 
     exit 1
   fi
 
   nix-store --add-fixed sha256 "$archive" >/dev/null
   rm --recursive "${archive%/*}"
-done < <(jq --raw-output --argjson containers "$containers" 'to_entries[] | select(.key | IN($containers.images[])) | [.key, $containers.arch, .value[$containers.arch]] | @tsv' "$flake/tests/hosts/images.json")
+done < <(jq --raw-output --argjson images "$images" 'to_entries[] | select(.key | IN($images[])) | [.key, .value] | @tsv' "$flake/tests/hosts/images.json")
 
 # the repositories the host's agentboxes install their first system from, at their latest commit, with that system from the binary cache and the flake inputs its evaluation reads
 github_access=(--option access-tokens "github.com=$(gh auth token)")
@@ -89,7 +89,7 @@ nix build --no-link --print-out-paths --print-build-logs --impure --argstr flake
     checkout = builtins.getFlake "git+file://${flake}";
   in
     import "${checkout}/tests/hosts" {
-      configuration = checkout.nixosConfigurations.${host};
+      host = checkout.nixosConfigurations.${host};
       base =
         if base == ""
         then null

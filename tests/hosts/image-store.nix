@@ -1,4 +1,4 @@
-# a disk with container images loaded, for a guest of any architecture to run from; `podman load` in an emulated guest takes twenty minutes
+# a disk with container images loaded, so the vms don't spend their boots on `podman load`
 {
   # keep-sorted start
   archives,

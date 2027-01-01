@@ -1,4 +1,4 @@
-# a dump of authentik's database with every migration applied; a host's own is long past them, and an emulated guest applies them for half an hour
+# a dump of authentik's database with every migration applied; a host's own is long past them, and they take over a minute
 {
   # keep-sorted start
   authentikComponents,
