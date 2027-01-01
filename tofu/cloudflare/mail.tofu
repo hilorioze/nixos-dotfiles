@@ -114,3 +114,15 @@ resource "cloudflare_dns_record" "dmarc" {
 
   ttl = local.automatic_ttl
 }
+
+# openpgp web key directory; keys.openpgp.org serves keys of addresses verified there
+resource "cloudflare_dns_record" "web_key_directory" {
+  zone_id = local.zone_id
+
+  name = "openpgpkey.hilorioze.com"
+  type = "CNAME"
+
+  content = "wkd.keys.openpgp.org"
+
+  ttl = local.automatic_ttl
+}
