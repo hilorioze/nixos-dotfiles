@@ -13,7 +13,7 @@ in {
     secrets = {
       "services/cliproxyapi/management-key".restartUnits = ["claude-code-gateway.service"];
 
-      "services/claude-code-gateway/tokens/claude-remote-control-proxy/hashed-token".restartUnits = ["claude-code-gateway.service"];
+      "services/claude-code-gateway/tokens/claude-code-api-proxy/hashed-token".restartUnits = ["claude-code-gateway.service"];
     };
 
     templates."services/claude-code-gateway/users.json" = {
@@ -94,7 +94,7 @@ in {
 
           "users.json:${config.sops.templates."services/claude-code-gateway/users.json".path}"
 
-          "claude-remote-control-proxy-hashed-token:${config.sops.secrets."services/claude-code-gateway/tokens/claude-remote-control-proxy/hashed-token".path}"
+          "claude-code-api-proxy-hashed-token:${config.sops.secrets."services/claude-code-gateway/tokens/claude-code-api-proxy/hashed-token".path}"
         ];
 
         ExecStart = lib.getExe pkgs.claude-code-gateway;

@@ -13,7 +13,7 @@
 
   gatewayUrl = "https://claude-code-gateway.${outputs.nixosConfigurations.se0.config.networking.domain}";
 
-  remoteControlProxyPort = 8319;
+  apiProxyPort = 8319;
 
   draftDir = "${config.xdg.stateHome}/claude/drafts";
   tmpDir = "${config.xdg.cacheHome}/claude/tmp"; # session scratchpads outlive a reboot here; `/tmp` is cleaned on boot
@@ -21,7 +21,7 @@ in {
   sops.secrets = {
     # keep-sorted start
     "apps/claude-code-action-checker/cliproxyapi-inference-key" = {};
-    "apps/claude-remote-control-proxy/claude-code-gateway-token" = {};
+    "apps/claude-code-api-proxy/claude-code-gateway-token" = {};
     # keep-sorted end
 
     # keep-sorted start
@@ -63,7 +63,7 @@ in {
             if [[ -n ''${CLAUDE_CODE_GATEWAY-} ]]; then
               export CLAUDE_CONFIG_DIR=${gatewayConfigDir}
             else
-              export HTTPS_PROXY=http://127.0.0.1:${toString remoteControlProxyPort} NODE_EXTRA_CA_CERTS=${config.xdg.stateHome}/${config.systemd.user.services.claude-remote-control-proxy.Service.StateDirectory}/mitmproxy-ca-cert.pem # move remote control to its own account, whatever claude is logged in to
+              export HTTPS_PROXY=http://127.0.0.1:${toString apiProxyPort} NODE_EXTRA_CA_CERTS=${config.xdg.stateHome}/${config.systemd.user.services.claude-code-api-proxy.Service.StateDirectory}/mitmproxy-ca-cert.pem # drop telemetry and move remote control to its own account, whatever claude is logged in to
 
               unset CLAUDE_CONFIG_DIR # a claude started from a gateway session with `CLAUDE_CODE_GATEWAY=` still inherits it
             fi
@@ -559,24 +559,24 @@ in {
         };
       };
 
-      # swap the claude.ai login of remote control requests for the remote control account's
-      claude-remote-control-proxy = {
+      # drop claude code's telemetry and swap the claude.ai login of its remote control requests for the remote control account's
+      claude-code-api-proxy = {
         Install.WantedBy = ["default.target"];
 
-        Unit.Description = "Claude remote control account proxy";
+        Unit.Description = "Claude Code API proxy";
 
         Service = {
-          StateDirectory = "claude-remote-control-proxy"; # mitmproxy generates its ca here
+          StateDirectory = "claude-code-api-proxy"; # mitmproxy generates its ca here
 
           # the gateway hands out the remote control account's login that cliproxyapi keeps
           Environment = [
-            "CLAUDE_CODE_GATEWAY_TOKEN_PATH=${config.sops.secrets."apps/claude-remote-control-proxy/claude-code-gateway-token".path}"
+            "CLAUDE_CODE_GATEWAY_TOKEN_PATH=${config.sops.secrets."apps/claude-code-api-proxy/claude-code-gateway-token".path}"
             "CLAUDE_CODE_GATEWAY_URL=${gatewayUrl}"
 
             "PYTHONPATH=${pkgs.python3Packages.makePythonPath [pkgs.claude-account-profile]}"
           ];
 
-          ExecStart = "${lib.getExe' pkgs.mitmproxy "mitmdump"} --quiet --listen-host 127.0.0.1 --listen-port ${toString remoteControlProxyPort} --set confdir=\${STATE_DIRECTORY} --allow-hosts '^api\\\\.anthropic\\\\.com:443$' --scripts ${./claude-remote-control-proxy.py}";
+          ExecStart = "${lib.getExe' pkgs.mitmproxy "mitmdump"} --quiet --listen-host 127.0.0.1 --listen-port ${toString apiProxyPort} --set confdir=\${STATE_DIRECTORY} --allow-hosts '^api\\\\.anthropic\\\\.com:443$' --scripts ${./claude-code-api-proxy.py}";
 
           Restart = "always";
           RestartSec = 2;

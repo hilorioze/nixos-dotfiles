@@ -1106,7 +1106,7 @@ async def serve_bootstrap(request: web.Request) -> web.Response:
 
 async def serve_remote_control_token(request: web.Request) -> web.Response:
     # the token spends the account's limits and reaches its claude code sessions; only the owner's proxy gets it
-    if not hmac.compare_digest(hash_token(request.headers.get("Authorization", "").removeprefix("Bearer ")), read_key("claude-remote-control-proxy-hashed-token")):
+    if not hmac.compare_digest(hash_token(request.headers.get("Authorization", "").removeprefix("Bearer ")), read_key("claude-code-api-proxy-hashed-token")):
         raise web.HTTPUnauthorized
 
     files: list[dict[str, Any]] = (await call_management(method="GET", path="/credentials"))["files"]

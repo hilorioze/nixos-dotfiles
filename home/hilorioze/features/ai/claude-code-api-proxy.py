@@ -13,6 +13,14 @@ from mitmproxy import http
 GATEWAY_URL: str = os.environ["CLAUDE_CODE_GATEWAY_URL"]
 GATEWAY_TOKEN_PATH: str = os.environ["CLAUDE_CODE_GATEWAY_TOKEN_PATH"]
 
+TELEMETRY_HOSTS: list[str] = [
+    # keep-sorted start
+    "browser-intake-us5-datadoghq.com",
+    "http-intake.logs.us5.datadoghq.com",
+    # keep-sorted end
+]
+TELEMETRY_PATH: re.Pattern[str] = re.compile(r"^/api/event_logging/")
+
 REMOTE_CONTROL_PATH: re.Pattern[str] = re.compile(r"^/(v1/(environments|sessions|code|files)|api/oauth/files)(/|\?|$)")
 
 
@@ -39,6 +47,16 @@ def fetch_remote_control_login() -> dict[str, Any]:
 
 def is_expired(login: dict[str, Any]) -> bool:
     return datetime.datetime.fromisoformat(login["expires_at"]) < datetime.datetime.now(datetime.UTC) + datetime.timedelta(minutes=1)
+
+
+class TelemetryBlock:
+    def http_connect(self, flow: http.HTTPFlow) -> None:
+        if flow.request.host in TELEMETRY_HOSTS:
+            flow.response = http.Response.make(403)
+
+    def request(self, flow: http.HTTPFlow) -> None:
+        if TELEMETRY_PATH.match(flow.request.path) is not None:
+            flow.response = http.Response.make(200, "{}", {"Content-Type": "application/json"})  # claude keeps events on disk and resends them after an error
 
 
 class RemoteControlSwap:
@@ -94,4 +112,4 @@ class RemoteControlSwap:
         return self._remote_control_login
 
 
-addons: list[RemoteControlSwap] = [RemoteControlSwap()]
+addons: list[TelemetryBlock | RemoteControlSwap] = [TelemetryBlock(), RemoteControlSwap()]
