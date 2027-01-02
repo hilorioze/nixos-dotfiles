@@ -24,35 +24,31 @@ else
   echo "checking $host: a cold boot of the checkout, a switch to it from $base" >&2
 fi
 
-# the images the test brings, fetched the way `dockerTools.pullImage` does but logged in, so the build finds the private ones in the store
+# the images the host's containers run, at the digests it pins; some are private
 authfile=$XDG_RUNTIME_DIR/host-vm-check/auth.json
 skopeo login --authfile=$authfile --username=hilorioze --password-stdin ghcr.io <"${XDG_CONFIG_HOME:-$HOME/.config}/host-vm-check/ghcr-access-token"
 
-images=$(nix eval --json "$flake#nixosConfigurations.$host" --apply 'host: map (container: container.image) (builtins.attrValues host.config.virtualisation.oci-containers.containers)')
+# links named by digest to the archives in the store, so an image is pulled again only after a garbage collection
+archives=${XDG_CACHE_HOME:-$HOME/.cache}/host-vm-check/images
+mkdir --parents "$archives"
 
-while IFS=$'\t' read -r reference hash; do
+images={}
+
+while read -r reference; do
+  digest=${reference##*@}
+
   image_name=${reference%@*}
   image_name=${image_name%:*}
 
-  name=docker-image-$image_name-host-vm-check.tar
-  name=${name//[\/:]/-}
-
-  if nix path-info "$(nix-store --print-fixed-path sha256 "$(nix hash convert --hash-algo sha256 --to nix32 "$hash")" "$name")" &>/dev/null; then
-    continue
+  if [[ ! -e $archives/$digest ]]; then
+    archive=$(mktemp --directory)/${image_name##*/}.tar
+    skopeo --insecure-policy --override-os=linux --override-arch=amd64 copy --src-authfile=$authfile "docker://$image_name@$digest" "docker-archive://$archive:$image_name:host-vm-check"
+    ln --symbolic --force "$(nix store add-file "$archive")" "$archives/$digest"
+    rm --recursive "${archive%/*}"
   fi
 
-  archive=$(mktemp --directory)/$name
-  skopeo --insecure-policy --override-os=linux --override-arch=amd64 copy --src-authfile=$authfile "docker://$image_name@${reference##*@}" "docker-archive://$archive:$image_name:host-vm-check"
-
-  if [[ $(nix hash file --type sha256 --sri "$archive") != "$hash" ]]; then
-    echo "$reference: the archive doesn't match its hash in images.json" >&2
-
-    exit 1
-  fi
-
-  nix-store --add-fixed sha256 "$archive" >/dev/null
-  rm --recursive "${archive%/*}"
-done < <(jq --raw-output --argjson images "$images" 'to_entries[] | select(.key | IN($images[])) | [.key, .value] | @tsv' "$flake/tests/hosts/images.json")
+  images=$(jq --compact-output --arg image_name "$image_name" --arg archive "$(readlink "$archives/$digest")" '.[$image_name] = $archive' <<<"$images")
+done < <(nix eval --json "$flake#nixosConfigurations.$host" --apply 'host: map (container: container.image) (builtins.attrValues host.config.virtualisation.oci-containers.containers)' | jq --raw-output 'unique[]')
 
 # the repositories the host's agentboxes install their first system from, at their latest commit, with that system from the binary cache and the flake inputs its evaluation reads
 github_access=(--option access-tokens "github.com=$(gh auth token)")
@@ -77,13 +73,14 @@ while IFS=$'\t' read -r name repository; do
   repositories=$(jq --compact-output --arg repository "$repository" --arg rev "$rev" --arg tree "$tree" --arg tarball "$tarball" --arg toplevel "$toplevel" --argjson inputs "$inputs" '.[$repository] = {rev: $rev, tree: $tree, tarball: $tarball, paths: ([$toplevel] + $inputs)}' <<<"$repositories")
 done < <(nix eval --json "$flake#nixosConfigurations.$host" --apply 'host: host.config.virtualisation.agentbox.machines or {}' | jq --raw-output 'to_entries[] | [.key, (.value.flake | ltrimstr("github:"))] | @tsv')
 
-nix build --no-link --print-out-paths --print-build-logs --impure --argstr flake "$flake" --argstr host "$host" --argstr base "${base-}" --argstr githubRepositories "$repositories" --expr '
+nix build --no-link --print-out-paths --print-build-logs --impure --argstr flake "$flake" --argstr host "$host" --argstr base "${base-}" --argstr githubRepositories "$repositories" --argstr images "$images" --expr '
   {
     # keep-sorted start
     base,
     flake,
     githubRepositories,
     host,
+    images,
     # keep-sorted end
   }: let
     checkout = builtins.getFlake "git+file://${flake}";
@@ -96,6 +93,7 @@ nix build --no-link --print-out-paths --print-build-logs --impure --argstr flake
         else (builtins.getFlake "git+file://${flake}?rev=${base}").nixosConfigurations.${host};
 
       githubRepositories = builtins.fromJSON githubRepositories;
+      images = builtins.fromJSON images;
 
       hostPkgs = checkout.inputs.nixpkgs.legacyPackages.${builtins.currentSystem};
     }

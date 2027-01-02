@@ -33,7 +33,7 @@ in
       mkdir /mnt/tmp
       ln --symbolic /mnt/tmp /var/tmp
 
-      ${lib.concatMapStringsSep "\n" (archive: "skopeo --insecure-policy copy docker-archive:${archive} 'containers-storage:[overlay@/mnt/storage+/run/storage]${archive.imageName}:${archive.imageTag}'") archives}
+      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (imageName: archive: "skopeo --insecure-policy copy docker-archive:${archive} 'containers-storage:[overlay@/mnt/storage+/run/storage]${imageName}:host-vm-check'") archives)}
 
       rm --recursive /mnt/tmp
       umount --recursive /mnt # skopeo leaves the store mounted over itself

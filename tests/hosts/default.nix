@@ -5,6 +5,7 @@
   githubRepositories ? {},
   host,
   hostPkgs,
+  images ? {},
   # keep-sorted end
 }: let
   inherit (hostPkgs) lib;
@@ -62,28 +63,14 @@
       openssl x509 -req -days 3650 -in pebble.csr -CA $out/ca.crt -CAkey $out/ca.key -copy_extensions copy -out $out/pebble.crt
     '';
 
-  # image reference -> hash of the amd64 archive `dockerTools.pullImage` fetches under the tag `host-vm-check` (`nix-prefetch-docker --final-image-tag host-vm-check`); the vm has no registry to pull from
-  images = lib.importJSON ./images.json;
-
   # an image reference without its tag and digest
   imageName = image: lib.head (builtins.match "([^:@]+).*" image);
 
-  hostImages = lib.filter (image: images ? ${image}) (lib.unique (map (container: container.image) (lib.attrValues configuration.config.virtualisation.oci-containers.containers)));
-
-  # one store for both vms: the switch starts containers on the host's images, and those of an older revision are no longer in `images.json`
+  # one store for both vms: the switch starts containers on the host's images, and an older revision pins other digests
   imageStore = import ./image-store.nix {
     inherit hostPkgs;
 
-    archives =
-      map (image:
-        hostPkgs.dockerTools.pullImage {
-          imageName = imageName image;
-          imageDigest = lib.last (lib.splitString "@" image);
-          hash = images.${image};
-
-          finalImageTag = "host-vm-check";
-        })
-      hostImages;
+    archives = lib.mapAttrs (_imageName: builtins.storePath) images; # image name -> archive of the image the host pins; the vms have no registry to pull from
   };
 
   # service -> the vendor ca it alone trusts, from the checkout, as an older revision's package may not name it
@@ -236,7 +223,7 @@
     btrfsRoot = configuration.config.fileSystems."/".fsType or null == "btrfs"; # the vm's root is ext4 by default, which the scrubs and snapshots of a btrfs host fail on
 
     # the containers whose images the test brings
-    imagedContainers = lib.filterAttrs (_name: container: lib.elem (imageName container.image) (map imageName hostImages)) configuration.config.virtualisation.oci-containers.containers;
+    imagedContainers = lib.filterAttrs (_name: container: images ? ${imageName container.image}) configuration.config.virtualisation.oci-containers.containers;
   in
     configuration.extendModules {
       modules = [
