@@ -2,12 +2,40 @@
 {
   # keep-sorted start
   base ? null,
-  configuration,
   githubRepositories ? {},
+  host,
   hostPkgs,
   # keep-sorted end
 }: let
   inherit (hostPkgs) lib;
+
+  # a host of another architecture takes the one of the machine running the test, as qemu emulates a guest many times slower than kvm runs it
+  mkNative = configuration: let
+    inherit (configuration.pkgs.stdenv.hostPlatform) system;
+  in
+    if system == hostPkgs.stdenv.hostPlatform.system
+    then configuration
+    else
+      configuration.extendModules {
+        modules = [
+          {
+            nixpkgs = {
+              hostPlatform = lib.mkForce hostPkgs.stdenv.hostPlatform.system;
+
+              config.allowUnsupportedSystem = true; # some packages name only the host's own architecture
+            };
+
+            # the agentboxes keep the host's architecture
+            boot.binfmt = {
+              emulatedSystems = [system];
+
+              preferStaticEmulators = true; # an agentbox's root has no libraries of the emulator
+            };
+          }
+        ];
+      };
+
+  configuration = mkNative host;
 
   # owner/repository -> the commit, tree and tarball of a repository the host fetches at run time, and the store paths its build there needs; the vms reach neither github nor a binary cache
   repositories =
@@ -34,8 +62,29 @@
       openssl x509 -req -days 3650 -in pebble.csr -CA $out/ca.crt -CAkey $out/ca.key -copy_extensions copy -out $out/pebble.crt
     '';
 
-  # image reference -> architecture -> hash of the archive `dockerTools.pullImage` fetches under the tag `host-vm-check` (`nix-prefetch-docker --final-image-tag host-vm-check`); the vm has no registry to pull from
+  # image reference -> hash of the amd64 archive `dockerTools.pullImage` fetches under the tag `host-vm-check` (`nix-prefetch-docker --final-image-tag host-vm-check`); the vm has no registry to pull from
   images = lib.importJSON ./images.json;
+
+  # an image reference without its tag and digest
+  imageName = image: lib.head (builtins.match "([^:@]+).*" image);
+
+  hostImages = lib.filter (image: images ? ${image}) (lib.unique (map (container: container.image) (lib.attrValues configuration.config.virtualisation.oci-containers.containers)));
+
+  # one store for both vms: the switch starts containers on the host's images, and those of an older revision are no longer in `images.json`
+  imageStore = import ./image-store.nix {
+    inherit hostPkgs;
+
+    archives =
+      map (image:
+        hostPkgs.dockerTools.pullImage {
+          imageName = imageName image;
+          imageDigest = lib.last (lib.splitString "@" image);
+          hash = images.${image};
+
+          finalImageTag = "host-vm-check";
+        })
+      hostImages;
+  };
 
   # service -> the vendor ca it alone trusts, from the checkout, as an older revision's package may not name it
   pinnedCertificateAuthorities = {
@@ -175,15 +224,6 @@
     inherit fileOf;
   };
 
-  # qemu emulates a guest of another architecture in software
-  emulated = configuration.pkgs.stdenv.hostPlatform.system != hostPkgs.stdenv.hostPlatform.system;
-
-  # how many times slower than on its own hardware the guest runs, which its start timeouts and the test's waits allow for
-  slowdown =
-    if emulated
-    then 5
-    else 1;
-
   # the configuration as a vm whose only network card sits next to the stand-in for the internet
   mkVm = configuration: number: extraModule: let
     sops = sopsStub configuration;
@@ -196,32 +236,7 @@
     btrfsRoot = configuration.config.fileSystems."/".fsType or null == "btrfs"; # the vm's root is ext4 by default, which the scrubs and snapshots of a btrfs host fail on
 
     # the containers whose images the test brings
-    imagedContainers = lib.filterAttrs (_name: container: images ? ${container.image}) configuration.config.virtualisation.oci-containers.containers;
-
-    # an image pinned by digest -> its name and digest
-    parseImageReference = image: let
-      reference = builtins.match "(.+/[^:]+)(:[^/]+)?@(sha256:.+)" image;
-    in {
-      name = builtins.elemAt reference 0;
-      digest = builtins.elemAt reference 2;
-    };
-
-    imageStore = import ./image-store.nix {
-      inherit hostPkgs;
-
-      archives = map (image: let
-        reference = parseImageReference image;
-      in
-        hostPkgs.dockerTools.pullImage {
-          imageName = reference.name;
-          imageDigest = reference.digest;
-          hash = images.${image}.${configuration.pkgs.go.GOARCH};
-
-          arch = configuration.pkgs.go.GOARCH;
-
-          finalImageTag = "host-vm-check";
-        }) (lib.unique (map (container: container.image) (lib.attrValues imagedContainers)));
-    };
+    imagedContainers = lib.filterAttrs (_name: container: lib.elem (imageName container.image) (map imageName hostImages)) configuration.config.virtualisation.oci-containers.containers;
   in
     configuration.extendModules {
       modules = [
@@ -246,7 +261,7 @@
             additionalPaths = lib.concatMap (repository: repository.paths) (lib.attrValues repositories);
 
             qemu = {
-              package = hostPkgs.qemu_test; # the test base takes the guest's own build, which a host of another architecture runs emulated too
+              package = hostPkgs.qemu_test; # the build `world` runs on
 
               networkingOptions = lib.mkForce (qemuCommon.qemuNICFlags 1 1 number);
 
@@ -263,14 +278,8 @@
                 }
               ];
 
-              options =
-                # an nvme disk that reports its health stands in for the disks smartd watches on the host
-                lib.optionals configuration.config.services.smartd.enable ["-blockdev driver=null-co,node-name=smart-disk,size=1073741824 -device nvme,serial=host-vm-check,drive=smart-disk"]
-                # qemu takes the last `-cpu` and `-smp`
-                ++ lib.optionals emulated [
-                  "-cpu neoverse-n1" # the cpu of oracle's ampere a1 machines the aarch64 hosts run on; `max` adds sve and pointer authentication they lack, which the emulation runs slowest
-                  "-smp $(${lib.getExe' hostPkgs.coreutils "nproc"})" # each emulated core runs on a thread of its own, so the guest gets every thread of the machine running the test
-                ];
+              # an nvme disk that reports its health stands in for the disks smartd watches on the host
+              options = lib.optionals configuration.config.services.smartd.enable ["-blockdev driver=null-co,node-name=smart-disk,size=1073741824 -device nvme,serial=host-vm-check,drive=smart-disk"];
             };
 
             useDefaultFilesystems = !btrfsRoot;
@@ -300,7 +309,7 @@
             # the containers run the images of the store, under a tag, as a loaded archive no longer carries its digest
             oci-containers.containers =
               lib.mapAttrs (_name: container: {
-                image = lib.mkForce "${(parseImageReference container.image).name}:host-vm-check";
+                image = lib.mkForce "${imageName container.image}:host-vm-check";
 
                 environment = {
                   SSL_CERT_FILE = "/host-vm-check/ca.crt";
@@ -331,6 +340,8 @@
           security.pki.certificateFiles = ["${certificateAuthority}/ca.crt"];
 
           systemd.services = lib.mkMerge [
+            {backdoor.restartIfChanged = false;} # the switch runs in this shell and dies with it
+
             # services that trust only their vendor's ca read the test's in its place
             (lib.mapAttrs (_service: file: {serviceConfig.BindReadOnlyPaths = ["${certificateAuthority}/ca.crt:${file}"];}) (lib.intersectAttrs configuration.config.systemd.services pinnedCertificateAuthorities))
 
@@ -343,12 +354,16 @@
                 after = ["postgresql.target"];
                 requires = ["postgresql.target"];
 
+                unitConfig.ConditionPathExists = "!%S/%N"; # a switch that restarts postgresql starts this again, on a database that is already there
+
                 serviceConfig = {
                   Type = "oneshot";
 
                   RemainAfterExit = true;
 
                   User = "postgres";
+
+                  StateDirectory = "%N";
 
                   # the tables belong to the role that restores them
                   ExecStart = "${lib.getExe' configuration.config.services.postgresql.package "psql"} --quiet --set=ON_ERROR_STOP=1 --command='SET ROLE authentik' --file=${import ./authentik-database.nix {
@@ -363,17 +378,6 @@
 
             (lib.mkIf configuration.config.services.garage.enable {garage.serviceConfig.ExecStart = lib.mkForce "${lib.getExe configuration.config.services.garage.package} server --single-node";})
             (lib.mkIf (configuration.config.systemd.services ? garage-layout) {garage-layout.script = lib.mkForce "true";}) # `--single-node` already gave the node everything
-
-            # start timeouts stretch with the guest's slowdown
-            (lib.mkIf emulated (lib.mapAttrs (_service: service: {
-                serviceConfig = lib.mapAttrs (_setting: timeout:
-                  lib.mkForce (
-                    if lib.isInt timeout
-                    then timeout * slowdown
-                    else lib.concatStringsSep " " (lib.replicate slowdown timeout) # systemd sums the parts of a time span
-                  )) (lib.filterAttrs (setting: timeout: lib.elem setting ["TimeoutSec" "TimeoutStartSec"] && timeout != "infinity") service.serviceConfig);
-              })
-              configuration.config.systemd.services))
           ];
 
           system.activationScripts = {
@@ -407,7 +411,7 @@
       inherit fresh;
     }
     // lib.optionalAttrs (base != null) {
-      upgraded = mkVm base 3 {
+      upgraded = mkVm (mkNative base) 3 {
         system.extraDependencies = [fresh.config.system.build.toplevel]; # the switch target, rooted by the running system, so the store's automatic garbage collection on low space keeps it
       };
     };
@@ -466,8 +470,6 @@ in
       })
       vms;
 
-    globalTimeout = 60 * 60 * slowdown; # past the bounds of the test's own waits, which name the units that fail
-
     testScript = ''
       ${builtins.readFile ./test.py}
 
@@ -475,7 +477,7 @@ in
         if base == null
         then "None"
         else "upgraded"
-      }, toplevel="${fresh.config.system.build.toplevel}", tailnet=${tailnet}, slowdown=${toString slowdown})
+      }, toplevel="${fresh.config.system.build.toplevel}", tailnet=${tailnet})
     '';
 
     # the testbed: the host in a window beside the same stand-in for the internet, until the window closes

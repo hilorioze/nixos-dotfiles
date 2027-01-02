@@ -60,7 +60,7 @@
 
   virtualisation.oci-containers.containers = let
     baseContainer = {
-      image = "ghcr.io/hilorioze/bloodzonebot:main@sha256:31a3411cb572fbcac63d20788c21b7960fe8be2386e96dac1c4398fc4711c3d8";
+      image = "ghcr.io/hilorioze/bloodzonebot:main@sha256:ac594a88df364ab5717ba95dbc1c0a6365e1218b3fa54f9dbd6c64774e2104d8";
 
       login = {
         registry = "ghcr.io";

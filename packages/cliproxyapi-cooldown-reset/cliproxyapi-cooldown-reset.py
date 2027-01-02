@@ -51,7 +51,7 @@ CHECKERS: dict[str, Callable[[dict[str, Any]], Coroutine[Any, Any, bool]]] = {
 
 
 async def disable_cooling(account: dict[str, Any]) -> None:
-    await call_management(method="PATCH", path="/auth-files/fields", payload={"name": account["name"], "disable_cooling": True})
+    await call_management(method="PATCH", path="/credentials/fields", payload={"name": account["name"], "disable_cooling": True})
 
     cooling_disabled.add(account["name"])
     print(f"{account['provider']} {account['label']}: disabled cooling", file=sys.stderr)
@@ -83,7 +83,7 @@ async def clear_stale_cooldowns(accounts: list[dict[str, Any]]) -> None:
                 continue
 
             # the management reset clears every model cooldown of the selected account
-            result: dict[str, Any] = await call_management(method="POST", path="/reset-quota", payload={"auth_index": account["auth_index"]})
+            result: dict[str, Any] = await call_management(method="POST", path="/routing/cooldown/reset", payload={"auth_index": account["auth_index"]})
             models: str = ", ".join(result["models"])
             print(f"{account['provider']} {account['label']}: reset cooldowns ({models})", file=sys.stderr)
         except ACCOUNT_ERRORS as error:
@@ -91,7 +91,7 @@ async def clear_stale_cooldowns(accounts: list[dict[str, Any]]) -> None:
 
 
 async def poll() -> None:
-    listing: dict[str, Any] = await call_management(method="GET", path="/auth-files")
+    listing: dict[str, Any] = await call_management(method="GET", path="/credentials")
     accounts: list[dict[str, Any]] = [account for account in listing["files"] if not account["disabled"]]
 
     await disable_claude_cooling(accounts)

@@ -46,12 +46,7 @@
 
       package =
         (pkgs.python3.override {
-          packageOverrides = final: prev: {
-            # flaky on higher core counts, which fails the shell build on ci; drop once https://github.com/NixOS/nixpkgs/pull/584251 reaches unstable
-            bumble = prev.bumble.overridePythonAttrs (oldAttrs: {
-              disabledTests = oldAttrs.disabledTests ++ ["test_resync_fails_when_the_reset_is_not_answered"];
-            });
-
+          packageOverrides = final: _prev: {
             # libraries of the scripts in `packages`
             # keep-sorted start
             atomic-file = final.callPackage ./packages/atomic-file {};

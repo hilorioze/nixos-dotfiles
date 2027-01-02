@@ -34,10 +34,7 @@
         staticWorkdirDeps = prev.authentikComponents.staticWorkdirDeps.override {
           patches =
             prev.patches
-            ++ [
-              ./blueprint-deadlock-retry.patch # parallel applies of a deploy update the same rows of their shared dependency blueprints, and postgres aborts one of them; retry it instead of leaving it failed until the hourly discovery
-              ./outpost-permissions.patch # backports goauthentik/authentik#26928, in main but not in 2026.8: every save of a provider rewrote all permissions of its outpost; drop with the release that has it
-            ];
+            ++ [./blueprint-deadlock-retry.patch]; # parallel applies of a deploy update the same rows of their shared dependency blueprints, and postgres aborts one of them; retry it instead of leaving it failed until the hourly discovery
         };
       };
   });
@@ -113,6 +110,8 @@ in {
 
           radius = []; # disable unused default `[::]:1812`
         };
+
+        web.base_url = "https://${authentikHost}"; # a new instance refuses to start without it
       };
 
       worker.listenHTTP = "127.0.0.1:9001"; # use ipv4 loopback instead of default `[::1]:9001`

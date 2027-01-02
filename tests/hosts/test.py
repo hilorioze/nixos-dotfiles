@@ -1,4 +1,3 @@
-import contextlib
 import json
 import os
 import shlex
@@ -10,23 +9,10 @@ from test_driver.machine import QemuMachine
 FAILURE_MESSAGES: list[str] = ["d9b373ed55a64feb8242e02dbe79a49c", "be02cf6855d2428ba40df7e9d022f03d"]
 
 
-def boot(machine: QemuMachine) -> None:
-    machine.start()
-
-    # the driver gives the vm's shell 5 minutes, which an emulated boot outlasts; each further try waits as long again
-    for _ in range(5):
-        with contextlib.suppress(RuntimeError):
-            machine.connect()
-
-            return
-
-    machine.connect()
-
-
-def settle(machine: QemuMachine, *, slowdown: int) -> None:
+def settle(machine: QemuMachine) -> None:
     # units that keep restarting keep the boot and the job queue going, so each wait ends after a bound
-    machine.succeed(f"timeout {600 * slowdown} systemctl is-system-running --wait || true", timeout=600 * slowdown + 60)
-    machine.succeed(f"timeout {120 * slowdown} sh -c 'until [ -z \"$(systemctl list-jobs --no-legend)\" ]; do sleep 1; done' || true", timeout=120 * slowdown + 60)
+    machine.succeed("timeout 600 systemctl is-system-running --wait || true")
+    machine.succeed("timeout 120 sh -c 'until [ -z \"$(systemctl list-jobs --no-legend)\" ]; do sleep 1; done' || true")
 
 
 def read_cursor(machine: QemuMachine) -> str:
@@ -65,23 +51,23 @@ def report(*, title: str, failures: dict[str, str]) -> None:
         print(f"--- {unit}\n{journal}")
 
 
-def check_fresh(machine: QemuMachine, *, slowdown: int) -> dict[str, object]:
-    boot(machine)
-    settle(machine, slowdown=slowdown)
+def check_fresh(machine: QemuMachine) -> dict[str, object]:
+    machine.start()
+    settle(machine)
 
     failures: dict[str, str] = read_failures(machine, cursor=None)
     report(title="cold boot", failures=failures)
 
     # a boot whose units keep restarting never finishes, and `systemd-analyze` says so
     boot_time: str = machine.execute("systemd-analyze time")[1].strip()
-    machine.shutdown()
+    machine.crash()  # a clean shutdown waits out stop timeouts and checks nothing
 
     return {"boot_time": boot_time, "failures": failures}
 
 
-def check_upgrade(machine: QemuMachine, *, toplevel: str, slowdown: int) -> dict[str, object]:
-    boot(machine)
-    settle(machine, slowdown=slowdown)
+def check_upgrade(machine: QemuMachine, *, toplevel: str) -> dict[str, object]:
+    machine.start()
+    settle(machine)
 
     report(title="boot before the switch", failures=read_failures(machine, cursor=None))
 
@@ -91,7 +77,7 @@ def check_upgrade(machine: QemuMachine, *, toplevel: str, slowdown: int) -> dict
     switch_time: float = time.monotonic() - started
     print(f"switch-to-configuration exited {status} after {switch_time:.0f}s:\n{output}")
 
-    settle(machine, slowdown=slowdown)
+    settle(machine)
 
     # a switch kills a starting unit it restarts and starts in one go; the status of `switch-to-configuration` judges such a blip, the units left failed judge the rest
     failures: dict[str, str] = read_failures(machine, cursor=cursor)
@@ -101,7 +87,7 @@ def check_upgrade(machine: QemuMachine, *, toplevel: str, slowdown: int) -> dict
     report(title="switch, units left failed", failures=left_failed)
     report(title="switch, units failed and recovered", failures=recovered)
 
-    machine.shutdown()
+    machine.crash()
 
     return {"switch_status": status, "switch_time": switch_time, "failures": left_failed, "recovered": recovered}
 
@@ -126,15 +112,15 @@ def show(*, world: QemuMachine, fresh: QemuMachine, tailnet: bool) -> None:
     fresh.wait_for_shutdown()
 
 
-def main(*, world: QemuMachine, fresh: QemuMachine, upgraded: QemuMachine | None, toplevel: str, tailnet: bool, slowdown: int) -> None:
+def main(*, world: QemuMachine, fresh: QemuMachine, upgraded: QemuMachine | None, toplevel: str, tailnet: bool) -> None:
     start_world(world, tailnet=tailnet)
 
-    fresh_report: dict[str, object] = check_fresh(fresh, slowdown=slowdown)
+    fresh_report: dict[str, object] = check_fresh(fresh)
 
     if upgraded is not None and tailnet:
         reset_tailnet(world)
 
-    upgrade_report: dict[str, object] | None = None if upgraded is None else check_upgrade(upgraded, toplevel=toplevel, slowdown=slowdown)
+    upgrade_report: dict[str, object] | None = None if upgraded is None else check_upgrade(upgraded, toplevel=toplevel)
 
     with open(f"{os.environ['out']}/report.json", "w") as file:
         json.dump({"fresh": fresh_report, "upgrade": upgrade_report}, file, indent=2)

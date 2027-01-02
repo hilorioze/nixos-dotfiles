@@ -2,7 +2,7 @@
   sops.secrets."credentials/ghcr/hilorioze/pull/token" = {};
 
   virtualisation.oci-containers.containers.codex-radar = {
-    image = "ghcr.io/hilorioze/codex-radar:main@sha256:54ccf4d261c0f00d02cbd0c59c0eb6af5dcf23be26180f4a4e263b5d6362d776";
+    image = "ghcr.io/hilorioze/codex-radar:main@sha256:53282ad7153dc3138bea0eb78777d55fb69726a550fc7b076fd686080daf2094";
 
     login = {
       registry = "ghcr.io";

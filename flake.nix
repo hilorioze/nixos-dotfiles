@@ -196,10 +196,10 @@
 
         installerImages = lib.filterAttrs (_name: configuration: configuration.config.system.build ? isoImage) inputs.self.nixosConfigurations;
 
-        # each host booted in a vm; one of another architecture runs emulated
-        hostTests = lib.mapAttrs (_name: configuration:
+        # each host booted in a vm
+        hostTests = lib.mapAttrs (_name: host:
           import ./tests/hosts {
-            inherit configuration;
+            inherit host;
 
             hostPkgs = pkgs;
           }) (removeAttrs inputs.self.nixosConfigurations (lib.attrNames installerImages));

@@ -216,13 +216,13 @@ async def read_catalog(key: str) -> list[dict[str, Any]]:
     models: list[dict[str, Any]] = await read_models(key)
 
     # an api key provider's prefix is no cliproxyapi channel: its models are defined in the config, which has no modalities
-    api_keys: list[dict[str, Any]] = (await call_management(method="GET", path="/claude-api-key"))["claude-api-key"]
-    configured: dict[tuple[str, str], dict[str, Any]] = {(api_key["prefix"], model["alias"]): {**model, "supportedOutputModalities": ["text"]} for api_key in api_keys for model in api_key["models"]}
+    groups: list[dict[str, Any]] = await call_management(method="GET", path="/config/api-keys/claude")
+    configured: dict[tuple[str, str], dict[str, Any]] = {(group["prefix"], model["alias"]): {**model, "supportedOutputModalities": ["text"]} for group in groups for model in group["models"]}
 
     providers: list[str] = sorted({split_model(model["id"])[0] for model in models} - {provider for provider, _ in configured})
 
     # cliproxyapi's model list omits thinking support, descriptions and tool use; read its full definitions
-    definitions: list[dict[str, Any]] = await asyncio.gather(*(call_management(method="GET", path=f"/model-definitions/{provider}") for provider in providers))
+    definitions: list[dict[str, Any]] = await asyncio.gather(*(call_management(method="GET", path=f"/routing/model-definitions/{provider}") for provider in providers))
 
     known: dict[tuple[str, str], dict[str, Any]] = {(provider, model["id"]): model for provider, definition in zip(providers, definitions, strict=True) for model in definition["models"]}
 
@@ -1109,11 +1109,11 @@ async def serve_remote_control_token(request: web.Request) -> web.Response:
     if not hmac.compare_digest(hash_token(request.headers.get("Authorization", "").removeprefix("Bearer ")), read_key("claude-remote-control-proxy-hashed-token")):
         raise web.HTTPUnauthorized
 
-    files: list[dict[str, Any]] = (await call_management(method="GET", path="/auth-files"))["files"]
+    files: list[dict[str, Any]] = (await call_management(method="GET", path="/credentials"))["files"]
     name: str = next(file["name"] for file in files if file["provider"] == "claude" and file["email"] == REMOTE_CONTROL_ACCOUNT)
 
     # cliproxyapi refreshes the login, disabled or not; its holders only read it, a refresh of their own would revoke cliproxyapi's
-    credentials: dict[str, Any] = await call_management(method="GET", path=f"/auth-files/download?name={urllib.parse.quote(name)}")
+    credentials: dict[str, Any] = await call_management(method="GET", path=f"/credentials/download?name={urllib.parse.quote(name)}")
 
     return web.json_response({"access_token": credentials["access_token"], "expires_at": credentials["expired"], "organization_uuid": credentials["organization_uuid"]})
 

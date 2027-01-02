@@ -123,7 +123,7 @@ async def refresh_quota(account: dict[str, Any], *, started_at: float) -> None:
 
 
 async def read_quotas(timeout: float) -> dict[str, list[dict[str, Any]]]:
-    files: list[dict[str, Any]] = (await call_management(method="GET", version=8, path="/credentials"))["files"]  # only v8 includes claude plans
+    files: list[dict[str, Any]] = (await call_management(method="GET", path="/credentials"))["files"]
     accounts: list[dict[str, Any]] = [account for account in files if not account["disabled"]]
 
     now: float = time.time()
@@ -187,7 +187,7 @@ def name_variant(account: dict[str, Any], *, accounts: list[dict[str, Any]]) -> 
 
 async def serve_quotas(request: web.Request) -> web.Response:
     key: str = request.headers.get("Authorization", "").removeprefix("Bearer ")
-    keys: list[str] = [*(await call_management(method="GET", path="/api-keys"))["api-keys"], read_key("management-key")]
+    keys: list[str] = [*await call_management(method="GET", path="/config/access/api-keys"), read_key("management-key")]
 
     # cliproxyapi's clients and admins see what is left of the subscriptions behind it
     if not any(hmac.compare_digest(key, known) for known in keys):
