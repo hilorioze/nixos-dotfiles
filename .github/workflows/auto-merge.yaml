@@ -69,6 +69,9 @@ jobs:
             --watch \
             --fail-fast
 
+          # stop on cancelled checks; `gh pr checks` doesn't fail on them
+          gh pr checks $PR_NUMBER --json bucket | jq --exit-status 'all(.bucket != "cancel")'
+
           gh pr merge \
             $PR_NUMBER \
             --squash \
@@ -273,6 +276,9 @@ jobs:
             ${{ matrix.number }} \
             --watch \
             --fail-fast
+
+          # stop on cancelled checks; `gh pr checks` doesn't fail on them
+          gh pr checks ${{ matrix.number }} --json bucket | jq --exit-status 'all(.bucket != "cancel")'
 
           gh pr merge \
             ${{ matrix.number }} \
