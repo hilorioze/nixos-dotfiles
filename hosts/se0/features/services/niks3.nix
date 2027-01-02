@@ -166,6 +166,8 @@
     '';
 
     niks3 = {
+      stopIfChanged = lib.mkForce true; # let a switch start it together with the other stopped services; a restart in place comes before them and waits for garage's nodes, which reach headscale only through `sslh`
+
       after = [
         # keep-sorted start
         "garage-setup.service"
